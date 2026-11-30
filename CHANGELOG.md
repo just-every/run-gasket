@@ -1,5 +1,9 @@
 # Gasket changelog
 
+## 0.1.3 — 2026-11-30
+
+Release carries the site bundle for the Run Edit Run catalogue.
+
 ## 0.1.2 — 2026-11-27
 
 The hosted demo starts again: the sample team are now native operators, so Ray's approval of the agent's proposal is accepted and the first start completes.

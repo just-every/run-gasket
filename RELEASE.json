@@ -1,7 +1,7 @@
 {
-  "version": "0.1.2",
-  "previousVersion": "0.1.1",
-  "publicReleaseNotes": "The hosted demo starts again: the sample team are now native operators, so Ray's approval of the agent's proposal is accepted and the first start completes.",
+  "version": "0.1.3",
+  "previousVersion": "0.1.2",
+  "publicReleaseNotes": "Release carries the site bundle for the Run Edit Run catalogue.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Use the committed setup manifest to configure the application and mail provider. Preserve existing migration names and bytes, back up the installation, and follow OPERATIONS.md before changing traffic."
