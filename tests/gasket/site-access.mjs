@@ -48,11 +48,16 @@ export async function siteAccessJourney(h, owner, lead) {
     assert.equal(response.status, 409, path)
     assert.doesNotMatch(await response.text(), /synthetic-gasket-3|Harbour Kitchen/, path)
   }
-  for (const action of ['asset.create', 'workorder.create', 'planning.qualification', 'site.technicianWork']) {
+  for (const action of ['asset.create', 'workorder.create', 'planning.qualification', 'site.technicianWork', 'offline.device.revoke']) {
     const refused = await h.raw(`/api/gasket/${action}`, { cookie: signed, body: {}, headers: { 'x-gasket-site': first.id } })
     assert.equal(refused.status, 409)
     assert.equal((await refused.json()).error, 'site_not_operational')
     assert.equal((await h.raw(`/app/do/${action}`, { cookie: signed, form: new URLSearchParams(), headers: { 'x-gasket-site': first.id } })).status, 409)
+  }
+  for (const action of ['device', 'enroll', 'download', 'sync']) {
+    const refused = await h.raw(`/api/gasket/offline/${action}`, { cookie: signed, body: action === 'device' ? undefined : {}, headers: { 'x-gasket-site': first.id } })
+    assert.equal(refused.status, 409, action)
+    assert.deepEqual(await refused.json(), { error: 'site_not_operational' }, action)
   }
   for (const who of [owner, signed]) {
     const refused = await h.raw('/api/gasket/assets', { cookie: who, headers: { 'x-gasket-site': first.id } })

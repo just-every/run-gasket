@@ -744,6 +744,18 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0132_offline_devices.sql",
+      "sha256": "6dd7f54f3286584f865f46d0af5780674d52205f72b67606a9ea238162295321",
+      "sql": "CREATE TABLE gk_offline_devices (\n  id TEXT PRIMARY KEY,\n  member_id TEXT NOT NULL REFERENCES gk_members(id) ON DELETE CASCADE,\n  session_id TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL,\n  proof_hash TEXT NOT NULL,\n  enrolled_at INTEGER NOT NULL,\n  revoked_at INTEGER\n);\n\nCREATE INDEX gk_offline_devices_member ON gk_offline_devices(member_id, enrolled_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0133_offline_downloads.sql",
+      "sha256": "b00d7646e642353274969d0bdd592021ab97e85a03fe350c337330bf132def64",
+      "sql": "CREATE TABLE gk_offline_downloads (\n  id TEXT PRIMARY KEY,\n  device_id TEXT NOT NULL REFERENCES gk_offline_devices(id) ON DELETE CASCADE,\n  work_order_id TEXT NOT NULL REFERENCES gk_work_orders(id) ON DELETE CASCADE,\n  work_version INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  receipt_hash TEXT,\n  accepted_version INTEGER\n);\n\nCREATE INDEX gk_offline_downloads_device ON gk_offline_downloads(device_id, expires_at);\nCREATE INDEX gk_offline_downloads_work ON gk_offline_downloads(work_order_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

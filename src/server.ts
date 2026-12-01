@@ -14,6 +14,7 @@ import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { withIconsResponse } from './icon-head'
 import { gasketResponse } from './gasket/http'
+import { clearOfflineBindingOnSessionChange } from './gasket/offline-device-cookie'
 import { runScheduler } from './gasket/scheduler'
 
 const api = new Hono<{ Bindings: Bindings }>()
@@ -42,7 +43,7 @@ export default withDemo({
       ? await gasketAgentDoor(runtime).handle(request) : null
     if (agent) return agent
     const auth = await authResponse(request, env)
-    if (auth) return auth
+    if (auth) return clearOfflineBindingOnSessionChange(request, auth)
     // The installed variant: the Lobby at / and the public claim state it reads.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))

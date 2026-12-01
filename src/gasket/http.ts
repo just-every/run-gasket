@@ -65,6 +65,8 @@ import { signatureMark } from './signatures'
 import { commentPhoto } from './comments'
 import { documentFile, jobPack } from './documents'
 import { workOrderDetail } from './work'
+import { downloadOfflineWork, enrollOfflineDevice, offlineDeviceStatus, syncOfflineWork } from './offline-work'
+import { devicesPage } from './ui/devices'
 import { route } from './views'
 import { assetPage, assetsPage } from './ui/assets'
 import { boardPage } from './ui/board'
@@ -207,6 +209,10 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
   const path = versioned ? suffix.slice(3) : suffix
   authorizeService(actor, request, path)
   if (/^v[0-9]+(?:\/|$)/.test(path)) throw new GasketError('unsupported_api_version', 404)
+  if (path === 'offline/enroll' && request.method === 'POST') return enrollOfflineDevice(env, actor, request)
+  if (path === 'offline/device' && request.method === 'GET') return json(await offlineDeviceStatus(env, actor, request))
+  if (path === 'offline/download' && request.method === 'POST') return json(await downloadOfflineWork(env, actor, request))
+  if (path === 'offline/sync' && request.method === 'POST') return json(await syncOfflineWork(env, actor, request))
   if (request.method === 'POST') {
     const action = Object.hasOwn(actions, path) ? actions[path] : undefined
     if (!action) throw new GasketError('not_found', 404)
@@ -317,6 +323,7 @@ const guarded = (allowed: (actor: Actor) => boolean, render: Page): Page => asyn
 }
 
 const pages: Record<string, Page> = {
+  devices: (env, actor, url) => devicesPage(env, actor, url),
   printSheet:printSheetPage, printPack:printPackPage, printPreview:printPreviewPage, printPackPdf:(env,actor,_url,id)=>printPackPdf(env,actor,id), paperOriginal:(env,actor,_url,id)=>paperOriginal(env,actor,id),
   messages: messagesPage, conversation: conversationPage,
   workCsv: async (env, actor, url) => new Response(await workCsv(env, actor, url), { headers: { 'content-type': ['text', 'csv'].join('/') + '; charset=utf-8', 'content-disposition': 'attachment; filename=work.csv', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }),
