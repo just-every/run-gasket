@@ -1,5 +1,5 @@
 // PLAN-006: comments, mentions and shift handoff on a work order or an asset.
-// Every member reads a record's thread; the people roles (owner, lead,
+// Members read threads on records they can open; the people roles (owner, lead,
 // maintainer, supervisor) post to it; the native agent role does not. The MCP
 // adapter acts for an authorized human sponsor under current company policy.
 // A comment is plain
@@ -18,7 +18,7 @@ import { requireCapability, type Actor } from './actor'
 import { all, commit, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import type { Input } from './input'
 import { woDigits } from './quantity'
-import { EVIDENCE_BYTES } from './work'
+import { EVIDENCE_BYTES, requireWorkRead, workOrder } from './work'
 
 export const COMMENT_PHOTOS = 4
 const PHOTO_TYPES: Record<string, string> = Object.assign(Object.create(null), { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', heic: 'image/heic' })
@@ -28,12 +28,12 @@ const COLUMN: Record<Kind, string> = { work: 'work_order_id', asset: 'asset_id' 
 /** A comment's text; a form's CRLF line breaks are kept as plain newlines. */
 const said = (input: Input) => input.text('body', { max: 2000 }).replace(/\r\n?/g, '\n')
 
-async function subject(env: Bindings, input: Input): Promise<{ kind: Kind; id: string; label: string }> {
+async function subject(env: Bindings, actor: Actor, input: Input): Promise<{ kind: Kind; id: string; label: string }> {
   const work = input.text('workOrder', { optional: true, max: 100 }), asset = input.text('asset', { optional: true, max: 100 })
   insist(Boolean(work) !== Boolean(asset), 'invalid_subject')
   if (work) {
-    const row = await one(env, 'SELECT id, number, title FROM gk_work_orders WHERE id = ?', work)
-    insist(row, 'work_order_not_found', 404)
+    const row = await workOrder(env, work)
+    await requireWorkRead(env, actor, row)
     return { kind: 'work', id: row.id, label: `WO-${woDigits(row.number)} ${row.title}` }
   }
   const row = await one(env, 'SELECT id, tag, name FROM gk_assets WHERE id = ?', asset)
@@ -44,7 +44,7 @@ async function subject(env: Bindings, input: Input): Promise<{ kind: Kind; id: s
 /** A person posts a comment or shift handoff summary, with photos and mentions, to a work order or an asset. */
 export async function postComment(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'comment.write')
-  const on = await subject(env, input)
+  const on = await subject(env, actor, input)
   const body = said(input), kind = input.flag('handoff') ? 'handoff' : 'comment'
   const mentions = [...new Set(input.has('mention') ? input.list('mention') : [])].filter(id => id !== actor.id)
   for (const id of mentions) insist(await one(env, "SELECT 1 FROM gk_members WHERE id = ? AND status = 'active' AND role != 'agent'", id), 'mention_not_member', 409)
@@ -72,6 +72,7 @@ export async function editComment(env: Bindings, actor: Actor, input: Input) {
   const comment = await one(env, 'SELECT * FROM gk_comments WHERE id = ?', input.text('comment', { max: 100 }))
   insist(comment, 'comment_not_found', 404)
   insist(comment.author_id === actor.id, 'not_your_comment', 403)
+  if (comment.work_order_id && actor.role === 'maintainer') await requireWorkRead(env, actor, await workOrder(env, comment.work_order_id))
   const body = said(input)
   insist(body !== comment.body, 'unchanged', 409)
   const at = now(), on = comment.work_order_id ?? comment.asset_id
@@ -90,7 +91,7 @@ export async function readThread(env: Bindings, actor: Actor, kind: Kind, id: st
 
 /** The JSON door's explicit read: `workOrder` or `asset`. */
 export async function markRead(env: Bindings, actor: Actor, input: Input) {
-  const on = await subject(env, input)
+  const on = await subject(env, actor, input)
   await readThread(env, actor, on.kind, on.id)
   return { id: on.id }
 }
@@ -118,9 +119,10 @@ export async function thread(env: Bindings, actor: Actor, kind: Kind, id: string
 export const mentionable = (env: Bindings, actor: Actor) => all<{ id: string; name: string }>(env, "SELECT id, name FROM gk_members WHERE status = 'active' AND role != 'agent' AND id != ? ORDER BY name, id", actor.id)
 
 /** A comment photo, served to signed-in members only, never as active content. */
-export async function commentPhoto(env: Bindings, _actor: Actor, id: string) {
-  const row = await one<{ filename: string; media_type: string; bytes: ArrayBuffer }>(env, 'SELECT filename, media_type, bytes FROM gk_comment_photos WHERE id = ?', id)
+export async function commentPhoto(env: Bindings, actor: Actor, id: string) {
+  const row = await one<{ filename: string; media_type: string; bytes: ArrayBuffer; work_order_id: string | null }>(env, 'SELECT p.filename, p.media_type, p.bytes, c.work_order_id FROM gk_comment_photos p JOIN gk_comments c ON c.id = p.comment_id WHERE p.id = ?', id)
   insist(row, 'photo_not_found', 404)
+  if (row.work_order_id && actor.role === 'maintainer') await requireWorkRead(env, actor, await workOrder(env, row.work_order_id))
   return new Response(new Uint8Array(row.bytes), { headers: { 'content-type': row.media_type, 'content-disposition': `inline; filename="${row.filename.replace(/["\\]/g, '_')}"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } })
 }
 

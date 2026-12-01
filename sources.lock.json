@@ -192,7 +192,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "dab651ce996a07fa8ef6d670e41464c56e8c58eb4c15f84e12edefd03e3ef26d",
+      "sha256": "04e8fdc5bb72b4000125ab25cf4add545b00c64830a5b229a3d36e5dd4656fbc",
       "executable": false
     },
     "base-copies.json": {
@@ -301,6 +301,14 @@
     },
     "edition.json": {
       "sha256": "f35b194da176cc1cc6e93f766bbd7bb9dd6daa9e5f076e710200bb16332b5361",
+      "executable": false
+    },
+    "examples/atlas-robotics/branding.json": {
+      "sha256": "da7ec753aa94fa434e64017be1427c99f14445e3162a49d9ed809b46e2fe754a",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "156ae433527ac6b040aa163ef924b7ac038a19c6ce8b32c19a11b4dce45e07ff",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1068,7 +1076,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "a44c7e7e1f2f6a3da2c74a08a222c870dc7ffe6714f3384c6add14ed742d5f59",
+      "sha256": "c880039b07a162c4ea50528d667b0357beb27d50e38217f4d627e12000af71a7",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1092,7 +1100,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "94107c8f42aa51d363ea7aaa39198f70676be28c86da0258aa1b016a7788181a",
+      "sha256": "13b387a92871e25d96e000b2c83947df8f830fd545ba2621985fbe641a12dc52",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -1604,7 +1612,7 @@
       "executable": false
     },
     "src/gasket/comments.ts": {
-      "sha256": "03c44c75dbc46af8d487d4470a1c818cbeb9245af5f30c6c45b4d45bc64508e5",
+      "sha256": "b088b99f119f6e298d34c58884b25aa32d487a57c0bfc0dba20583de550f17fc",
       "executable": false
     },
     "src/gasket/compliance-pack.ts": {
@@ -2168,7 +2176,7 @@
       "executable": false
     },
     "src/gasket/ui/automation.ts": {
-      "sha256": "917e99bbc70d07ec66de00e1378d33766d88229354b38d51ece485ac223efc45",
+      "sha256": "5643bd6cb9dec331a9587b8cfbeb220e0892a16944403798e99b6916f65635bd",
       "executable": false
     },
     "src/gasket/ui/availability.ts": {
@@ -2376,7 +2384,7 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "c73ad828b1a5d2786c9c689ff79a19eb35dfa4fae5c2a9b3849688def21408d6",
+      "sha256": "4c9ce5f4e6d36c0ae134aea0588b3563e4d63f1ca325919b3ad412ae8e0f6ce6",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
@@ -2420,7 +2428,7 @@
       "executable": false
     },
     "src/gasket/views.ts": {
-      "sha256": "610717bb3243a81554fabffed7a86fe051b7eb3c4397baedaf21c60ebae20140",
+      "sha256": "d01cd71f17db256c4d2b294ea733e696b88cfbd418168da1f1f44e0d81678c5f",
       "executable": false
     },
     "src/gasket/webhook-signing.ts": {
@@ -2444,7 +2452,7 @@
       "executable": false
     },
     "src/gasket/work.ts": {
-      "sha256": "244274dfb8c28f9716821cc2c38836ce1c30a6421eba05d80299c3b8c9c553c4",
+      "sha256": "05f8873c880e1c73378617516845c63617c551b9fdc736362a67afe40eb5a7f6",
       "executable": false
     },
     "src/gasket/zip.ts": {
@@ -4843,6 +4851,10 @@
       "sha256": "ff5f2af1091d6292552a0e5218822208ab8b04ff0064e955afa095bb07d15a4f",
       "executable": false
     },
+    "tests/gasket/atlas-adoption.mjs": {
+      "sha256": "bb90f01f513a1cc25de780c9e2e7ae9c4da538892324a98efe78413d30ad5423",
+      "executable": false
+    },
     "tests/gasket/automation.mjs": {
       "sha256": "a8726f0d389850683a5be291fdbb241c568e92b7f5daf598131e193480d43c51",
       "executable": false
@@ -5120,7 +5132,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "a5c81f24efc0c0f4c6a54a64d2641e560065e7b6f4fd8e9dadaabf399899257c",
+      "sha256": "e9e93256452e2650cbb2a9c9d6bc92962c24f5b30bd4ddcde323271f5827a21f",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

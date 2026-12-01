@@ -73,7 +73,7 @@ import { proposalList } from './proposals'
 import { scheduleList } from './schedules'
 import { schedulerView } from './scheduler'
 import { members, site } from './site'
-import { workList, workPageRows, workOrderDetail } from './work'
+import { requireWorkRead, workList, workOrder, workPageRows, workOrderDetail } from './work'
 
 type View = (env: Bindings, actor: Actor, id: string, url: URL) => Promise<unknown>
 
@@ -146,7 +146,10 @@ export const views: Record<string, View> = {
   workPage: (env, actor, _id, url) => workPageRows(env, actor, url),
   work: (env, actor, _id, url) => workList(env, actor, url),
   workOrder: (env, actor, id) => workOrderDetail(env, actor, id),
-  workComments: async (env, actor, id) => { insist(await one(env, 'SELECT 1 FROM gk_work_orders WHERE id = ?', id), 'work_order_not_found', 404); return await thread(env, actor, 'work', id) },
+  workComments: async (env, actor, id) => {
+    await requireWorkRead(env, actor, await workOrder(env, id))
+    return thread(env, actor, 'work', id)
+  },
   assetComments: async (env, actor, id) => { insist(await one(env, 'SELECT 1 FROM gk_assets WHERE id = ?', id), 'asset_not_found', 404); return await thread(env, actor, 'asset', id) },
   board: (env, actor) => board(env, actor),
   proposals: (env, actor) => proposalList(env, actor),

@@ -1,17 +1,9 @@
 # Run it locally
 
-To bring existing data into a seed, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
+To move in from MaintainX, sign in as owner and open **More → Move in from
+MaintainX** (`/app/move-in`). See [IMPORT.md](IMPORT.md) for the supported
+exports and review steps. Installation archives use the
+[fresh-restore procedure](OPERATIONS.md#back-up-and-restore-gasket).
 
 Start a published seed with one line:
 `npx -y @runeditrun/rer dev just-every/<repo>`, for example
@@ -128,15 +120,27 @@ Until first-run completion is stored durably, app routes send the signed-in owne
 to `/setup`; signed-out visitors sign in and return there. Once complete,
 `/setup` opens the app or settings.
 
-Invite another person from the app's operator access screen, then choose
-**Sign in as <name>** beside that person. The same action appears at `/signin`;
-it accepts their current invitation and opens `/app` with their assigned role.
-After opening `RER_OPEN`, this browser can switch people without email. A fresh
-browser profile first opens `RER_OPEN` to receive this checkout's key cookie.
-`rer dev --as person@example.com` also selects an invited or active person, including one invited at a built-in persona's address (the persona name selects them too);
-for an email that is no one in the local database, it lists the people it takes.
-Local dev and demos silently suppress mail; there is no mail-reading step.
-Cancelled or expired invitations and inactive people cannot use these actions.
+### Hand off to a second person
+
+Sign in as owner and open **More → People and access** (`/app/access`).
+Enter the name and email, choose **Maintainer**, and select **Give access**.
+Assign a sample work order to that person. In local dev, open the **local
+sign-in** link on the access page and select the person. You can also run
+`rer dev --as person@example.com` and open its private sign-in link. In a new
+browser profile, open that link first to establish the checkout's dev session.
+Local development and demos suppress email. Hosted invitations depend on
+configured mail delivery or the installation's identity provider.
+
+In the maintainer session, confirm the assigned order appears under **Work**
+and that the maintainer can record and submit it. A maintainer can see the register and their assigned or collaborating work.
+They can also open work they raised that is still unassigned and an order
+they handed off to another assignee. Site policy can
+allow corrective and emergency work creation. Review, People and access,
+register changes and register CSV downloads require other roles. Check an
+ordinary direct request as well as the menus, for example
+`/api/gasket/me` should report `maintainer`, and `/app/assets.csv` should
+return 403. Switch back to the owner from local sign-in to review submitted
+work. Ending access invalidates existing sessions.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails

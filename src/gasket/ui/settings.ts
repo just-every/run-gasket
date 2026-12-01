@@ -2,6 +2,7 @@ import { intakeCompleteness, languageOptions, languagePreferences } from '../lan
 import { resourceGrants } from '../resource-authority'
 // Site, people and access, the audit trail and the More page.
 import type { Bindings } from '../../auth.server'
+import { localDevelopment } from '../../mail.server.mjs'
 import { ROLE_LABELS, ROLES, type Actor } from '../actor'
 import { showInstant } from '../dates'
 import { members, site } from '../site'
@@ -36,8 +37,11 @@ export async function accessPage(env: Bindings, actor: Actor, url: URL) {
   const list = table(['Person', 'Role', 'Access', ''], people.map(person => [h`${person.name}<span class="gk-sub gk-email">${person.email}</span>`, role(person), tag(person.status === 'active' ? 'Active' : 'Ended'),
     person.role === 'owner' || person.status !== 'active' ? '' : h`<div class="gk-split"><form method="post" action="/app/do/access.role" class="gk-form gk-inline" id="role-form-${person.id}">${hidden('returnTo', '/app/access')}${hidden('member', person.id)}<div class="gk-actions"><button type="submit" class="gk-secondary">Change role</button></div></form>${form('access.end', '/app/access', hidden('member', person.id), 'End access', { secondary: true, layout: 'gk-inline' })}</div>`]), 'People with access')
   const give = card('Give someone access', h`<div class="gk-give">${form('access.give', '/app/access', h`<div class="gk-grid">${field('Name', 'name')}${field('Email', 'email', { type: 'email' })}${select('Role', 'role', roleOptions, 'maintainer')}</div>`, 'Give access')}
-    <ul class="gk-roles"><li><strong>Maintenance lead:</strong> register, parts, checklists, schedules, assignment, move-in and approving proposals.</li><li><strong>Maintainer:</strong> records the work assigned to them.</li><li><strong>Supervisor:</strong> reviews finished work and watches overdue work and downtime.</li><li><strong>Agent:</strong> an AI agent's own sign-in that reads and prepares proposals only.</li></ul></div>`, { id: 'give' })
-  return page(env, 'People and access', actor, h`<h1>People and access</h1><p class="gk-lede">Each person has one role. Ending access signs them out everywhere at once.</p>${list}${give}`, { url })
+    <ul class="gk-roles"><li><strong>Maintenance lead:</strong> register, parts, checklists, schedules, assignment, move-in and approving proposals.</li><li><strong>Maintainer:</strong> sees assigned and collaborating work, records results and submits them for review. Site settings can allow maintainers to raise corrective or emergency work.</li><li><strong>Supervisor:</strong> reviews finished work and watches overdue work and downtime.</li><li><strong>Agent:</strong> an AI agent's own sign-in that reads and prepares proposals only.</li></ul></div>`, { id: 'give' })
+  const handoff = localDevelopment(env) && env.RER_DEV_ORIGIN && env.RER_DEV_IDENTITY !== 'off'
+    ? h`<p>Local development skips invitation mail. To try the new role, <a href="/signin?returnTo=%2Fapp">open local sign-in</a> and choose the person you added.</p>`
+    : ''
+  return page(env, 'People and access', actor, h`<h1>People and access</h1><p class="gk-lede">Each person has one role. Ending access signs them out everywhere at once.</p>${list}${give}${handoff}`, { url })
 }
 
 /** Each audit action in plain words. */

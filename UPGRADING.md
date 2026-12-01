@@ -55,9 +55,13 @@ git add sources.lock.json
 git diff --cached --check
 ```
 
-Commit the merge and rehearse it in a separate checkout. Restore a copy of the
-backup into that empty checkout and run setup with the original owner mailbox.
-Confirm asset and work IDs, custom fields, original attachments, site and
+Commit the merge and rehearse it in a separate checkout. Begin at the saved
+pre-upgrade commit, restore a copy of the backup into that empty checkout and
+run setup with the original owner mailbox. Stop the app, switch the rehearsal
+checkout to the merged commit, and rerun `rer install` and `rer setup` against
+its restored state. This exercises forward migrations on the old data.
+Direct import at the new commit can refuse archives when migration history or
+migration data has changed. Confirm asset and work IDs, custom fields, original attachments, site and
 portal settings, and a restricted member's permissions. Check inactive
 automation and run the focused product tests and `rer verify`. Keep the original
 installation and pre-upgrade backup available until this works. Once forward

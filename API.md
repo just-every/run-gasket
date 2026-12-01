@@ -46,6 +46,12 @@ Roles: **owner**, **lead**, **maintainer**, **supervisor** and **agent**. Role a
 
 `GET /api/gasket/work` retains its array response and existing work fields. Read `X-Total-Count` for the exact authorized total, then follow the `Link` header with `rel="next"`, or pass `X-Next-Cursor` as `cursor`. `GET /api/gasket/work-page` returns the same records as `{rows,total,offset,next,start}`. Both accept `state=open` or `state=closed`, `mine=1`, `team`, and `limit` from 1 through 200 (default 100). A maintainer still sees only assigned work and active collaborations. The existing `work:read` service scope permits both JSON doors; no other scope is implied.
 
+Work detail, its comments and original work evidence recheck the person's
+access even when reached directly. A maintainer can open assigned or actively
+collaborating work, work they raised that is still unassigned, and work they
+handed over as its previous assignee. The work queue stays focused on current
+assignments and collaborations.
+
 The Work screen shows exact tab totals, the visible range, Next page and First page. Its normal six-row view is a bounded page; `all=1` selects 100 rows per page. Today, Overdue, In progress and Done today retain their existing assignment boundary. Counts include every match, independently of the current page. Sort ties resolve by work number and identity.
 
 Cursors are opaque, authenticated, deterministic for unchanged reads, and bound to the current actor, session, role, site day and normalized filters. Altered or foreign cursors return `invalid_cursor` (400). Audited estate changes or changed totals refuse continuation with `work_snapshot_changed` (409); restart from the first page. These are conservative snapshot checks: an unrelated audited change can also require a restart. Page size may change without changing the selected records.

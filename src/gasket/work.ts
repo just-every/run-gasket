@@ -49,6 +49,14 @@ export async function workOrder(env: Bindings, id: string) {
   return row
 }
 
+/** A former assignee can still read the order to complete a shift handoff. */
+export async function requireWorkRead(env: Bindings, actor: Actor, order: Row) {
+  if (actor.role !== 'maintainer' || order.assignee_id === actor.id
+    || (!order.assignee_id && order.created_by === actor.id)) return
+  insist(await isCollaborator(env, order.id, actor.id)
+    || await one(env, 'SELECT 1 FROM gk_handoffs WHERE work_order_id = ? AND from_id = ?', order.id, actor.id), 'not_your_work', 403)
+}
+
 /** The assigned person or a collaborator (PLAN-002) may record on an open work order; the version they saw must still be current. */
 export async function workable(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'work.do')
@@ -382,6 +390,7 @@ export async function workOrderDetail(env: Bindings, actor: Actor, id: string): 
     LEFT JOIN gk_checklist_revisions r ON r.id = w.checklist_revision_id LEFT JOIN gk_checklists c ON c.id = r.checklist_id
     LEFT JOIN gk_schedules s ON s.id = w.schedule_id LEFT JOIN gk_work_orders f ON f.id = w.follow_up_of LEFT JOIN gk_work_orders mi ON mi.id = w.merged_into WHERE w.id = ?`, id)
   insist(order, 'work_order_not_found', 404)
+  await requireWorkRead(env, actor, order)
   const results = new Map((await all(env, 'SELECT r.item, r.outcome, r.value, r.note, m.name AS recorded_by, r.recorded_at FROM gk_results r LEFT JOIN gk_members m ON m.id = r.recorded_by WHERE r.work_order_id = ?', id)).map(row => [row.item as number, row]))
   const evidence = await all(env, 'SELECT e.id, e.item, e.certificate, e.phase, e.taken_on, e.door, e.width, e.height, e.filename, e.media_type, e.size, e.sha256, m.name AS uploaded_by, e.uploaded_at FROM gk_evidence e LEFT JOIN gk_members m ON m.id = e.uploaded_by WHERE e.work_order_id = ? ORDER BY e.uploaded_at', id)
   const exceptions = new Map((await all(env, 'SELECT x.item, x.reason, m.name AS granted_by, x.granted_at FROM gk_step_exceptions x LEFT JOIN gk_members m ON m.id = x.granted_by WHERE x.work_order_id = ?', id)).map(row => [row.item as number, row]))
@@ -512,8 +521,9 @@ export async function workCsv(env: Bindings, actor: Actor, url: URL) {
   return [fields, ...rows.map(row => fields.map(field => row[field] ?? ''))].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }
 
-export async function evidenceFile(env: Bindings, _actor: Actor, id: string) {
-  const row = await one<{ filename: string; media_type: string; bytes: ArrayBuffer | number[] }>(env, 'SELECT filename, media_type, bytes FROM gk_evidence WHERE id = ?', id)
+export async function evidenceFile(env: Bindings, actor: Actor, id: string) {
+  const row = await one<{ filename: string; media_type: string; bytes: ArrayBuffer | number[]; work_order_id: string }>(env, 'SELECT filename, media_type, bytes, work_order_id FROM gk_evidence WHERE id = ?', id)
   insist(row, 'evidence_not_found', 404)
+  if (actor.role === 'maintainer') await requireWorkRead(env, actor, await workOrder(env, row.work_order_id))
   return new Response(new Uint8Array(row.bytes as ArrayBuffer), { headers: { 'content-type': row.media_type, 'content-disposition': `inline; filename="${row.filename.replace(/["\\]/g, '_')}"`, 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" } })
 }

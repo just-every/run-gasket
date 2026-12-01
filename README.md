@@ -8,6 +8,7 @@ Gasket is free, open source maintenance management (CMMS) for US maintenance tea
 - [ACCEPTANCE.md](ACCEPTANCE.md): the test that proves each clause.
 - [API.md](API.md): the JSON API people's screens and agents share.
 - [IMPORT.md](IMPORT.md): moving in from MaintainX.
+- [Atlas Robotics example](examples/atlas-robotics/README.md) shows a business adaptation and a maintainer handoff.
 - [UPGRADING.md](UPGRADING.md) explains how to merge a new seed release into your copy.
 - [OPERATIONS.md](OPERATIONS.md#back-up-and-restore-gasket) covers portable backups and restore drills.
 - Source code: [just-every/run-gasket](https://github.com/just-every/run-gasket).
@@ -90,14 +91,9 @@ compatible repeated invocation reuses the server and exits. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
-```sh
-rer verify
-rer reset --yes
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
-rer deploy
-rer describe
-```
+Run `rer verify` for local checks and `rer describe` for supported commands.
+Use the [fresh-restore drill](OPERATIONS.md#back-up-and-restore-gasket) before
+upgrading or replacing local data.
 
 `verify` ends by loading each public page of the production build in Chromium to
 prove its sections hydrate as separate units (`src/base/hydration/README.md`); run

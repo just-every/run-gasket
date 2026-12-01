@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { harness } from './harness.mjs'
+import { installation } from './installation.mjs'
+
+const email = 'mira@atlas-robotics.example'
+const label = 'ATLAS-042 · Report a robot fault'
+const portalName = 'Atlas Robotics Fleet Support'
+
+async function readAtlas(h, owner, { asset, field, portal, target }) {
+  const filter = new URLSearchParams({ field, value: 'Pilot' })
+  assert.deepEqual((await h.api(`assets?${filter}`, owner)).map(row => row.id), [asset])
+  assert.deepEqual((await h.api(`search?kind=asset&${filter}`, owner)).rows.map(row => row.id), [asset])
+  assert.equal((await h.api(`assets/${asset}`, owner)).customFields.find(row => row.id === field).value, 'Pilot')
+  const csv = await (await h.raw(`/app/assets.csv?${filter}`, { cookie: owner })).text()
+  assert.match(csv, /Fleet channel/)
+  assert.match(csv, /ATLAS-042.*Pilot/)
+  const intake = await h.raw(`/request/${portal}?target=${target}`)
+  assert.equal(intake.status, 200)
+  const page = await intake.text()
+  assert.ok(page.includes(portalName) && page.includes(label))
+  const notices = await (await h.raw('/app/notices', { cookie: owner })).text()
+  assert.match(notices, /escalate to leads after 1 day overdue.*supervisors after 3 days/)
+}
+
+async function checkRole(h, maintainer, assigned, privateWork) {
+  assert.equal((await h.api('me', maintainer)).role, 'maintainer')
+  assert.ok((await h.api(`work/${assigned}`, maintainer)).id)
+  for (const path of [`/api/gasket/work/${privateWork}`, `/api/gasket/work/${privateWork}/comments`, `/app/work/${privateWork}`]) {
+    assert.equal((await h.raw(path, { cookie: maintainer })).status, 403, path)
+  }
+  assert.equal((await h.raw('/app/access', { cookie: maintainer })).status, 403)
+  assert.equal((await h.raw('/app/assets.csv', { cookie: maintainer })).status, 403)
+  await h.api('workorder.review', maintainer, { workOrder: assigned, decision: 'approve', version: 1 }, 403)
+}
+
+const source = await harness()
+const fresh = await installation()
+try {
+  const owner = await source.owner()
+  const configure = { name: 'Berlin Integration Workshop', timezone: 'Europe/Berlin', leadDays: 7 }
+  await source.api('site.configure', owner, configure)
+  const { id: field } = await source.api('customfield.save', owner, {
+    name: 'Fleet channel', entityType: 'asset', scope: 'organization', type: 'single', options: 'Pilot,Production', required: true,
+  })
+  const robot = { tag: 'ATLAS-042', name: 'Dockrunner 42', location: 'Integration Bay 2' }
+  await source.api('asset.create', owner, robot, 400)
+  const { id: asset } = await source.api('asset.create', owner, { ...robot, customValues: { [field]: 'Pilot' } })
+  const { id: portal } = await source.api('request.portal', owner, { name: portalName, mode: 'public', publicConsent: true })
+  const { id: target } = await source.api('request.target', owner, { portal, kind: 'asset', asset, name: label, publishConsent: true })
+  await source.api('chase.rule', owner, { remindBeforeDays: 1, responseWithinDays: 1, leadAfterDays: 1, supervisorAfterDays: 3 })
+  const { id: member } = await source.api('access.give', owner, { name: 'Mira Vogt', email, role: 'maintainer' })
+  const maintainer = await source.signIn(email)
+  const order = { asset, due: (await source.api('me', owner)).today }
+  const { id: assigned } = await source.api('workorder.create', owner, { ...order, title: 'Inspect ATLAS-042 docking sensor', assignee: member })
+  const { id: privateWork } = await source.api('workorder.create', owner, { ...order, title: 'Review pilot spare inventory', assignee: (await source.api('me', owner)).id })
+  const refs = { asset, field, portal, target }
+  await readAtlas(source, owner, refs)
+  await checkRole(source, maintainer, assigned, privateWork)
+  const { version } = await source.api(`work/${assigned}`, maintainer)
+  await source.api('workorder.submit', maintainer, { workOrder: assigned, version })
+
+  await source.stop()
+  const archive = join(source.installation.root, 'exports', 'atlas-robotics.rer')
+  await source.installation.rer('export', '--output', archive)
+  await fresh.rer('import', '--input', archive, '--yes')
+  const restored = await harness({ installation: fresh, vars: source.vars })
+  try {
+    assert.equal((await restored.raw('/api/gasket/me', { cookie: maintainer })).status, 401)
+    const newOwner = await restored.signIn(source.vars.OWNER_EMAIL)
+    assert.equal((await restored.raw('/setup', { cookie: newOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+    const freshMaintainer = await restored.signIn(email)
+    await readAtlas(restored, newOwner, refs)
+    await checkRole(restored, freshMaintainer, assigned, privateWork)
+    assert.equal((await restored.api('me', freshMaintainer)).id, member)
+    assert.equal((await restored.api(`work/${assigned}`, freshMaintainer)).status, 'submitted')
+    const site = await (await restored.raw('/app/site', { cookie: newOwner })).text()
+    assert.match(site, /Berlin Integration Workshop/)
+    assert.match(site, /Europe\/Berlin/)
+    const receipt = (await restored.api('recovery', newOwner)).restore
+    assert.equal(receipt.kind, 'restore')
+    await restored.api('recovery.drill', newOwner, { receipt: receipt.id, confirm: true })
+    assert.ok((await restored.api('recovery', newOwner)).drill)
+  } finally {
+    await restored.close()
+  }
+  console.log('Atlas register, portal, chase rule, maintainer boundaries and fresh archive restore passed')
+} finally {
+  await source.close()
+  await fresh.remove()
+}
