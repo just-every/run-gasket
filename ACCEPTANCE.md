@@ -1864,8 +1864,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 1. Feed authorized rising vibration, missing samples and two comparable historical failures through ingest.
 2. Inspect a source-cited proposal before the failure threshold, explicit insufficient-coverage state for gaps and no live work beyond the lead's grant.
 
-**Evidence.** `tests/gasket/vibration-warnings.mjs` — authorized feed ingest of rising vibration below the configured alarm, source-linked readings and two completed same-asset repairs, replay and episode deduplication, explicit missing and held sample states, independent approval, and refusal when cited evidence or the lead's pinned OEM manual revision changes.
-**Gap.** The deterministic vibration watch covers a configured gauge and feed. The lead confirms thresholds against the linked OEM manual. Broader fault inference, calibrated confidence and company-policy execution across agent actions remain unproved.
+**Evidence.** `tests/gasket/vibration-warnings.mjs` — authorized feed ingest of rising vibration below the configured alarm, source-linked readings and two completed same-asset repairs, replay and episode deduplication, explicit missing and held sample states, recovery after a feed outage, independent approval, stale evidence and OEM manual revision refusal, and archive round trip with explicit watch reactivation.
+**Gap.** The deterministic vibration watch covers a configured gauge and feed. The lead enters the thresholds and can cite the OEM manual. Broader fault inference, calibrated confidence and company-policy execution across agent actions remain unproved.
 
 #### AGENT-002 — Stage an executable repair around production
 

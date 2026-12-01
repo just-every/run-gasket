@@ -173,7 +173,11 @@ export const actions: Record<string, Handler> = {
     const vibration = await stageVibrationWarning(env, actor, kept.meter, source)
     return { ...kept, created, ...(vibration ? { vibration } : {}) }
   },
-  'meter.adjust': (env, actor, input) => adjustMeter(env, actor, input),
+  'meter.adjust': async (env, actor, input) => {
+    const { meter, source, ...adjustment } = await adjustMeter(env, actor, input)
+    const vibration = source ? await stageVibrationWarning(env, actor, meter, source) : null
+    return { ...adjustment, ...(vibration ? { vibration } : {}) }
+  },
   'meter.window': (env, actor, input) => setFeedWindow(env, actor, input),
   'meter.vibration': configureVibrationWatch,
   'code.set': (env, actor, input) => setCode(env, actor, input),

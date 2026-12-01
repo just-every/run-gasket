@@ -216,11 +216,13 @@ export async function adjustMeter(env: Bindings, actor: Actor, input: Input) {
   const reason = input.text('reason', { max: 500 })
   const state = await meterState(env, meter.id), id = newId()
   let row: unknown[], detail: Record<string, unknown>
+  let source: string | null = null
   if (kind === 'correction') {
     const reading = state.readings.find(item => item.id === readingId)
     insist(reading, 'reading_not_found', 404)
     const value = valueFor(meter, input.text('value', { max: 30 }))
     if (meter.kind === 'counter') counterFits(state, reading.taken_on, value, reading.id)
+    if (meter.kind === 'gauge' && reading.provenance === 'feed') source = reading.source
     row = [reading.taken_on, null, null, reading.id, value]
     detail = { meter: meter.id, kind, reading: reading.id, from: reading.value, to: value, reason }
   } else {
@@ -236,7 +238,7 @@ export async function adjustMeter(env: Bindings, actor: Actor, input: Input) {
   }
   await commit(env, [...holdMeter(env, meter), stmt(env, 'INSERT INTO gk_meter_adjustments (id, meter_id, kind, effective_on, last_value, start_value, reading_id, value, reason, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     id, meter.id, kind, ...row, reason, actor.id, now())], { actor: actor.id, action: 'meter.adjust', subject: meter.asset_id, detail })
-  return { id, normalized: (await meterState(env, meter.id)).now }
+  return { id, normalized: (await meterState(env, meter.id)).now, meter: meter.id, source }
 }
 
 /** A meter as the asset view shows it: latest good reading, normalized total, every reading (newest first) and its changes. */

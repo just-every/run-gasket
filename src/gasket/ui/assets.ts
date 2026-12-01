@@ -88,10 +88,23 @@ const QUALITY: Record<string, string> = { good: 'Good', suspect: 'Suspect', stal
 const CHANGE: Record<string, string> = { reset: 'Reset', replacement: 'Replacement', rollover: 'Rollover', correction: 'Correction' }
 const shown = (meter: any, value: string) => meter.kind === 'condition' ? value.charAt(0).toUpperCase() + value.slice(1) : amount(value, meter.unit)
 
+type AssetVibrationWatch = {
+  meter: string
+  name: string
+  unit: string
+  source: string
+  warning: string
+  alarm: string
+  maxGapMinutes: number
+  enabled: number
+  manualRevision: string | null
+  manualSection: string | null
+}
+
 function vibrationWatchesCard(asset: {
   id: string
   meters: { id: string; kind: string; name: string; unit: string }[]
-  vibrationWatches: { meter: string; name: string; unit: string; source: string; warning: string; alarm: string; maxGapMinutes: number; manualRevision: string | null; manualSection: string | null }[]
+  vibrationWatches: AssetVibrationWatch[]
   documents: { documents: { kind: string; title: string; expiry: string | null; current_revision: number; revisions: { id: string; revision: number }[] }[] }
 }, manage: boolean, back: string) {
   const gauges = asset.meters.filter(meter => meter.kind === 'gauge')
@@ -99,21 +112,34 @@ function vibrationWatchesCard(asset: {
   const manuals = asset.documents.documents.filter(doc => doc.kind === 'manual' && doc.expiry !== 'expired')
     .flatMap(doc => doc.revisions.filter(revision => revision.revision === doc.current_revision)
       .map(revision => ({ value: revision.id, label: `${doc.title} · rev ${revision.revision}` })))
+  const available = gauges.filter(gauge => !asset.vibrationWatches.some(watch => watch.meter === gauge.id))
+  const editWatch = (watch?: AssetVibrationWatch) => {
+    const pinned = watch?.manualRevision ?? ''
+    const choices = pinned && !manuals.some(manual => manual.value === pinned)
+      ? [...manuals, { value: pinned, label: 'Pinned revision needs updating' }] : manuals
+    return form('meter.vibration', `${back}#vibration`, h`
+      ${watch ? hidden('meter', watch.meter) : select('Vibration gauge', 'meter', available.map(gauge => ({
+        value: gauge.id, label: `${gauge.name} (${gauge.unit})`,
+      })), '', { blank: 'Choose a gauge' })}
+      ${field('Feed name', 'source', { value: watch?.source, hint: 'Use the exact source name sent by the vibration feed.' })}
+      <div class="gk-grid">${field('Early warning value', 'warning', { value: watch?.warning, attrs: 'inputmode="decimal"', hint: 'Use the gauge unit and a value below the alarm.' })}
+      ${field('Alarm value', 'alarm', { value: watch?.alarm, attrs: 'inputmode="decimal"' })}
+      ${field('Maximum sample gap (minutes)', 'maxGapMinutes', { value: watch?.maxGapMinutes, type: 'number', attrs: 'min="1" max="1440"', hint: 'Allow for normal feed timing. Three fresh rising samples can trigger a draft.' })}</div>
+      ${choices.length ? h`<div class="gk-grid">${select('OEM manual', 'manualRevision', choices, pinned, { required: false, blank: 'No manual reference' })}
+        ${field('Manual page or section', 'manualSection', { value: watch?.manualSection ?? '', required: false, hint: 'Required when a manual is selected. Cite the source for the configured values.' })}</div>` : ''}
+      <p class="gk-sub">Saving makes you the accountable lead. A different maintenance lead or owner approves a draft you prepare.</p>`,
+    watch && !watch.enabled ? 'Enable vibration watch' : 'Save vibration watch', { secondary: true })
+  }
   return card('Vibration watches', h`
-    ${asset.vibrationWatches.length ? h`<p><a href="/app/reliability?asset=${asset.id}#vibration">Open live vibration warnings</a></p>
+    ${asset.vibrationWatches.some(watch => watch.enabled) ? h`<p><a href="/app/reliability?asset=${asset.id}#vibration">Open live vibration warnings</a></p>` : ''}
+    ${asset.vibrationWatches.length ? h`
       <ul class="gk-plain-list">${asset.vibrationWatches.map(watch => h`<li><strong>${watch.name}</strong>
+        ${watch.enabled ? '' : tag('Disabled')}
         <span class="gk-sub">${watch.source} · Warning ${amount(watch.warning, watch.unit)} · Alarm ${amount(watch.alarm, watch.unit)} · Samples within ${watch.maxGapMinutes} min</span>
         ${watch.manualRevision ? h`<span class="gk-sub"><a href="/app/documents/${watch.manualRevision}">OEM manual · ${watch.manualSection}</a></span>` : ''}
-        ${form('meter.vibration', `${back}#vibration`, h`${hidden('meter', watch.meter)}${hidden('disabled', 'yes')}`, `Disable ${watch.name} watch`, { secondary: true })}</li>`)}</ul>` : ''}
-    ${form('meter.vibration', `${back}#vibration`, h`
-      ${select('Vibration gauge', 'meter', gauges.map(meter => ({ value: meter.id, label: `${meter.name} (${meter.unit})` })), '', { blank: 'Choose a gauge' })}
-      ${field('Feed name', 'source', { hint: 'Use the exact source name sent by the vibration feed.' })}
-      <div class="gk-grid">${field('Early warning value', 'warning', { attrs: 'inputmode="decimal"', hint: 'Use the gauge unit and a value below the alarm.' })}
-      ${field('Alarm value', 'alarm', { attrs: 'inputmode="decimal"' })}
-      ${field('Maximum sample gap (minutes)', 'maxGapMinutes', { type: 'number', attrs: 'min="1" max="1440"', hint: 'Allow for normal feed timing. Three fresh rising samples can trigger a draft.' })}</div>
-      ${manuals.length ? h`<div class="gk-grid">${select('OEM manual', 'manualRevision', manuals, '', { required: false, blank: 'No manual reference' })}
-        ${field('Manual page or section', 'manualSection', { required: false, hint: 'Required when a manual is selected. Cite the source for the configured values.' })}</div>` : ''}
-      <p class="gk-sub">You are the accountable lead for this watch. A different lead or owner approves a draft you prepare.</p>`, 'Save vibration watch', { secondary: true })}`, { id: 'vibration' })
+        <details class="gk-details"><summary>${watch.enabled ? 'Edit watch' : 'Review and enable watch'}</summary>${editWatch(watch)}</details>
+        ${watch.enabled ? form('meter.vibration', `${back}#vibration`, h`${hidden('meter', watch.meter)}${hidden('disabled', 'yes')}`, `Disable ${watch.name} watch`, { secondary: true }) : ''}</li>`)}</ul>` : ''}
+    ${available.length ? editWatch() : ''}`, { id: 'vibration' })
 }
 
 /** ASSET-005: every reading with its source and receipt times, where it came from and its quality; counter changes and corrections, each with its reason. */

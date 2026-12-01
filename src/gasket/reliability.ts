@@ -123,21 +123,26 @@ interface VibrationTrend {
   status: VibrationStatus
   reason: string
   readings: VibrationReading[]
+  recovery: VibrationReading | null
 }
 
 export async function vibrationTrend(env: Bindings, watch: VibrationWatch, clock: string): Promise<VibrationTrend> {
   const [latest, middle, first, previous] = await vibrationReadings(env, watch.meter, watch.source, clock)
   const readings = [first, middle, latest].filter((reading): reading is VibrationReading => Boolean(reading))
-  const result = (status: VibrationStatus, reason: string) => ({ status, reason, readings })
+  const usable = (row: VibrationReading) => (row.quality === 'good' || row.correction !== null) && compareMeter(row.value, '0') >= 0
+  let recovery: VibrationReading | null = null
+  const result = (status: VibrationStatus, reason: string) => ({ status, reason, readings, recovery })
   if (!latest || minutesBetween(latest.takenOn, clock) > Math.min(watch.maxGapMinutes, watch.feedWindowHours * 60))
     return result('insufficient_coverage', 'No recent sample from the configured feed.')
+  // An unambiguous recovery sample can end an episode even after a feed outage.
+  if (latest.takenOn !== middle?.takenOn && usable(latest) && compareMeter(latest.value, watch.warning) < 0) recovery = latest
   if (!first || !middle) return result('insufficient_coverage', 'Three separate samples are required.')
   const gaps = [minutesBetween(first.takenOn, middle.takenOn), minutesBetween(middle.takenOn, latest.takenOn)]
   if (gaps.includes(0) || previous?.takenOn === first.takenOn)
     return result('insufficient_coverage', 'The feed supplied conflicting values at the same sample time.')
   if (gaps.some(gap => gap > watch.maxGapMinutes) || minutesBetween(first.takenOn, clock) > watch.feedWindowHours * 60)
     return result('insufficient_coverage', 'Samples are missing inside the required interval or have aged out of the feed window.')
-  if (readings.some(row => (row.quality !== 'good' && !row.correction) || compareMeter(row.value, '0') < 0))
+  if (readings.some(row => !usable(row)))
     return result('insufficient_coverage', 'One or more samples are held for quality or have an invalid vibration value.')
   if (compareMeter(latest.value, watch.alarm) >= 0) return result('at_alarm', 'The latest sample has reached the configured alarm.')
   if (compareMeter(latest.value, watch.warning) < 0) return result('below_warning', 'The latest sample is below the warning band.')
@@ -193,13 +198,13 @@ export async function verifyVibrationEvidence(env: Bindings, actor: Actor, propo
 async function liveVibrationWarnings(env: Bindings, asset: string | null, clock: string) {
   const watches = await all<VibrationWatch>(env, `${VIBRATION_WATCHES}${asset ? ' AND a.id=?' : ''} ORDER BY a.tag, m.name`, ...(asset ? [asset] : []))
   return Promise.all(watches.map(async watch => {
-    const [trend, manual] = await Promise.all([vibrationTrend(env, watch, clock), vibrationManual(env, watch, clock.slice(0, 10))])
+    const [{ status, reason, readings }, manual] = await Promise.all([vibrationTrend(env, watch, clock), vibrationManual(env, watch, clock.slice(0, 10))])
     const manualNeedsReview = Boolean(watch.manualRevision && !manual?.current)
     return {
       meter: watch.meter, meterName: watch.name, asset: { id: watch.asset, tag: watch.assetTag, name: watch.assetName },
       unit: watch.unit, source: watch.source, warning: watch.warning, alarm: watch.alarm, maxGapMinutes: watch.maxGapMinutes,
       lead: { id: watch.lead, name: watch.leadName, active: Boolean(watch.leadActive) },
-      manual, manualNeedsReview, proposal: trend.status === 'early_warning' && !manualNeedsReview ? watch.proposal : null, ...trend,
+      manual, manualNeedsReview, proposal: status === 'early_warning' && watch.leadActive && !manualNeedsReview ? watch.proposal : null, status, reason, readings,
     }
   }))
 }

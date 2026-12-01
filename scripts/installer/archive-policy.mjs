@@ -19,6 +19,7 @@ export default {
     gk_api_credentials: { revoked_at: [0] },
     gk_automation_rules: { paused: [1], reason: ['Restored inactive; review before resuming.'] },
     gk_schedules: { active: [0] },
+    gk_vibration_watches: { enabled: [0] },
     gk_connector_subscriptions: { paused: [1], secret_cipher: [''] },
   },
   importRow(table, row) {
@@ -26,6 +27,7 @@ export default {
     if (table === 'gk_api_credentials') return { ...row, revoked_at: 0, token_hash: `inactive-${row.id}` }
     if (table === 'gk_automation_rules') return { ...row, paused: 1, reason: 'Restored inactive; review before resuming.' }
     if (table === 'gk_schedules') return { ...row, active: 0 }
+    if (table === 'gk_vibration_watches') return { ...row, enabled: 0 }
     if (table === 'gk_connector_subscriptions') return { ...row, paused: 1, secret_cipher: '' }
     return row
   },

@@ -54,7 +54,7 @@ export async function reliabilityPage(env: Bindings, actor: Actor, url: URL) {
     ${row.manual ? h`<span class="gk-sub"><a href="/app/documents/${row.manual.reference.id}">${row.manual.reference.title}, rev ${row.manual.reference.revision} · ${row.manual.reference.section}</a></span>` : ''}
     ${row.manualNeedsReview ? h`<p>Update the OEM manual reference on the asset before a corrective proposal can be offered.</p>` : ''}
     ${row.readings.length ? h`<ul class="gk-plain-list">${row.readings.map(reading => h`<li><a href="/app/assets/${row.asset.id}#reading-${reading.id}">${showLocal(reading.takenOn)} · ${amount(reading.value, row.unit)}</a>${reading.correction ? ' · Corrected' : reading.quality === 'good' ? '' : ` · ${reading.quality}`}</li>`)}</ul>` : ''}
-    ${row.proposal && can(actor, 'proposal.decide') ? h`<p><a href="/app/proposals#proposal-${row.proposal}">Review corrective proposal</a></p>` : ''}
+    ${row.proposal && can(actor, 'proposal.decide') ? h`<p><a href="/app/proposals#proposal-${row.proposal}">View corrective proposal</a></p>` : ''}
     </li>`)}</ul>`, { id: 'vibration' }) : ''
   return page(env, 'Reliability', actor, h`<h1>Reliability</h1><p class="gk-lede">${r.asset ? `${r.asset.tag} ${r.asset.name}` : r.site ?? 'The site'}: ${showDate(r.from)} to ${showDate(r.to)}, from ${showLocal(r.window.start)} to ${showLocal(r.window.end)}.</p>${filters}${tiles}
     <div class="gk-columns"><div class="gk-col-main">${vibration}${samples}${coverage}${pareto}${repeats}${failures}${planned}</div><div class="gk-col-side">${correct}${definitions}</div></div>`, { url })

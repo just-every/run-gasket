@@ -118,10 +118,10 @@ export async function stageVibrationWarning(env: Bindings, actor: Actor, meter: 
     const trend = await vibrationTrend(env, watch, localNow(actor.zone))
     const latest = trend.readings.at(-1)
     try {
-      if (trend.status === 'below_warning' && watch.warnedOn && latest!.takenOn > watch.warnedOn) {
+      if (trend.recovery && watch.warnedOn && trend.recovery.takenOn >= watch.warnedOn) {
         await commit(env, [auditFence(env, revision),
           stmt(env, 'UPDATE gk_vibration_watches SET proposal_id=NULL, warned_on=NULL WHERE meter_id=?', meter)],
-          { actor: actor.id, action: 'meter.vibration.reset', subject: watch.asset, detail: { meter, reading: latest!.id, proposal: watch.proposal } })
+          { actor: actor.id, action: 'meter.vibration.reset', subject: watch.asset, detail: { meter, reading: trend.recovery.id, proposal: watch.proposal } })
       }
       if (trend.status !== 'early_warning') return { status: trend.status, proposal: null }
       const manual = await vibrationManual(env, watch, actor.today)

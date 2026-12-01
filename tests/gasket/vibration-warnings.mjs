@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { localNow } from '../../src/gasket/dates.ts'
 import { now, zone } from './clock.mjs'
 import { file, harness } from './harness.mjs'
+import { installation } from './installation.mjs'
 
 export async function vibrationWarningJourney() {
   const instant = now()
@@ -117,7 +119,9 @@ export async function vibrationWarningJourney() {
     assert.equal(await original.text(), manualText)
     assert.match(await (await h.raw(route, { cookie: lead.cookie })).text(), new RegExp(`id="reading-${third.id}"`))
     assert.equal((await h.raw('/api/gasket/reliability')).status, 401)
+    assert.equal((await h.raw('/api/gasket/proposals')).status, 401)
     assert.equal((await h.raw('/app/reliability', { cookie: tech.cookie })).status, 403)
+    assert.equal((await h.api('reliability?site=Other%20company', lead.cookie, undefined, 404)).error, 'site_not_found')
 
     const approval = { proposal: proposalId, hash: proposal.payload_hash, decision: 'approve' }
     await h.api('proposal.decide', tech.cookie, approval, 403)
@@ -129,29 +133,69 @@ export async function vibrationWarningJourney() {
     assert.deepEqual((await h.api('work', lead.cookie)).map(row => row.id), [approved.result_id])
     assert.deepEqual((await submitFeed(main, '10', -1)).vibration, { status: 'at_alarm', proposal: null })
 
-    assert.equal((await h.setClockInstant(instant + 30 * 60_000)).status, 204)
+    const laterInstant = instant + 90 * 60_000
+    assert.equal((await h.setClockInstant(laterInstant)).status, 204)
     assert.equal((await report(main)).status, 'insufficient_coverage', 'age is checked after ingest as well')
-    await submitFeed(main, '4', 10)
-    await submitFeed(main, '6', 20)
-    const next = await submitFeed(main, '8.4', 25)
-    assert.ok(next.vibration.proposal && next.vibration.proposal !== proposalId, 'new episode after the watch re-arms')
+    assert.equal((await submitFeed(main, '4', 76)).vibration.status, 'insufficient_coverage')
+    assert.equal((await submitFeed(main, '6', 80)).vibration.status, 'insufficient_coverage')
+    const next = await submitFeed(main, '8.4', 85)
+    assert.ok(next.vibration.proposal && next.vibration.proposal !== proposalId, 'a fresh recovery sample rearms the watch even when its earlier readings are missing')
     const pending = (await h.api('proposals', owner)).find(row => row.id === next.vibration.proposal)
     const changed = await h.api('document.revise', lead.cookie, { document: manual.document, revision: 1, source: manufacturer, file: file('manual.txt', `${manualText} Updated inspection notes.`, 'text/plain') })
     const needsReview = await report(main)
     assert.deepEqual([needsReview.status, needsReview.manualNeedsReview, needsReview.manual.current, needsReview.proposal], ['early_warning', true, false, null])
     assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: pending.id, hash: pending.payload_hash }, 409)).error, 'proposal_stale')
-    assert.deepEqual((await submitFeed(main, '8.4', 25)).vibration, { status: 'early_warning', proposal: null })
+    assert.deepEqual((await submitFeed(main, '8.4', 85)).vibration, { status: 'early_warning', proposal: null })
     assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: pending.id, decision: 'reject', note: 'Review the current manual revision' })).status, 'rejected')
     await h.api('meter.vibration', lead.cookie, watched, 400)
     await h.api('meter.vibration', lead.cookie, { ...watched, manualRevision: changed.revisionId })
-    const refreshed = await submitFeed(main, '8.4', 25)
+    const refreshed = await submitFeed(main, '8.4', 85)
     assert.ok(refreshed.duplicate && refreshed.vibration.proposal && refreshed.vibration.proposal !== pending.id)
     const drafts = await h.api('proposals', owner)
     assert.equal(drafts.find(row => row.id === pending.id).basis.vibration.manual.id, manual.revisionId)
     const refreshedDraft = drafts.find(row => row.id === refreshed.vibration.proposal)
     assert.equal(refreshedDraft.basis.vibration.manual.id, changed.revisionId)
-    await h.api('meter.adjust', lead.cookie, { kind: 'correction', reading: next.id, value: '6.5', reason: 'Verified actual sensor output' })
+    const correction = await h.api('meter.adjust', lead.cookie, { kind: 'correction', reading: next.id, value: '6.5', reason: 'Verified actual sensor output' })
+    assert.equal(correction.vibration.status, 'below_warning')
     assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: refreshedDraft.id, hash: refreshedDraft.payload_hash }, 409)).error, 'proposal_stale')
+
+    const archived = await submitFeed(main, '8.6', 89)
+    assert.ok(archived.vibration.proposal && archived.vibration.proposal !== refreshedDraft.id)
+    const before = await h.api(`assets/${main.asset}`, owner)
+    const beforeProposals = await h.api('proposals', owner)
+    const beforeDraft = beforeProposals.find(row => row.id === archived.vibration.proposal)
+    const held = { proposal: beforeDraft.id, hash: beforeDraft.payload_hash, decision: 'approve' }
+    const archive = join(h.installation.root, 'exports', 'vibration.rer')
+    await h.stop()
+    await h.installation.rer('export', '--output', archive)
+    const empty = await installation()
+    try {
+      await empty.rer('import', '--input', archive, '--yes')
+      const restored = await harness({ vars: h.vars, installation: empty, clockInstant: laterInstant })
+      try {
+        const restoredOwner = await restored.signIn(h.vars.OWNER_EMAIL)
+        const restoredLead = await restored.signIn('lead@example.test')
+        assert.equal((await restored.raw('/setup', { cookie: restoredOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+        const after = await restored.api(`assets/${main.asset}`, restoredOwner)
+        assert.deepEqual(after.vibrationWatches, before.vibrationWatches.map(watch => ({ ...watch, enabled: 0 })))
+        assert.deepEqual(after.meters, before.meters)
+        assert.deepEqual(await restored.api('proposals', restoredOwner), beforeProposals)
+        const restoredManual = await restored.raw(`/app/documents/${changed.revisionId}`, { cookie: restoredOwner })
+        assert.equal(restoredManual.status, 200)
+        assert.equal(createHash('sha256').update(await restoredManual.text()).digest('hex'), beforeDraft.basis.vibration.manual.sha256)
+        assert.equal((await restored.api(`reliability?asset=${main.asset}`, restoredLead)).vibrationWarnings.length, 0)
+        assert.equal((await restored.api('proposal.decide', restoredOwner, held, 409)).error, 'proposal_stale')
+        const replay = () => restored.api('meter.feed', restoredLead, { meter: main.meter, source, value: '8.6', takenOn: at(89), unit: 'mm/s' })
+        assert.equal((await replay()).vibration, undefined, 'restored feeds cannot stage work before the watch is enabled')
+        const watchPage = await (await restored.raw(route, { cookie: restoredLead })).text()
+        for (const item of ['Review and enable watch', 'Enable vibration watch', `value="${changed.revisionId}" selected`, `value="${manualSection}"`])
+          assert.ok(watchPage.includes(item), item)
+        assert.equal((await restored.submit('meter.vibration', restoredLead, { ...watched, manualRevision: changed.revisionId }, route)).searchParams.get('error'), null)
+        const enabled = await replay()
+        assert.ok(enabled.duplicate && enabled.vibration.proposal && enabled.vibration.proposal !== held.proposal)
+        assert.equal((await restored.api('proposal.decide', restoredOwner, held, 409)).error, 'proposal_stale')
+      } finally { await restored.close() }
+    } finally { await empty.remove() }
   } finally {
     await h.close()
   }
