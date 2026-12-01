@@ -4852,7 +4852,7 @@
       "executable": false
     },
     "tests/gasket/atlas-adoption.mjs": {
-      "sha256": "24091f4a3656ee6f982222585bfc6088f7330723a9421ced231cba4eb1351b7b",
+      "sha256": "feded097fe75600167e1decd18bb1215fc46db171414f82b3dea1219ba0c135f",
       "executable": false
     },
     "tests/gasket/automation.mjs": {

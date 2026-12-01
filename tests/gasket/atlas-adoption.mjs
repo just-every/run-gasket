@@ -55,9 +55,10 @@ try {
   await source.api('chase.rule', owner, { remindBeforeDays: 1, responseWithinDays: 1, leadAfterDays: 1, supervisorAfterDays: 3 })
   const { id: member } = await source.api('access.give', owner, { name: 'Mira Vogt', email, role: 'maintainer' })
   const maintainer = await source.signIn(email)
-  const order = { asset, due: (await source.api('me', owner)).today }
+  const ownerIdentity = await source.api('me', owner)
+  const order = { asset, due: ownerIdentity.today }
   const { id: assigned } = await source.api('workorder.create', owner, { ...order, title: 'Inspect ATLAS-042 docking sensor', assignee: member })
-  const { id: privateWork } = await source.api('workorder.create', owner, { ...order, title: 'Review pilot spare inventory', assignee: (await source.api('me', owner)).id })
+  const { id: privateWork } = await source.api('workorder.create', owner, { ...order, title: 'Review pilot spare inventory', assignee: ownerIdentity.id })
   const original = file('dock-test.png', png, 'image/png')
   const { evidence } = await source.api('workorder.evidence', owner, { workOrder: privateWork, file: original })
   await source.api('comment.post', owner, { workOrder: privateWork, body: 'Docking witness mark', photo: [original] })
@@ -68,6 +69,16 @@ try {
   const refs = { asset, field, portal, target }
   await readAtlas(source, owner, refs)
   await checkRole(source, maintainer, assigned, privateRefs)
+  await source.api('workorder.collaborate', owner, { workOrder: privateWork, member })
+  assert.equal((await source.api(`work/${privateWork}`, maintainer)).id, privateWork)
+  await source.api('workorder.collaborate', owner, { workOrder: privateWork, member, remove: true })
+  await source.api(`work/${privateWork}`, maintainer, undefined, 403)
+  const raised = (await source.api('workorder.create', maintainer, { ...order, title: 'Docking alignment check for lead', unassigned: true })).id
+  assert.equal((await source.api(`work/${raised}`, maintainer)).id, raised)
+  await source.api('workorder.assign', owner, { workOrder: raised, assignee: member })
+  await source.api('workorder.assign', owner, { workOrder: raised, assignee: ownerIdentity.id })
+  await source.api('comment.post', maintainer, { workOrder: raised, body: 'Alignment checked before handoff.' })
+  assert.equal((await source.api(`work/${raised}`, maintainer)).id, raised)
   const { version } = await source.api(`work/${assigned}`, maintainer)
   await source.api('workorder.submit', maintainer, { workOrder: assigned, version })
 
@@ -80,6 +91,7 @@ try {
     assert.equal((await restored.raw('/api/gasket/me', { cookie: maintainer })).status, 401)
     const newOwner = await restored.signIn(source.vars.OWNER_EMAIL)
     assert.equal((await restored.raw('/setup', { cookie: newOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+    assert.equal((await restored.api('me', newOwner)).id, ownerIdentity.id)
     const freshMaintainer = await restored.signIn(email)
     await readAtlas(restored, newOwner, refs)
     await checkRole(restored, freshMaintainer, assigned, privateRefs)
