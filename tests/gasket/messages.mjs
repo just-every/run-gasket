@@ -1,4 +1,4 @@
-// One public-door journey: retained direct text, live participant authority and personal read state.
+// Public-door journeys for direct and team text, live authority and personal read state.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
@@ -142,15 +142,18 @@ export async function messagesJourney() {
     await assertNoContent(await h.raw(`/api/gasket/conversations/${forbidden}`,{cookie:cookies.lead}))
     await assertNoContent(await h.raw(`/app/messages/${forbidden}`,{cookie:cookies.lead}))
     await messagesBrowser(h,cookies,id)
+    const teamThread = await teamMessages(h, owner, cookies, people, id)
 
     // A process restart retains original messages, timestamps and each read marker.
     const beforeRestart=await h.api(`conversations/${id}`,cookies.lead)
+    const teamBeforeRestart = await h.api(`conversations/${teamThread}`, cookies.lead)
     await h.stop()
     h=await harness({installation,vars})
     cookies.tech=await h.signIn(address('synthetic-gasket-tech'))
     cookies.lead=await h.signIn(address('synthetic-gasket-lead'))
     const ownerAgain=await h.signIn(vars.OWNER_EMAIL)
     assert.deepEqual(await h.api(`conversations/${id}`,cookies.lead),beforeRestart)
+    assert.deepEqual(await h.api(`conversations/${teamThread}`, cookies.lead), teamBeforeRestart)
     assert.deepEqual((await h.api('message.send',cookies.tech,first)).message,accepted.message,'replay remains stable after restart')
     assert.equal((await h.raw('/auth/operator/role',{cookie:ownerAgain,body:{operatorId:leadSession.operator.id,role:'member'}})).status,200)
     cookies.lead=await h.signIn(address('synthetic-gasket-lead'))
@@ -191,8 +194,95 @@ export async function messagesJourney() {
     const originals = messages => messages.map(({unread,...message})=>message)
     assert.deepEqual(originals(retained.messages),originals(beforeRestart.messages))
     assert.equal(retained.unread,0)
-    console.log('Direct messaging: durable retries, independent reads, participant privacy, access loss and retained identity passed')
+    console.log('Direct and team messaging: durable retries, independent reads, participant privacy, access loss and retained identity passed')
   } finally { await h.stop(); await installation.remove() }
+}
+
+async function teamMessages(h, owner, { lead, tech }, people, direct) {
+  const name = 'Electrical Maintenance'
+  const { id: team } = await h.api('team.create', owner, { name, trade: 'Electrical', member: [people.lead] })
+  const initial = (await h.api('conversations', lead)).filter(thread => thread.team_id === team)
+  assert.equal(initial.length, 1, 'team creation immediately gives its initial members one conversation')
+  const [thread] = initial
+  const { id } = thread
+  assert.deepEqual([thread.team, thread.person, thread.messages, thread.unread], [name, null, 0, 0])
+  const api = `conversations/${id}`, page = `/app/messages/${id}`
+  const list = cookie => h.api('conversations', cookie).then(rows => rows.find(row => row.id === id))
+  const workspace = async (path, cookie, status = 200) => {
+    const response = await h.raw(path, { cookie })
+    assert.equal(response.status, status)
+    return response.text()
+  }
+  const checkListed = async (cookie, visible) => {
+    assert.equal(Boolean(await list(cookie)), visible)
+    assert.equal((await workspace('/app/messages', cookie)).includes(`href="${page}"`), visible)
+  }
+  await checkListed(lead, true)
+  await checkListed(owner, false)
+  await checkListed(tech, false)
+  await h.api(api, owner, undefined, 404)
+  await h.api(api, tech, undefined, 404)
+  assert.ok(!(await workspace(page, tech, 404)).includes(name))
+  const beforeJoining = 'Panel checks before you joined.'
+  const { message: early } = await h.api('message.send', lead, send(id, beforeJoining))
+
+  const joined = await h.submit('team.member', owner, { team, member: people.tech }, '/app/teams')
+  assert.equal(joined.searchParams.get('notice'), 'Saved.')
+  await checkListed(tech, true)
+  assert.deepEqual((await h.api(api, tech)).messages, [])
+  assert.ok(!(await workspace(page, tech)).includes(beforeJoining))
+  assert.deepEqual([(await list(tech)).messages, (await list(tech)).last_at], [0, null])
+  await h.api('conversation.read', tech, { conversation: id, through: early.seq }, 409)
+
+  const update = 'Breaker replacement complete.'
+  const saved = await h.submit('message.send', lead, send(id, update), page)
+  assert.equal(saved.searchParams.get('notice'), 'Saved.')
+  assert.equal((await list(tech)).unread, 1)
+  assert.equal((await list(lead)).unread, 0)
+  assert.match(await workspace('/app/messages', tech), /1 unread/)
+  assert.match(await workspace(page, tech), /Team conversation · 1 unread/)
+  assert.match(await workspace(page, tech), /Breaker replacement complete\./)
+  const technicianThread = await h.api(api, tech)
+  assert.deepEqual(technicianThread.messages.map(message => [message.body, message.author_id, message.unread]), [[update, people.lead, true]])
+  const read = await h.submit('conversation.read', tech, { conversation: id, through: technicianThread.messages[0].seq }, page)
+  assert.equal(read.searchParams.get('notice'), 'Saved.')
+  assert.equal((await list(tech)).unread, 0)
+  assert.match(await workspace(page, tech), /All messages read\./)
+  const reply = send(id, 'I will verify the load.')
+  const sent = await h.api('message.send', tech, reply)
+  assert.deepEqual((await h.api('message.send', tech, reply)).message, sent.message)
+  await h.api('message.send', tech, { ...reply, conversation: direct }, 409)
+  assert.equal((await list(lead)).unread, 1, 'read markers are personal')
+  assert.equal((await list(tech)).unread, 0)
+
+  await h.api('team.member', owner, { team, member: people.tech, remove: true })
+  const whileAway = 'Follow-up test scheduled after removal.'
+  const { message: later } = await h.api('message.send', lead, send(id, whileAway))
+  await checkListed(tech, false)
+  for (const path of [page, `/api/gasket/${api}`]) {
+    const response = await workspace(path, tech, 404)
+    assert.ok(!response.includes(whileAway) && !response.includes(update), 'a removed member cannot open the thread by URL')
+  }
+  const forbiddenSend = send(id, 'Former member cannot post.')
+  const forbiddenRead = { conversation: id, through: later.seq }
+  for (const [action, fields] of [['message.send', forbiddenSend], ['conversation.read', forbiddenRead]]) {
+    await h.api(action, tech, fields, 404)
+    const refused = await h.submit(action, tech, fields, page)
+    assert.equal(refused.searchParams.get('error'), 'conversation_not_found')
+  }
+
+  await h.api('team.member', owner, { team, member: people.tech })
+  await checkListed(tech, true)
+  assert.deepEqual((await h.api(api, tech)).messages, [], 'rejoining preserves the boundary around the absence')
+  assert.ok(!(await workspace(page, tech)).includes(whileAway))
+  await h.api('message.send', tech, reply, 409)
+  await h.api('conversation.read', tech, forbiddenRead, 409)
+  const resumed = 'Load test begins at the next shift.'
+  await h.api('message.send', lead, send(id, resumed))
+  assert.deepEqual((await h.api(api, tech)).messages.map(message => message.body), [resumed])
+  assert.equal((await list(tech)).unread, 1)
+  assert.deepEqual((await h.api(api, lead)).messages.map(message => message.body), [beforeJoining, update, reply.body, whileAway, resumed])
+  return id
 }
 
 async function messagesBrowser(h,cookies,id) {

@@ -53,7 +53,9 @@ export async function teamMember(env: Bindings, actor: Actor, input: Input) {
     insist(!await one(env, 'SELECT 1 FROM gk_team_members WHERE team_id = ? AND member_id = ?', found.id, member), 'already_in_team', 409)
   }
   await commit(env, [remove ? stmt(env, 'DELETE FROM gk_team_members WHERE team_id = ? AND member_id = ?', found.id, member)
-    : stmt(env, 'INSERT INTO gk_team_members (team_id, member_id, added_by, added_at) VALUES (?, ?, ?, ?)', found.id, member, actor.id, now())],
+    : stmt(env, `INSERT INTO gk_team_members (team_id, member_id, added_by, added_at, message_after_seq)
+      VALUES (?, ?, ?, ?, COALESCE((SELECT MAX(seq) FROM gk_team_messages WHERE team_id=?), 0))`,
+      found.id, member, actor.id, now(), found.id)],
   { actor: actor.id, action: remove ? 'team.leave' : 'team.join', subject: found.id, detail: { member } })
   return { id: found.id }
 }
