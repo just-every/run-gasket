@@ -110,15 +110,24 @@ export async function opcuaJourney() {
     assert.match(await assetPage(), /Map an OPC UA temperature tag/)
     assert.equal((await h.submit('opcua.map', owner, mapping, page)).searchParams.get('notice'), 'Saved.')
     const { id } = (await meterView()).opcua
-    assert.match(await assetPage(), /Unknown<span[^>]+>OPC UA feed: Waiting for a sample/)
+    const waiting = await assetPage()
+    assert.match(waiting, /Unknown<span[^>]+>OPC UA feed: Waiting for a sample/)
+    assert.ok(waiting.includes(certificateSha256))
+    const other = (await h.api('meter.create', owner, { asset, name: 'Other gauge', kind: 'gauge', unit: '°C' })).id
+    assert.equal((await h.api('opcua.map', owner, { ...mapping, meter: other }, 409)).error, 'opcua_token_in_use')
+    const leadView = (await h.api(`assets/${asset}`, lead)).meters.find(row => row.id === meter).opcua
+    assert.equal(leadView.id, undefined)
+    assert.equal(leadView.certificateSha256, undefined)
     const path = `/api/gasket/opcua/${id}`
     const token = await readFile(tokenFile, 'utf8')
     assert.equal((await h.raw(path, { body: {}, cookie: owner })).status, 401)
     assert.equal((await h.raw(path, { body: { nodeId: 'ns=1;s=OtherTag', certificateSha256 }, headers: { authorization: `Bearer ${token}` } })).status, 403)
+    assert.equal((await h.raw(path, { body: { nodeId, certificateSha256: '0'.repeat(64) }, headers: { authorization: `Bearer ${token}` } })).status, 403)
     assert.equal((await h.raw('/api/gasket/work', { headers: { authorization: `Bearer ${token}` } })).status, 401)
 
     receiver = createServer(async (request, response) => {
       try {
+        if (request.url !== path || request.method !== 'POST') return response.writeHead(404).end()
         const body = JSON.parse(await new Response(request).text())
         const crossing = body.value === '86.000000'
         if (crossing) queuedCrossing ??= body.sourceAt

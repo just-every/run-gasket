@@ -320,7 +320,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "17141de83c6f28dcbc9bca73a8d50d233143cb9daf4cf315aaf64afc709449c3",
+      "sha256": "3c05ed29a8e43af112ca0a8c13f87a5522fe45b1ecf214d12a1b2b9ad3483c8c",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -816,7 +816,7 @@
       "executable": false
     },
     "migrations/core/0115_opcua_gateway.sql": {
-      "sha256": "c7a603b127140f2ac834da973827aed42d3d985ea9459d80040a1ad7ac8353d1",
+      "sha256": "3155e89288a84e682cf1cb1db007f8961d4622abe2dda28401b92ca6015bb80d",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1632,7 +1632,7 @@
       "executable": false
     },
     "src/gasket/core.ts": {
-      "sha256": "8a3dd646fc26052d8981096c937289beeb94c832c322fa178697e3b97a955916",
+      "sha256": "f0ad9a4e7262a39f24e4651b9594e08981f836ee6b2a01d86412d07afa135c75",
       "executable": false
     },
     "src/gasket/corrections.ts": {
@@ -1840,7 +1840,7 @@
       "executable": false
     },
     "src/gasket/opcua.ts": {
-      "sha256": "147962eb7b1dc3f3b80b901176c4341e1e07620977f74939743f333faa014bab",
+      "sha256": "81eb53e08df24de688d7ef3f5c26dc58e45b7e3a8639ebeea37ddd3384138fd1",
       "executable": false
     },
     "src/gasket/outages.ts": {
@@ -2180,7 +2180,7 @@
       "executable": false
     },
     "src/gasket/ui/assets.ts": {
-      "sha256": "c22178217bf2f4effdf80146c5c17a83dd60a637e9e66e4647bd0641f1a5cfd9",
+      "sha256": "5ffa8b56200053d3ff6e2fed45ae0c3780a9a8b3dec4b9801f6715cf0f0fdf3d",
       "executable": false
     },
     "src/gasket/ui/automation.ts": {
@@ -2264,7 +2264,7 @@
       "executable": false
     },
     "src/gasket/ui/html.ts": {
-      "sha256": "557fc0d134e0489308e985057786b96d2e53f668e225f0a342907915faa79740",
+      "sha256": "0b15fe7029d520d985a3852026342c3363310a1758cb4103a42103aa23851bb6",
       "executable": false
     },
     "src/gasket/ui/icons.ts": {
@@ -4936,7 +4936,7 @@
       "executable": false
     },
     "tests/gasket/opcua.mjs": {
-      "sha256": "a2ac92aea5a0e916b2570fe698c32072266e03b1ff186fdc9c4897d36557d190",
+      "sha256": "d9ad3d801b4d590a869208192af6d520ee40d42edf93a341b228ab60f4f55099",
       "executable": false
     },
     "tests/gasket/outcomes-browser.mjs": {

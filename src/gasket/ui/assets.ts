@@ -55,7 +55,7 @@ export async function assetsPage(env: Bindings, actor: Actor, url: URL) {
 export async function assetPage(env: Bindings, actor: Actor, id: string, url: URL) {
   const { asset, orders, events, downtimeMinutes } = await assetHistory(env, actor, id)
   const manage = can(actor, 'register.manage') && !asset.retired_at
-  const manageOpcua = manage && actor.role === 'owner'
+  const manageOpcua = actor.role === 'owner'
   const meterMappings: { id: string; name: string; kind: string; unit: string; opcua?: Awaited<ReturnType<typeof opcuaView>> }[] = asset.meters
   const unmappedGauges = meterMappings.filter(meter => meter.kind === 'gauge' && !meter.opcua)
   const back = `/app/assets/${asset.id}`
@@ -70,8 +70,10 @@ export async function assetPage(env: Bindings, actor: Actor, id: string, url: UR
         : meter.latest ? h`${meter.kind === 'condition' ? meter.latest.charAt(0).toUpperCase() + meter.latest.slice(1) : amount(meter.latest, meter.unit)}<span class="gk-sub">Taken ${showLocal(meter.latest_on)}</span>${meter.kind === 'counter' && meter.normalized !== meter.latest ? h`<span class="gk-sub">Total across counter changes ${amount(meter.normalized, meter.unit)}</span>` : ''}${meter.held ? h`<span class="gk-sub">${tag('Suspect')} ${meter.held} flagged reading${meter.held === 1 ? '' : 's'} held back</span>` : ''}` : '—']), 'Meters', { wrap: [0] }) : h`<p class="gk-muted">No meters yet.</p>`}
     ${manageOpcua ? meterMappings.map(({ name, opcua }) => opcua?.id ? h`<details class="gk-details"><summary>OPC UA mapping for ${name}</summary>
       <p>Node ID <code>${opcua.nodeId}</code></p><p>Mapping ID <code>${opcua.id}</code></p>
+      <p>Server certificate SHA-256 <code class="gk-digest">${opcua.certificateSha256}</code></p>
+      <p>Feed stale after ${opcua.staleAfterSeconds} seconds.</p>
       ${form('opcua.remove', back, hidden('mapping', opcua.id), 'Remove mapping', { secondary: true })}</details>` : '') : ''}
-    ${manageOpcua && unmappedGauges.length ? h`<details class="gk-details"><summary>Map an OPC UA temperature tag</summary>
+    ${manageOpcua && manage && unmappedGauges.length ? h`<details class="gk-details"><summary>Map an OPC UA temperature tag</summary>
       <p>Set up the local gateway using <code>docs/opcua-gateway.md</code> in your checkout. The tag must use the gauge meter’s unit.</p>
       ${form('opcua.map', back, h`<div class="gk-grid">
         ${select('Gauge meter', 'meter', unmappedGauges.map(meter => ({ value: meter.id, label: `${meter.name} (${meter.unit})` })))}

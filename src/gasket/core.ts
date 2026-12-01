@@ -87,6 +87,9 @@ export async function commit(env: Bindings, statements: D1PreparedStatement[], a
     if (/UNIQUE constraint failed: gk_assets\.tag/.test(message)) throw new GasketError('asset_tag_taken', 409)
     if (/UNIQUE constraint failed: gk_parts\.number/.test(message)) throw new GasketError('part_number_taken', 409)
     if (/UNIQUE constraint failed: gk_meters/.test(message)) throw new GasketError('meter_name_taken', 409)
+    if (/UNIQUE constraint failed: gk_opcua_mappings\.meter_id/.test(message)) throw new GasketError('opcua_mapping_exists', 409)
+    if (/UNIQUE constraint failed: gk_opcua_mappings\.token_sha256/.test(message)) throw new GasketError('opcua_token_in_use', 409)
+    if (/UNIQUE constraint failed: gk_readings\.id/.test(message)) throw new GasketError('reading_id_taken', 409)
     if (/UNIQUE constraint failed: gk_checklists\.name/.test(message)) throw new GasketError('checklist_name_taken', 409)
     if (/UNIQUE constraint failed: gk_work_orders\.number/.test(message)) throw new GasketError('stale', 409)
     throw error

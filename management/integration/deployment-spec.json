@@ -748,8 +748,8 @@
     {
       "binding": "DB",
       "name": "0115_opcua_gateway.sql",
-      "sha256": "c7a603b127140f2ac834da973827aed42d3d985ea9459d80040a1ad7ac8353d1",
-      "sql": "CREATE TABLE gk_opcua_mappings (\n  id TEXT PRIMARY KEY,\n  meter_id TEXT NOT NULL UNIQUE REFERENCES gk_meters(id),\n  node_id TEXT NOT NULL,\n  certificate_sha256 TEXT NOT NULL,\n  token_sha256 TEXT NOT NULL,\n  stale_after_seconds INTEGER NOT NULL CHECK (stale_after_seconds BETWEEN 5 AND 86400),\n  configured_by TEXT NOT NULL REFERENCES gk_members(id),\n  last_observed_at INTEGER,\n  last_source_at INTEGER,\n  last_value TEXT,\n  last_quality TEXT CHECK (last_quality IN ('good', 'suspect', 'stale')),\n  disconnected INTEGER NOT NULL DEFAULT 0 CHECK (disconnected IN (0, 1))\n);\n\nALTER TABLE gk_readings ADD COLUMN source_at INTEGER;\nALTER TABLE gk_readings ADD COLUMN source_status INTEGER;\n"
+      "sha256": "3155e89288a84e682cf1cb1db007f8961d4622abe2dda28401b92ca6015bb80d",
+      "sql": "CREATE TABLE gk_opcua_mappings (\n  id TEXT PRIMARY KEY,\n  meter_id TEXT NOT NULL UNIQUE REFERENCES gk_meters(id),\n  node_id TEXT NOT NULL,\n  certificate_sha256 TEXT NOT NULL,\n  token_sha256 TEXT NOT NULL UNIQUE,\n  stale_after_seconds INTEGER NOT NULL CHECK (stale_after_seconds BETWEEN 5 AND 86400),\n  configured_by TEXT NOT NULL REFERENCES gk_members(id),\n  last_observed_at INTEGER,\n  last_source_at INTEGER,\n  last_value TEXT,\n  last_quality TEXT CHECK (last_quality IN ('good', 'suspect', 'stale')),\n  disconnected INTEGER NOT NULL DEFAULT 0 CHECK (disconnected IN (0, 1))\n);\n\nALTER TABLE gk_readings ADD COLUMN source_at INTEGER;\nALTER TABLE gk_readings ADD COLUMN source_status INTEGER;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
