@@ -10,7 +10,7 @@ import { didWork } from './review'
 
 export const ACTIVE_REPAIR_WORK = "('open','in_progress','returned','submitted')"
 const scopes = `SELECT r.*,w.number AS work_number,w.title AS work_title,w.status AS work_status,
-  g.id AS grant_id,g.expires_at,g.delivery,g.session_hash IS NOT NULL AS redeemed
+  g.id AS grant_id,g.issued_by,g.expires_at,g.delivery,g.session_hash IS NOT NULL AS redeemed
   FROM gk_contractor_repairs r JOIN gk_work_orders w ON w.id=r.work_order_id
   LEFT JOIN gk_contractor_repair_grants g ON g.repair_id=r.id`
 
@@ -47,7 +47,7 @@ export async function approveRepairQuote(env: Bindings, actor: Actor, input: Inp
   const supplier = await one(env, 'SELECT name,email,revision FROM gk_suppliers WHERE id=? AND active=1', supplierId)
   insist(supplier, 'supplier_inactive', 409)
   const order = await one(env, `SELECT w.id,w.version FROM gk_work_orders w JOIN gk_assets a ON a.id=w.asset_id
-    WHERE w.id=? AND w.status IN ${ACTIVE_REPAIR_WORK} AND a.status<>'retired'`, work)
+    WHERE w.id=? AND w.status IN ${ACTIVE_REPAIR_WORK} AND a.retired_at IS NULL`, work)
   insist(order, 'active_asset_work_required', 409)
   const quote = input.text('quote', { max: 100 }), cents = laborMoney(input)
   insist(cents > 0, 'invalid_amount')
@@ -61,7 +61,7 @@ export async function approveRepairQuote(env: Bindings, actor: Actor, input: Inp
   const recipient = supplier.email.toLowerCase()
   await commit(env, [authority,
     guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w JOIN gk_assets a ON a.id=w.asset_id
-      WHERE w.id=? AND w.version=? AND w.status IN ${ACTIVE_REPAIR_WORK} AND a.status<>'retired')
+      WHERE w.id=? AND w.version=? AND w.status IN ${ACTIVE_REPAIR_WORK} AND a.retired_at IS NULL)
       AND EXISTS(SELECT 1 FROM gk_suppliers WHERE id=? AND active=1 AND revision=?)`, work, order.version, supplierId, supplier.revision),
     guard(env, 'contractor_recipient_is_member', 'NOT EXISTS(SELECT 1 FROM gk_members WHERE lower(email)=?)', recipient),
     guard(env, 'external_repair_exists', 'NOT EXISTS(SELECT 1 FROM gk_contractor_repairs WHERE work_order_id=?)', work),
@@ -83,10 +83,12 @@ export async function reviewRepair(env: Bindings, actor: Actor, input: Input) {
   insist(['accept', 'return'].includes(decision), 'invalid_decision')
   const accepting = decision === 'accept', reason = input.text('reason', { max: 1000, optional: accepting })
   const order = (await one(env, 'SELECT status,version,created_by,assignee_id FROM gk_work_orders WHERE id=?', work))!
-  insist(!['cancelled', 'merged'].includes(order.status), 'work_order_not_open', 409)
-  const independent = `NOT EXISTS(SELECT 1 FROM gk_audit WHERE actor=? AND subject=? AND action='contractor.grant')`
+  insist(order.status !== 'cancelled', 'work_order_not_open', 409)
+  const independent = `NOT EXISTS(SELECT 1 FROM gk_audit WHERE actor=? AND subject=? AND action='contractor.grant')
+    AND NOT EXISTS(SELECT 1 FROM gk_contractor_repair_submissions WHERE repair_id=? AND submitting_member=?)`
+  const independence = [actor.id, work, repair.id, actor.id]
   insist(repair.approved_by !== actor.id && order.created_by !== actor.id && order.assignee_id !== actor.id
-    && !await didWork(env, work, actor.id) && await one(env, `SELECT 1 WHERE ${independent}`, actor.id, work), 'own_work', 403)
+    && !await didWork(env, work, actor.id) && await one(env, `SELECT 1 WHERE ${independent}`, ...independence), 'own_work', 403)
   const submission = await one(env, `SELECT id,evidence,filename,minutes,materials,reference,cents FROM gk_contractor_repair_submissions
     WHERE repair_id=? AND revision=?`, repair.id, revision)
   insist(submission, 'stale', 409)
@@ -94,7 +96,7 @@ export async function reviewRepair(env: Bindings, actor: Actor, input: Input) {
   const statements = [
     authority,
     guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_contractor_repairs WHERE id=? AND revision=? AND state='submitted')
-      AND EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND version=?) AND ${independent}`, repair.id, revision, work, order.version, actor.id, work),
+      AND EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND version=?) AND ${independent}`, repair.id, revision, work, order.version, ...independence),
   ]
   if (id) {
     insist((submission.evidence || submission.filename) && submission.minutes !== null && submission.materials

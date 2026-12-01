@@ -316,7 +316,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "40a4bcc9ef1db5acca091588fbc9954a16947dc9d2300ba0eed525ce1a9f4472",
+      "sha256": "ba9fa143f6a14d3fc1a5551d8923093b366d12c6a9f091aac28dadeb865fd0ae",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -809,6 +809,10 @@
     },
     "migrations/core/0114_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0115_contractor_repairs.sql": {
+      "sha256": "5577b6054c7db6c8e61b17e965dae8bef9018662181ecf04ddb1d52f4650e2d0",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1615,6 +1619,14 @@
       "sha256": "be65216cc19131041e377a4ebcb963a9327529cdcacb5e075c87606399c68621",
       "executable": false
     },
+    "src/gasket/contractor-access.ts": {
+      "sha256": "86158ebae68e9e784ad14aa920075b3500f1c56e2c487eb7413c5b5f7f49fc2b",
+      "executable": false
+    },
+    "src/gasket/contractor-repairs.ts": {
+      "sha256": "061d5ea4e2b587414edda1beb6761dd8cdbfd62880e5b3161adafdc609ce4b99",
+      "executable": false
+    },
     "src/gasket/control.ts": {
       "sha256": "6bf5a75867fd1667e3c68104b1cb73460f621330d781ba5d8d544fc6e6b38d41",
       "executable": false
@@ -1700,7 +1712,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "f44e6bd612b4f9a66fb1b0640e514d5468da123f6611edc255212c7d0d453f4e",
+      "sha256": "07098399fb479900b0c097ed3787b4cc68ac16f62667231e05c12a0ac16d2a69",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -2209,6 +2221,10 @@
     },
     "src/gasket/ui/comments.ts": {
       "sha256": "1b02df58bd253e424e96226e3c70402f29dddb75e78530309d6ddb8cc412cdad",
+      "executable": false
+    },
+    "src/gasket/ui/contractor-repairs.ts": {
+      "sha256": "2207a0d6d5ab1468ab57e1f4586a849ae381cab07eb45194955ec038aad06064",
       "executable": false
     },
     "src/gasket/ui/costing.ts": {
@@ -4849,6 +4865,10 @@
     },
     "tests/gasket/clock.mjs": {
       "sha256": "04ba5fe552a3b99545b43b095c9c578ca6a5b387c831131fadeffd2ec530dbbb",
+      "executable": false
+    },
+    "tests/gasket/contractor-repairs.mjs": {
+      "sha256": "40f3a2ea3ba342e3bdf007ffd8a9e6da414478800a9e914679651710495e1fcb",
       "executable": false
     },
     "tests/gasket/custom-fields.mjs": {

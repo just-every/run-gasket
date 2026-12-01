@@ -39,6 +39,7 @@ CREATE TABLE gk_contractor_repair_submissions (
   revision INTEGER NOT NULL,
   grant_id TEXT NOT NULL,
   submitted_at INTEGER NOT NULL,
+  submitting_member TEXT REFERENCES gk_members(id),
   evidence TEXT NOT NULL,
   minutes INTEGER CHECK(minutes >= 0),
   materials TEXT NOT NULL,

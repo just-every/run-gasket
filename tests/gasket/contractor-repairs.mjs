@@ -19,6 +19,8 @@ export async function contractorRepairJourney() {
       cookies[role] = await h.signIn(email)
     }
     const { lead, supervisor, maintainer } = cookies
+    await h.api('access.give', owner, { name: 'Taylor Supervisor', email: 'taylor@example.test', role: 'supervisor' })
+    const contributor = await h.signIn('taylor@example.test')
     const supplierEmail = 'pump-service@example.test'
     const supplier = (await h.api('supplier.save', owner, {
       name: 'Lake Pump Service', contact: 'Casey Lane', email: supplierEmail, phone: '+1 216 555 0164',
@@ -55,13 +57,19 @@ export async function contractorRepairJourney() {
     await h.api('contractor.grant', supervisor, grant, 403)
     await h.api('contractor.grant', lead, { ...grant, grantExpires: '2026-12-03T15:01' }, 400)
     h.setMailOutcome('rejected')
-    assert.equal((await h.api('contractor.grant', lead, grant)).delivery, 'failed')
+    const failed = await h.api('contractor.grant', lead, grant)
+    assert.equal(failed.delivery, 'failed')
     assert.match(await html(workPage, lead), /Email failed/)
     h.setMailOutcome('accepted')
-    await h.submit('contractor.grant', owner, grant, workPage)
+    assert.equal((await h.api('contractor.grant', lead, grant, 409)).error, 'stale')
+    await h.submit('contractor.grant', owner, { ...grant, priorGrant: failed.grant }, workPage)
     assert.match(await html(workPage, lead), /Link sent/)
-    const mail = h.mails.findLast(message => message.to.includes(supplierEmail))
-    const link = new URL(mail.text.match(/https:\/\/\S+/)[0])
+    const latestLink = quote => {
+      const mail = h.mails.findLast(message => message.to.includes(supplierEmail) && message.text.includes(quote))
+      return new URL(mail.text.match(/https:\/\/\S+/)[0])
+    }
+    const link = latestLink('PUMP-Q-304')
+    assert.equal((await h.api('contractor.grant', lead, { ...grant, workOrder: other })).delivery, 'sent')
     const base = link.pathname.replace(/\/enter$/, '')
     const entry = link.pathname + link.search
     const form = new URLSearchParams({ proof: link.searchParams.get('proof') })
@@ -78,6 +86,9 @@ export async function contractorRepairJourney() {
     assert.match(portal, /alignment and pressure test/)
     for (const privateText of ['Private failure diagnosis', 'Inspect electrical controls', 'Main</', 'Internal notes']) assert.equal(portal.includes(privateText), false)
     const otherPath = `/contractor-repairs/${another.id}`
+    const otherLink = latestLink('OTHER-Q')
+    assert.equal((await h.raw(otherLink.pathname + otherLink.search)).status, 200, 'the other job has a live grant')
+    assert.equal((await h.raw(otherLink.pathname, { form })).status, 403, 'this job’s one-time link cannot open the other job')
     assert.equal((await h.raw(otherPath, { cookie: contractor })).status, 403)
     assert.equal((await h.raw(otherPath, { cookie: contractor, body: { revision: 1 } })).status, 403)
     assert.equal((await h.raw(`/api/gasket/work/${work}`, { cookie: contractor })).status, 401)
@@ -99,12 +110,15 @@ export async function contractorRepairJourney() {
     await h.setClockInstant(start + 15 * 60_000)
     assert.equal((await h.raw(base, { cookie: contractor })).status, 403, 'an active session ends at the grant expiry')
     assert.equal((await submit(contractor, { ...packet, revision: '3' })).status, 403)
-    assert.equal((await h.api('contractor.grant', lead, { ...grant, revision: 3, grantExpires: '2026-12-03T14:00' })).delivery, 'sent')
-    const renewed = new URL(h.mails.findLast(message => message.to.includes(supplierEmail)).text.match(/https:\/\/\S+/)[0])
+    const grantForm = await html(workPage, lead)
+    const priorGrant = grantForm.match(/name="priorGrant" value="([\w-]+)"/)[1]
+    assert.equal((await h.api('contractor.grant', lead, { ...grant, priorGrant, revision: 3, grantExpires: '2026-12-03T14:00' })).delivery, 'sent')
+    const renewed = latestLink('PUMP-Q-304')
     const reopened = await h.raw(renewed.pathname, { form: new URLSearchParams({ proof: renewed.searchParams.get('proof') }) })
     assert.equal(reopened.status, 303)
     const active = reopened.headers.getSetCookie()[0].split(';')[0]
-    assert.equal((await submit(active, { ...packet, amount: '1290.00', revision: '3', evidence: 'Alignment in tolerance. Pressure held 30 min.' })).status, 303)
+    assert.equal((await submit(`${active}; ${contributor}`, { ...packet, amount: '1290.00', revision: '3', evidence: 'Alignment in tolerance. Pressure held 30 min.' })).status, 303)
+    assert.equal((await review(4, 'accept', undefined, contributor, 403)).error, 'own_work')
     assert.equal((await review(4, 'accept', undefined, supervisor, 409)).error, 'contractor_invoice_mismatch')
     await review(4, 'return', 'Correct the invoice total to the approved quote.')
     const complete = new FormData()
@@ -116,10 +130,11 @@ export async function contractorRepairJourney() {
     const file = await h.raw(`/app/contractor-evidence/${evidence}`, { cookie: supervisor })
     assert.equal(file.status, 200)
     assert.equal(file.headers.get('content-type'), 'image/png')
-    assert.ok((await file.arrayBuffer()).byteLength > 0)
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), png)
+    assert.equal((await h.raw(`${base}/evidence/${evidence}`, { cookie: active })).status, 200)
     assert.equal((await h.raw(`/app/contractor-evidence/${evidence}`, { cookie: active })).status, 303)
     assert.equal((await h.raw(`${otherPath}/evidence/${evidence}`, { cookie: active })).status, 403)
-    assert.match(await html(workPage, supervisor), /Earlier submission[\s\S]+1290|Earlier submission[\s\S]+1,290/)
+    assert.match(await html(workPage, supervisor), /Earlier submission[\s\S]+1,290/)
     const accept = { workOrder: work, revision: 6, decision: 'accept' }
     const attempts = await Promise.all([
       h.raw('/api/gasket/contractor.review', { cookie: supervisor, body: accept }),
@@ -132,7 +147,9 @@ export async function contractorRepairJourney() {
     assert.equal(posted.length, 1)
     assert.match(posted[0].what, /PUMP-INV-501 · Lake Pump Service · \$1,250\.00/)
     assert.equal(posted[0].who, 'Sam Supervisor')
-    assert.match(await html(`/app/assets/${asset}`, supervisor), /Matched contractor invoice PUMP-INV-501/)
+    assert.equal((await h.api(`assets/${asset}/history`, maintainer)).events.some(event => event.kind === 'contractor_invoice'), false)
+    const assetPage = (await html(`/app/assets/${asset}`, supervisor)).replace(/<[^>]+>/g, '')
+    assert.ok(assetPage.includes('Matched contractor invoice PUMP-INV-501'), 'the asset History table shows the matched invoice')
     assert.match(await html('/app/purchasing', lead), /Invoice matched and posted/)
     assert.equal((await h.raw(base, { cookie: active })).status, 403)
   } finally { await h.close() }

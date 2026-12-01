@@ -37,7 +37,7 @@ export async function contractorQueueCard(env: Bindings, actor: Actor) {
 
 function submissionFacts(submission: Row, zone: string, filePath: string) {
   return h`<dl><dt>Submitted</dt><dd>${showInstant(submission.submitted_at, zone)}</dd>
-    <dt>Evidence</dt><dd>${submission.evidence || 'Missing'}${submission.filename ? h`<br><a href="${filePath}">${submission.filename}</a>` : ''}</dd>
+    <dt>Evidence</dt><dd>${submission.evidence || (submission.filename ? '' : 'Missing')}${submission.filename ? h`${submission.evidence ? h`<br>` : ''}<a href="${filePath}">${submission.filename}</a>` : ''}</dd>
     <dt>Time</dt><dd>${submission.minutes === null ? 'Missing' : `${submission.minutes} minutes`}</dd>
     <dt>Materials</dt><dd>${submission.materials || 'Missing'}</dd>
     <dt>Invoice</dt><dd>${submission.reference || 'Missing reference'} · ${submission.cents === null ? 'Missing amount' : usd(submission.cents)}</dd></dl>`
@@ -61,7 +61,7 @@ export async function contractorRepairCard(env: Bindings, actor: Actor, work: Ro
   }
   const current = h`${hidden('workOrder', work.id)}${hidden('revision', repair.revision)}`
   const link = assigner ? await localContractorLink(env, actor, repair) : null
-  const grant = assigner && allowContractorGrant(repair) ? form('contractor.grant', back, h`${current}
+  const grant = assigner && allowContractorGrant(repair) ? form('contractor.grant', back, h`${current}${hidden('priorGrant', repair.grant_id)}
     ${dateField('Grant expires (site time)', 'grantExpires', 'datetime-local', localNow(actor.zone, repair.access_ends))}
     <p class="gk-hint">${repair.grant_id ? 'A new link ends the previous link and its session.' : 'The link can be used once and opens only this repair during the approved access window.'}</p>`,
   repair.grant_id ? 'Replace contractor link' : 'Grant contractor access', { secondary: true }) : ''

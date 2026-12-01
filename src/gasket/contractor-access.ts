@@ -1,5 +1,5 @@
 // The public contractor door authenticates only one repair. It never creates an operator session.
-import type { Bindings } from '../auth.server'
+import { operatorAuth, type Bindings } from '../auth.server'
 import { localDevelopment, operatorMail } from '../mail.server.mjs'
 import type { Actor } from './actor'
 import { ACTIVE_REPAIR_WORK, repairAuthority, repairByWork } from './contractor-repairs'
@@ -33,8 +33,7 @@ async function accessLink(env: Bindings, repair: string, grant: string, expires:
 
 export async function localContractorLink(env: Bindings, actor: Actor, repair: Row) {
   if (!localContractorDelivery(env) || !allowContractorGrant(repair) || repair.delivery !== 'local'
-    || repair.redeemed || repair.expires_at <= now()) return null
-  repairAuthority(env, actor, 'work.assign')
+    || repair.issued_by !== actor.id || repair.redeemed || repair.expires_at <= now()) return null
   return accessLink(env, repair.id, repair.grant_id, repair.expires_at)
 }
 
@@ -43,7 +42,8 @@ export async function grantContractorAccess(env: Bindings, actor: Actor, input: 
   const work = input.text('workOrder', { max: 100 }), repair = await repairByWork(env, work)
   insist(repair, 'external_repair_not_found', 404)
   insist(allowContractorGrant(repair), 'contractor_access_unavailable', 409)
-  insist(input.integer('revision', { min: 1 }) === repair.revision, 'stale', 409)
+  const prior = input.text('priorGrant', { max: 100, optional: true }) || null
+  insist(input.integer('revision', { min: 1 }) === repair.revision && prior === repair.grant_id, 'stale', 409)
   const wall = input.text('grantExpires', { max: 16 })
   insist(isLocalTime(wall), 'invalid_grant_expiry')
   const expires = zonedInstant(actor.zone, wall), instant = now(), id = newId()
@@ -57,7 +57,7 @@ export async function grantContractorAccess(env: Bindings, actor: Actor, input: 
     guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_contractor_repairs r JOIN gk_work_orders w ON w.id=r.work_order_id
       JOIN gk_assets a ON a.id=w.asset_id JOIN gk_suppliers s ON s.id=r.supplier_id
       WHERE r.id=? AND r.revision=? AND r.state IN ('approved','returned') AND w.status IN ${ACTIVE_REPAIR_WORK}
-      AND a.status<>'retired' AND s.active=1 AND lower(s.email)=r.recipient)
+      AND a.retired_at IS NULL AND s.active=1 AND lower(s.email)=r.recipient)
       AND (SELECT id FROM gk_contractor_repair_grants WHERE repair_id=?) IS ?`, repair.id, repair.revision, repair.id, repair.grant_id),
     guard(env, 'contractor_recipient_is_member', 'NOT EXISTS(SELECT 1 FROM gk_members WHERE lower(email)=?)', repair.recipient),
     stmt(env, `INSERT INTO gk_contractor_repair_grants(repair_id,id,expires_at,issued_by,issued_at,delivery) VALUES(?,?,?,?,?,?)
@@ -65,7 +65,7 @@ export async function grantContractorAccess(env: Bindings, actor: Actor, input: 
       issued_at=excluded.issued_at,delivery=excluded.delivery,session_hash=NULL`,
     repair.id, id, expires, actor.id, instant, local ? 'local' : 'pending'),
   ], { actor: actor.id, action: 'contractor.grant', subject: work, detail: { repair: repair.id, grant: id, expires } })
-  if (local) return { id: repair.id, delivery: 'local', expires }
+  if (local) return { id: repair.id, grant: id, delivery: 'local', expires }
   let delivery = 'failed'
   try {
     const link = await accessLink(env, repair.id, id, expires)
@@ -78,7 +78,7 @@ export async function grantContractorAccess(env: Bindings, actor: Actor, input: 
     guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_contractor_repair_grants WHERE repair_id=? AND id=?)', repair.id, id),
     stmt(env, 'UPDATE gk_contractor_repair_grants SET delivery=? WHERE repair_id=? AND id=?', delivery, repair.id, id),
   ], { actor: actor.id, action: 'contractor.delivery', subject: work, detail: { repair: repair.id, grant: id, delivery } })
-  return { id: repair.id, delivery, expires }
+  return { id: repair.id, grant: id, delivery, expires }
 }
 
 const available = `FROM gk_contractor_repair_grants g JOIN gk_contractor_repairs r ON r.id=g.repair_id
@@ -86,7 +86,8 @@ const available = `FROM gk_contractor_repair_grants g JOIN gk_contractor_repairs
   WHERE r.id=? AND g.delivery IN ('sent','local') AND r.access_starts<=? AND g.expires_at>?
     AND r.access_ends>? AND r.qualification_until>? AND r.insurance_until>?
     AND r.state IN ('approved','returned','submitted') AND w.status IN ${ACTIVE_REPAIR_WORK}
-    AND a.status<>'retired' AND s.active=1 AND lower(s.email)=r.recipient
+    AND a.retired_at IS NULL AND s.active=1 AND lower(s.email)=r.recipient
+    AND EXISTS(SELECT 1 FROM gk_sites WHERE id='primary' AND state='active')
     AND NOT EXISTS(SELECT 1 FROM gk_members m WHERE lower(m.email)=r.recipient)`
 const accessParams = (repair: string) => {
   const instant = now()
@@ -126,7 +127,7 @@ export async function contractorSession(env: Bindings, request: Request, repair:
   return { job, hash }
 }
 
-export async function submitContractorRepair(env: Bindings, session: Awaited<ReturnType<typeof contractorSession>>, input: Input) {
+export async function submitContractorRepair(env: Bindings, session: Awaited<ReturnType<typeof contractorSession>>, input: Input, request: Request) {
   const { job, hash } = session
   const revision = input.integer('revision', { min: 1 })!
   insist(['approved', 'returned'].includes(job.state) && job.revision === revision, 'stale', 409)
@@ -139,13 +140,15 @@ export async function submitContractorRepair(env: Bindings, session: Awaited<Ret
   const upload = await input.file('photo', { optional: true, maxBytes: 1_500_000 })
   const photo = upload && sanitiseRequestPhoto(upload.bytes)
   const sha256 = photo ? await sha256Hex(photo.bytes) : null
+  const operator = (await operatorAuth(env).getSession(request))?.operator
+  const member = operator && await one(env, 'SELECT id FROM gk_members WHERE operator_id=?', operator.id)
   const id = newId()
   await commit(env, [
     guard(env, 'stale', `EXISTS(SELECT 1 ${available} AND g.id=? AND g.session_hash=? AND r.revision=? AND r.state IN ('approved','returned'))`,
       ...accessParams(job.id), job.grant_id, hash, revision),
-    stmt(env, `INSERT INTO gk_contractor_repair_submissions(id,repair_id,revision,grant_id,submitted_at,evidence,minutes,materials,reference,cents,
-      filename,media_type,sha256,bytes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    id, job.id, revision + 1, job.grant_id, now(), evidence, minutes, materials, reference, cents,
+    stmt(env, `INSERT INTO gk_contractor_repair_submissions(id,repair_id,revision,grant_id,submitted_at,submitting_member,evidence,minutes,materials,reference,cents,
+      filename,media_type,sha256,bytes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    id, job.id, revision + 1, job.grant_id, now(), member?.id ?? null, evidence, minutes, materials, reference, cents,
     upload?.filename ?? null, photo?.mediaType ?? null, sha256, photo?.bytes ?? null),
     stmt(env, "UPDATE gk_contractor_repairs SET state='submitted',revision=revision+1,return_reason=NULL WHERE id=?", job.id),
   ], { actor: `contractor:${job.grant_id}`, action: 'contractor.submit', subject: job.work_order_id, detail: { repair: job.id, submission: id, revision: revision + 1 } })

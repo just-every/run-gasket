@@ -222,16 +222,16 @@ async function contractorResponse(env: Bindings, request: Request, url: URL, rep
       if (!posting) {
         const proof = url.searchParams.get('proof') ?? ''
         await checkContractorLink(env, repair, proof)
-        return render(contractorEntryPage(env, repair, proof))
+        return await render(contractorEntryPage(env, repair, proof))
       }
       const input = await boundedIntakeInput(request)
       const cookie = await enterContractorRepair(env, repair, input.text('proof', { max: 64 }))
       return new Response(null, { status: 303, headers: { location: base, 'set-cookie': cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } })
     }
     const session = await contractorSession(env, request, repair)
-    if (evidence) return render(repairEvidenceFile(env, evidence, repair))
-    if (!posting) return render(contractorPortal(env, session.job, url.searchParams.get('saved') === '1' && session.job.state === 'submitted'))
-    const result = await submitContractorRepair(env, session, await boundedIntakeInput(request))
+    if (evidence) return await render(repairEvidenceFile(env, evidence, repair))
+    if (!posting) return await render(contractorPortal(env, session.job, url.searchParams.get('saved') === '1' && session.job.state === 'submitted'))
+    const result = await submitContractorRepair(env, session, await boundedIntakeInput(request), request)
     if (enhanced) return json(result)
     return new Response(null, { status: 303, headers: { location: `${base}?saved=1`, 'cache-control': 'no-store' } })
   } catch (error) {
@@ -310,10 +310,12 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
         const prior = await readSave(env, actor, id)
         if (prior.action !== name) throw new GasketError('save_already_attempted', 409)
       }
-      const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string } | Response | null
+      const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string; delivery?: string } | Response | null
       if (result instanceof Response) { await finishSave(env, id, 'saved'); return result }
       const destination = returnTo.replace('{id}', encodeURIComponent(result?.id ?? ''))
-      const notice = name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
+      const grantNotice = result?.delivery === 'sent' ? 'Contractor access emailed.' : result?.delivery === 'local'
+        ? 'Local contractor link ready.' : 'Email delivery failed. Create a replacement link to try again.'
+      const notice = name === 'contractor.grant' ? grantNotice : name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
       await finishSave(env, id, 'saved', destination)
       if (enhanced) return json({ saved: true, destination, notice, receipt })
       return redirect(destination, 'notice', notice)
