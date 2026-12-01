@@ -81,7 +81,12 @@ export async function intakeLanguage(env: Bindings, locale: Locale) {
   const text = (key: DisplayKey, values: Record<string, unknown> = {}) => messages[key].replace(/\{(\w+)\}/g, (whole, key) => Object.hasOwn(values,key) ? String(values[key]) : whole)
   return { locale, messages, missing, text }
 }
-export type IntakeLanguage = Awaited<ReturnType<typeof intakeLanguage>>
+export type DisplayLanguage = Awaited<ReturnType<typeof intakeLanguage>>
+export type IntakeLanguage = DisplayLanguage
+
+export function intakeMessages(language: IntakeLanguage) {
+  return Object.fromEntries((Object.keys(INTAKE_EN) as IntakeKey[]).map(key => [key, language.messages[key]]))
+}
 export async function workLanguage(env: Bindings, actor: Actor) {
   const locale = actor.role === 'agent' || actor.service ? 'en-US' : (await languagePreferences(env, actor)).effective
   return intakeLanguage(env, locale)
@@ -89,13 +94,15 @@ export async function workLanguage(env: Bindings, actor: Actor) {
 
 const saveFeedbackKeys = ['saveOk', 'saveAccess', 'saveServer', 'connectionEnded', 'checkingReceipt', 'checkRecord',
   'noReceipt', 'unreachableReceipt', 'entriesKept', 'signInTab', 'receiptTab'] as const
-export function saveFeedback(language?: IntakeLanguage) {
+export function saveFeedback(language?: DisplayLanguage) {
   return Object.fromEntries(saveFeedbackKeys.map(key => [key, language?.text(key) ?? EN[key]]))
 }
 
-export function workError(language: IntakeLanguage, code: string, english: string) {
+export function workError(language: DisplayLanguage, code: string, english: string) {
   if (language.locale === 'en-US') return english
   const keys: Record<string, DisplayKey> = {
+    no_checklist: 'workNoChecklist', photo_step_takes_evidence: 'workPhoto', step_meter_not_found: 'workMeter',
+    step_meter_unit_differs: 'workMeter', meter_went_backwards: 'workCounter', precondition_failed: 'workStale',
     invalid_value: 'workInvalid', invalid_outcome: 'workNoResult', outcome_from_value: 'workInvalid',
     step_not_applicable: 'workCondition', stale: 'workStale', work_order_not_open: 'workStale',
     forbidden: 'workAccess', access_ended: 'workAccess', not_your_work: 'workAccess',

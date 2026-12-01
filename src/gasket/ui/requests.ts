@@ -1,4 +1,4 @@
-import { displayLocale, intakeLanguage, languageCookie, type IntakeLanguage } from '../languages'
+import { intakeMessages, displayLocale, intakeLanguage, languageCookie, type IntakeLanguage } from '../languages'
 import { customInputs } from './custom-fields'
 import { responseNotices, responseSettings } from '../request-response'
 // The existing Gasket cards/forms, with no new visual identity.
@@ -30,7 +30,7 @@ export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id
   const body=h`<p><img src="/brand/mark.svg" width="40" height="40" alt="Gasket"></p><h1>${p.name}</h1>
     <nav aria-label="${t('language')}">${actor?h`<a href="/app/settings/language">${t('languageSettings')}</a>`:h`<a href="${languageLink(url,'en-US')}" lang="en-US">English (US)</a> · <a href="${languageLink(url,'es-US')}" lang="es-US">Español (EE. UU.)</a>`}</nav><p class="gk-lede">${t('report')}</p><p>${t('emergency')}</p>
     ${target?h`<h2>${target.name}</h2>`:h`<p>${t('published')}</p>`}
-    ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}" data-messages="${JSON.stringify(language.messages)}">
+    ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}" data-messages="${JSON.stringify(intakeMessages(language))}">
       ${hidden('submissionKey',submissionKey)}<noscript><p>${t('noScript')} <a href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeAgain')}</p></noscript><p><a data-request-receipt href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeRepeat')}</p>${target?hidden('target',target.id):actor?select(t('asset'),'target',targets.map(t=>({value:t.id,label:t.name})),'',{blank:t('choose')}):field(t('code'),'target',{hint:t('codeHint')})}
       ${area(t('description'),'description')}${select(t('urgency'),'urgency',[{value:'normal',label:t('normal')},{value:'high',label:t('high')},{value:'emergency',label:t('urgent')}],'normal')}
       ${field(t('contact'),'contact',{hint:t('contactHint')})}

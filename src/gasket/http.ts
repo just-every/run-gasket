@@ -188,6 +188,10 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
         : `The ${limits?.total ?? 'matching'} work orders exceed the selected download limit of ${limits?.limit ?? 2000}. Narrow the work filters and try again.`
       return page(env, 'Work list needs a restart', actor, h`<h1>Work list needs a restart</h1><p role="alert">${message}</p><p>No partial download was returned. Accepted work and original files are unchanged.</p><p><a class="gk-button gk-secondary" href="/app?${restart.toString()}">Restart work list</a></p>`, { url, status })
     }
+    if (actor && code === 'save_receipt_not_found') {
+      const language = await workLanguage(env, actor), t = language.text
+      return page(env, t('receiptTitle'), actor, h`<h1>${t('receiptTitle')}</h1><p role="alert">${t('receiptMissing')}</p><p><a href="/app">${t('orders')}</a></p>`, { url, status, language })
+    }
     if (status === 404) return page(env, 'Not found', actor, h`<h1>Not found</h1><p>There is nothing here you can open.</p><p><a class="gk-button gk-secondary" href="/app">Back to work</a></p>`, { status: 404 })
     return page(env, 'That did not work', actor, h`<h1>That did not work</h1><p>${code.replace(/_/g, ' ')}.</p><p><a class="gk-button gk-secondary" href="/app">Back to work</a></p>`, { status })
   }

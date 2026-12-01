@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { requestFixture, browserContext, decodeSymbol } from './requests.mjs'
+import { technicianWorkLanguage } from './work-language.mjs'
 import { png } from './fixtures.mjs'
 
 export async function languageJourney() {
@@ -33,6 +34,7 @@ export async function languageJourney() {
     assert.deepEqual(await h.api('languages',cookie.lead),{organization:'es-US',preference:'en-US',effective:'en-US'})
     assert.equal((await h.api('languages',cookie.tech)).effective,'es-US')
     await h.api('language.default',cookie.owner,{locale:'en-US'})
+    await technicianWorkLanguage(h, cookie)
     for(const path of [formPath,scoped]){
       const spanish=await text(path,{cookie:cookie.tech}),english=await text(path,{cookie:cookie.lead})
       assert.match(spanish,/<html lang="es-US"/);assert.match(spanish,/<button type="submit">Enviar solicitud<\/button>/)

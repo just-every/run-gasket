@@ -188,7 +188,8 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
   // JSON callers send parallel `outcome`, `value` and `note` lists (any may be left out); the form sends outcome-N, value-N and note-N per step.
   const keyed = !input.has('outcome') && !input.has('value') && !input.has('note')
   const column = (name: string) => {
-    const list = keyed ? Array.from({ length: count }, (_, item) => input.text(`${name}-${item}`, { optional: true, max: 1000 })) : input.list(name, { keepEmpty: true })
+    const preserve = name === 'value' || name === 'note'
+    const list = keyed ? Array.from({ length: count }, (_, item) => input.text(`${name}-${item}`, { optional: true, max: 1000, preserve })) : input.list(name, { keepEmpty: true, preserve })
     return keyed || input.has(name) ? list : Array<string>(count).fill('')
   }
   const outcomes = column('outcome'), values = column('value'), notes = column('note')

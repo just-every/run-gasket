@@ -1,6 +1,6 @@
 // With script available, keep ordinary navigation in this tab. Native posts keep their source draft open.
 document.querySelectorAll('form[method=post][target=_blank]').forEach(form => form.removeAttribute('target'))
-const feedback = JSON.parse(document.body.dataset.saveFeedback)
+const feedback = JSON.parse(document.body.dataset.saveFeedback || '{}')
 // Keep the draft in its live form. A receipt never contains submitted values.
 document.addEventListener('submit', async event => {
   const form = event.target
@@ -19,20 +19,20 @@ document.addEventListener('submit', async event => {
       message = feedback.saveAccess
       signIn = true; retry = true; nextSaveId = id
     } else {
-    const result = await response.json()
-    if (response.ok && result.saved === true) {
-      const destination = new URL(result.destination, location.origin)
-      if (destination.origin !== location.origin || !destination.pathname.startsWith('/app')) throw new Error('Invalid save destination')
-      destination.searchParams.set('notice', result.notice || feedback.saveOk)
-      location.assign(destination)
-      return
-    }
-    message = typeof result.error === 'string' ? result.error : feedback.saveServer
-    retry = result.retry === true; nextSaveId = result.nextSaveId
+      const result = await response.json()
+      if (response.ok && result.saved === true) {
+        const destination = new URL(result.destination, location.origin)
+        if (destination.origin !== location.origin || !destination.pathname.startsWith('/app')) throw new Error('Invalid save destination')
+        destination.searchParams.set('notice', result.notice || feedback.saveOk)
+        location.assign(destination)
+        return
+      }
+      message = typeof result.error === 'string' ? result.error : feedback.saveServer
+      retry = result.retry === true; nextSaveId = result.nextSaveId
     }
   } catch {
     message = feedback.connectionEnded
-    showFeedback(message + (receipt ? ' ' + feedback.checkingReceipt : ' ' + feedback.checkRecord))
+    showFeedback(message + ' ' + (receipt ? feedback.checkingReceipt : feedback.checkRecord))
     if (receipt) {
       try {
         const response = await fetch(receipt, { headers: { accept: ['application', 'json'].join('/') }, signal: AbortSignal.timeout(10_000) })

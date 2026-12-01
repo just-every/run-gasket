@@ -1,4 +1,4 @@
-import { workLanguage, type IntakeLanguage } from '../languages'
+import { workLanguage, type DisplayKey, type DisplayLanguage } from '../languages'
 import type { WorkKey, WorkText } from '../work-catalog'
 import { stepCondition } from '../steps'
 import { printPackCard } from './print-packs'
@@ -45,7 +45,6 @@ import { ICON, actionIcon, machine } from './icons'
 import { ACTIONS, ZONE_LABELS, auditRecords } from './settings'
 import { page, zoneName } from './shell'
 
-const condition = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
 const dueTag = (due: string, status: string, today: string, t: WorkText) => !['closed', 'cancelled', 'submitted'].includes(status) && due < today ? tag(t('overdue'), 'Overdue') : ''
 const TAB_LABEL: Record<Tab, WorkKey> = { today: 'today', overdue: 'overdue', progress: 'inProgress', done: 'doneToday' }
 const SHOWN = 6
@@ -70,14 +69,14 @@ function chip(row: { status: string; due_date: string }, today: string, t: WorkT
   return make('quiet', ICON.close, statusKey[row.status] ? t(statusKey[row.status]) : row.status)
 }
 
-const dueText = (due: string, today: string, { locale, text: t }: IntakeLanguage) => due === today ? t('today') : daysBetween(due, today) === 1 ? t('yesterday') : daysBetween(today, due) === 1 ? t('tomorrow') : showDay(due, { short: true, locale })
+const dueText = (due: string, today: string, { locale, text: t }: DisplayLanguage) => due === today ? t('today') : daysBetween(due, today) === 1 ? t('yesterday') : daysBetween(today, due) === 1 ? t('tomorrow') : showDay(due, { short: true, locale })
 const person = (name: string | null, t: WorkText) => name ? h`<span class="gk-person-cell"><span class="gk-avatar" aria-hidden="true">${initials(name)}</span><span>${name}</span></span>` : h`<span class="gk-muted">${t('unassigned')}</span>`
 
-function workTable(rows: any[], today: string, alert: string | null, language: IntakeLanguage) {
+function workTable(rows: any[], today: string, alert: string | null, language: DisplayLanguage) {
   const t = language.text
   return h`<table class="gk-work-table"><caption class="gk-visually-hidden">${t('orders')}</caption><thead><tr><th scope="col">${t('wo')}</th><th scope="col">${t('workAsset')}</th><th scope="col">${t('task')}</th><th scope="col">${t('assigned')}</th><th scope="col">${t('due')}</th><th scope="col">${t('status')}</th></tr></thead>
     <tbody>${rows.map(row => h`<tr${row.id === alert ? raw(' class="gk-row-alert"') : ''}>
-      <td data-label="${t('wo')}" class="gk-num"><a class="gk-wo" data-prefix="${t('wo')}" href="/app/work/${row.id}">${woDigits(row.number)}</a></td>
+      <td data-label="${t('wo')}" class="gk-num"><a class="gk-wo" href="/app/work/${row.id}" data-prefix="${t('wo')}">${woDigits(row.number)}</a></td>
       <td data-label="${t('workAsset')}">${row.asset_id ? h`<a class="gk-asset-cell" href="/app/assets/${row.asset_id}">${machine({ name: row.asset_name, category: row.asset_category })}<span>${row.asset_name}</span></a>` : h`<span class="gk-asset-cell">${machine({ name: row.asset_name, category: null })}<span>${row.asset_name}<span class="gk-sub">${t('locationOnly')}</span></span></span>`}</td>
       <td data-label="${t('task')}" class="gk-task"><a href="/app/work/${row.id}">${row.title}</a></td>
       <td data-label="${t('assigned')}">${person(row.assignee, t)}</td>
@@ -98,7 +97,7 @@ const outcome = (decision: NonNullable<Exception['decision']>, busy: Exception['
  * with the person who holds it comes first and is chosen; nothing pre-picks a reassignment), and once decided, the
  * decision. Or the calm state.
  */
-function exceptionPanel(actor: Actor, exception: Awaited<ReturnType<typeof workToday>>['exception'], own: boolean, { text: t, locale }: IntakeLanguage) {
+function exceptionPanel(actor: Actor, exception: Awaited<ReturnType<typeof workToday>>['exception'], own: boolean, { text: t, locale }: DisplayLanguage) {
   if (!exception) return h`<aside class="gk-panel gk-panel-calm" aria-labelledby="panel-h"><p class="gk-panel-eyebrow">${t('needsDecision')}</p><h2 id="panel-h">${t(own ? 'noOwnOverdue' : 'noOverdue')}</h2><p class="gk-muted">${t('panelHint')}</p></aside>`
   const { order, busy, plans, decision } = exception
   const holder = order.assignee ? order.assignee.split(' ')[0] : null
@@ -166,7 +165,7 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const clock = localNow(actor.zone)
   const body = h`<div class="gk-work">
     <header class="gk-work-head"><div class="gk-work-title"><h1>${t('work')}</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today, { locale })}</p></div><div class="gk-work-tools">${filters}${generate}</div>
-      <p class="gk-site-clock"><strong class="gk-num">${showClock(clock.slice(11))}</strong><span>${showDay(actor.today, { locale })} · ${zoneName(actor.zone)}</span><span>${t('siteClock', { zone: locale === 'en-US' ? ZONE_LABELS[actor.zone] ?? actor.zone : actor.zone })}</span></p></header>
+      <p class="gk-site-clock"><strong class="gk-num">${showClock(clock.slice(11), locale)}</strong><span>${showDay(actor.today, { locale })} · ${zoneName(actor.zone)}</span><span>${t('siteClock', { zone: locale === 'en-US' ? ZONE_LABELS[actor.zone] ?? actor.zone : actor.zone })}</span></p></header>
     <div class="gk-work-main">${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? t('orders') : t(TAB_LABEL[tab])}">${rows.length ? workTable(shown, actor.today, today.exception?.order.id ?? null, language) : empty}${more}${next}</section></div>
     ${exceptionPanel(actor, today.exception, today.own, language)}${log}</div>`
   return page(env, t('work'), actor, body, { url, language })
@@ -175,7 +174,8 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
 export async function workOrderPage(env: Bindings, actor: Actor, id: string, url: URL) {
   const language = await workLanguage(env, actor), t = language.text
   const w = await workOrderDetail(env, actor, id, t)
-  w.missing.push(...(await safetyState(env,actor,w)).missing)
+  const safety = await safetyState(env, actor, w)
+  w.missing.push(...safety.missing.map((reason: string) => Object.hasOwn(language.messages, reason) ? t(reason as DisplayKey) : reason))
   const back = `/app/work/${w.id}`
   // PLAN-006: opening the page reads its thread; the card still marks what was unread.
   await readThread(env, actor, 'work', w.id)
@@ -196,7 +196,7 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
     art: machine({ name: w.asset_name, category: w.asset_category }, 'band') })}`
   // FIELD-009: who raised the work, through which door, and when work already done ran.
   const DOOR: Record<string, string> = { web: t('webDoor'), api: t('apiDoor') }
-  const raisedBy = (w: any) => h`${w.created_via ? h`<p class="gk-sub">${t('raisedBy', { name: w.created_by_name ?? t('formerMember'), door: DOOR[w.created_via] ?? w.created_via })}</p>` : ''}${w.work_started_on ? h`<p class="gk-sub">${t('recordedAfter', { start: showLocal(w.work_started_on), end: showLocal(w.work_ended_on) })}</p>` : ''}`
+  const raisedBy = (w: any) => h`${w.created_via ? h`<p class="gk-sub">${t('raisedBy', { name: w.created_by_name ?? t('formerMember'), door: DOOR[w.created_via] ?? w.created_via })}</p>` : ''}${w.work_started_on ? h`<p class="gk-sub">${t('recordedAfter', { start: showLocal(w.work_started_on, language.locale), end: showLocal(w.work_ended_on, language.locale) })}</p>` : ''}`
   // The checklist card names preventive work; other work says what needs doing in its own card.
   const task = w.items.length && w.title === w.checklist_name && !w.description ? '' : card(t('whatToDo'), h`<p>${w.title}</p>${w.description ? h`<p class="gk-muted">${w.description}</p>` : ''}${raisedBy(w)}`, { id: 'task' })
 
@@ -224,11 +224,11 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   { id: 'checklist', extra: h`<span class="gk-count">${t('completeCount', { done, total: owed.length })}</span>` })
 
   const meters = w.meters
-  const readings = card('Meter and condition readings', h`${w.readings.length ? h`<dl class="gk-readings">${w.readings.map(row => h`<div><dt>${row.meter}</dt><dd>${row.kind === 'condition' ? condition(row.value) : amount(row.value, row.unit)}<span class="gk-sub">Taken ${showLocal(row.taken_on)}</span></dd></div>`)}</dl>` : h`<p class="gk-muted">No readings recorded on this work order.</p>`}
-    ${recording && meters.length ? post('workorder.readings', h`${field('Taken on', 'takenOn', { type: 'datetime-local', value: localNow(actor.zone) })}<div class="gk-grid">${meters.map(meter => h`${hidden('meter', meter.id)}${meter.kind === 'condition'
-      ? select(`${meter.name}`, 'value', [{ value: 'good', label: 'Good' }, { value: 'fair', label: 'Fair' }, { value: 'poor', label: 'Poor' }], '', { required: false, blank: 'Not read' })
-      : field(`${meter.name} (${meter.unit})`, 'value', { required: false, attrs: 'inputmode="decimal"' })}`)}</div>`, 'Record readings', { secondary: true }) : ''}
-    ${recording && !meters.length ? h`<p class="gk-muted">${w.asset_id ? 'This asset has no meters. A lead adds them on the asset.' : 'Work at a location has no asset meters to read.'}</p>` : ''}`, { id: 'readings' })
+  const readings = card(t('meterReadings'), h`${w.readings.length ? h`<dl class="gk-readings">${w.readings.map(row => h`<div><dt>${row.meter}</dt><dd>${row.kind === 'condition' ? t(row.value as 'good' | 'fair' | 'poor') : amount(row.value, row.unit)}<span class="gk-sub">${t('taken', { date: showLocal(row.taken_on, language.locale) })}</span></dd></div>`)}</dl>` : h`<p class="gk-muted">${t('noReadings')}</p>`}
+    ${recording && meters.length ? post('workorder.readings', h`${field(t('takenOn'), 'takenOn', { type: 'datetime-local', value: localNow(actor.zone) })}<div class="gk-grid">${meters.map(meter => h`${hidden('meter', meter.id)}${meter.kind === 'condition'
+      ? select(`${meter.name}`, 'value', [{ value: 'good', label: t('good') }, { value: 'fair', label: t('fair') }, { value: 'poor', label: t('poor') }], '', { required: false, blank: t('notRead') })
+      : field(`${meter.name} (${meter.unit})`, 'value', { required: false, attrs: 'inputmode="decimal"' })}`)}</div>`, t('recordReadings'), { secondary: true }) : ''}
+    ${recording && !meters.length ? h`<p class="gk-muted">${t(w.asset_id ? 'noMeters' : 'locationMeters')}</p>` : ''}`, { id: 'readings' })
 
   const timeEntries = card('Time entries', h`${w.timeEntries.length ? table(['Worked on', 'Minutes', 'Recorded by', 'Note'], w.timeEntries.map(row => [showDate(row.worked_on), row.minutes, row.recorded_by, row.note]), 'Time entries', { wrap: [2, 3] }) : h`<p class="gk-muted">No time recorded.</p>`}
     ${recording ? post('workorder.time', h`${field('Worked on', 'workedOn', { type: 'date', value: actor.today })}${field('Minutes worked', 'minutes', { type: 'number', attrs: 'min="1" max="1440" step="1"' })}${field('Time note', 'note')}`, 'Record time', { secondary: true }) : ''}<p class="gk-sub">Original minutes only. Labor charges are recorded separately.</p>`, { id: 'time-entries' })
@@ -257,8 +257,8 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
     ${recording && stock.length ? h`<div class="gk-split">${post('workorder.issue', h`${select('Part', 'part', stock.map(part => ({ value: part.id, label: `${part.number} ${part.name} (${amount(part.onHand, part.unit)} on hand)` })), '', { blank: 'Choose a part' })}${select('Receipt source', 'receiptLine', sources.filter(row=>row.on_hand_milli>0&&!row.expired&&!row.reconciliationRequired).map(row=>({value:row.id,label:`${row.number} · ${row.bin || 'No bin'} · ${row.lot || 'No lot'} · ${row.serial || 'No serial'} · ${row.onHand} ${row.unit}`})), '', {required:false,blank:'Untracked shelf stock'})}${hidden('identity',newId())}${field('Quantity', 'quantity', { attrs: 'inputmode="decimal"' })}`, 'Issue part', { secondary: true })}
       ${w.parts.length ? post('workorder.return', h`${select('Part', 'part', w.parts.map(part => ({ value: part.id, label: `${part.number} ${part.name} (${amount(part.used, part.unit)} held)` })), '', { blank: 'Choose a part' })}${field('Quantity', 'quantity', { attrs: 'inputmode="decimal"' })}${select('Original controlled issue','sourceIssue',sourceIssues.map(row=>({value:row.move_id,label:`${row.number} · ${row.bin} · ${row.lot} · ${row.serial}`})),'',{required:false,blank:'Untracked shelf issue'})}${select('Return condition', 'condition', [{ value: 'usable', label: 'Unused, usable' }, { value: 'damaged', label: 'Damaged, quarantine' }], 'usable')}${field('Return reason', 'reason', { required: false, hint: 'Required for damaged returns. Quarantined parts cannot be issued.' })}`, 'Return part', { secondary: true }) : ''}</div>` : ''}${reserveForms}`, { id: 'parts' })
 
-  const evidence = card('Inspection evidence', h`${w.evidence.length ? h`<ul class="gk-files">${w.evidence.map(file => h`<li><a href="/app/evidence/${file.id}">${file.filename}</a>${file.certificate ? h` ${tag('Certificate')}` : ''}${evidenceExtras(file, actor.zone)}<span class="gk-sub">${file.item !== null ? `Step ${file.item + 1} · ` : ''}${Math.ceil(file.size / 1024)} KB · ${file.uploaded_by}</span>${details([['SHA-256', file.sha256], ['Type', file.media_type]])}</li>`)}</ul>` : h`<p class="gk-muted">No photos or documents attached.</p>`}
-    ${recording ? post('workorder.evidence', h`${fileField('Photo or document', 'file', { required: true, accept: '.png,.jpg,.jpeg,.webp,.heic,.pdf', hint: 'PNG, JPEG, WebP, HEIC or PDF, up to 1.5 MB. A photo step takes an image.' })}${w.items.length ? select('For checklist step', 'item', w.items.map(item => ({ value: String(item.index), label: `${item.index + 1}. ${item.text}${item.kind === 'photo' ? ' (photo required)' : ''}` })), w.items.find(item => item.kind === 'photo' && item.applies && !item.photos)?.index.toString() ?? '', { required: false, blank: 'The whole work order' }) : ''}${evidenceFields(actor)}${w.calibration ? checkbox('This is the calibration certificate', 'certificate', !w.calibration.certificate) : ''}`, 'Attach evidence', { multipart: true, secondary: true }) : ''}${recording ? annotateForm(w, post) : ''}`, { id: 'evidence' })
+  const evidence = card(t('workEvidence'), h`${w.evidence.length ? h`<ul class="gk-files">${w.evidence.map(file => h`<li><a href="/app/evidence/${file.id}">${file.filename}</a>${file.certificate ? h` ${tag(t('certificate'))}` : ''}${evidenceExtras(file, actor.zone)}<span class="gk-sub">${file.item !== null ? `${t('step')} ${file.item + 1} · ` : ''}${Math.ceil(file.size / 1024)} KB · ${file.uploaded_by}</span>${details([['SHA-256', file.sha256], ['Type', file.media_type]])}</li>`)}</ul>` : h`<p class="gk-muted">${t('noEvidence')}</p>`}
+    ${recording ? post('workorder.evidence', h`${fileField(t('uploadFile'), 'file', { required: true, accept: '.png,.jpg,.jpeg,.webp,.heic,.pdf', hint: t('uploadHint') })}${w.items.length ? select(t('forStep'), 'item', w.items.map(item => ({ value: String(item.index), label: `${item.index + 1}. ${item.text}${item.kind === 'photo' ? ` (${t('photoRequired')})` : ''}` })), w.items.find(item => item.kind === 'photo' && item.applies && !item.photos)?.index.toString() ?? '', { required: false, blank: t('wholeOrder') }) : ''}${evidenceFields(actor, t)}${w.calibration ? checkbox(t('calibrationCert'), 'certificate', !w.calibration.certificate) : ''}`, t('attachEvidence'), { multipart: true, secondary: true }) : ''}${recording ? annotateForm(w, post) : ''}`, { id: 'evidence' })
   // FIELD-005: signatures bound to the work's version.
   const signatures = signaturesCard(w, actor, post, recording)
   // ASSET-008 / ASSET-010: the tools this work needs, which one was used, and a calibration's grace window.
@@ -279,11 +279,11 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
 
   const codeFields = h`<div class="gk-grid">${(['failure_mode', 'cause', 'remedy', 'risk'] as const).map(kind => ({ kind, options: catalog.filter(code => code.kind === kind) })).filter(({ options }) => options.length).map(({ kind, options }) => select(CODE_KIND[kind], kind === 'failure_mode' ? 'failureMode' : kind, options.map(code => ({ value: code.key, label: code.label })), '', { required: false, blank: 'Not classified' }))}</div>`
   const findings = card('Corrective findings', h`${w.findings.length ? h`<ul class="gk-findings">${w.findings.map(row => h`<li>${tag(row.severity === 'high' ? 'High' : row.severity === 'medium' ? 'Medium' : 'Low')} ${row.item !== null ? h`<b>Step ${row.item + 1}:</b> ` : ''}${row.text}${row.codes ? h`<span class="gk-sub">${row.codes}</span>` : ''}${row.follow_up_id ? h`<span class="gk-sub">${row.rule_id ? 'Correction' : 'Follow-up'} <a href="/app/work/${row.follow_up_id}">${woNumber(row.follow_up_number)}</a> · ${STATUS[row.follow_up_status]}${row.obligation ? ` · ${OBLIGATION[row.obligation]}` : ''}</span>` : ''}</li>`)}</ul>` : h`<p class="gk-muted">No findings recorded.</p>`}
-    ${recording ? post('finding.record', h`${w.items.length ? select('Checklist step', 'item', w.items.map(item => ({ value: String(item.index), label: `${item.index + 1}. ${item.text}${item.result && item.result.outcome !== 'pass' ? ` (${OUTCOME[item.result.outcome]})` : ''}` })), w.items.find(item => item.result && item.result.outcome !== 'pass' && !w.findings.some(row => row.item === item.index))?.index.toString() ?? '', { required: false, blank: 'The whole work order' }) : ''}${area('What was found and what was done', 'text')}${select('Severity', 'severity', [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], 'low')}${codeFields}${checkbox('Needs follow-up work (raises a corrective work order)', 'followUp')}${field('Follow-up due', 'followUpDue', { type: 'date', required: false, hint: 'Leave empty for tomorrow (high) or a week from today.' })}`, 'Record finding', { secondary: true }) : ''}`, { id: 'findings' })
+    ${recording ? post('finding.record', h`${w.items.length ? select('Checklist step', 'item', w.items.map(item => ({ value: String(item.index), label: `${item.index + 1}. ${item.text}${item.result && item.result.outcome !== 'pass' ? ` (${OUTCOME[item.result.outcome]})` : ''}` })), w.items.find(item => item.result && item.result.outcome !== 'pass' && !w.findings.some(row => row.item === item.index))?.index.toString() ?? '', { required: false, blank: t('wholeOrder') }) : ''}${area('What was found and what was done', 'text')}${select('Severity', 'severity', [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], 'low')}${codeFields}${checkbox('Needs follow-up work (raises a corrective work order)', 'followUp')}${field('Follow-up due', 'followUpDue', { type: 'date', required: false, hint: 'Leave empty for tomorrow (high) or a week from today.' })}`, 'Record finding', { secondary: true }) : ''}`, { id: 'findings' })
 
   // PM-004: the failure this correction answers, and its assignee's acknowledgement.
   const origin = w.origin ? card('Failed step to correct', h`<p>${w.origin.text}</p><p class="gk-sub">From <a href="/app/work/${w.origin.work_order_id}">${woNumber(w.origin.number)}</a> · ${w.origin.severity} severity · rule ${w.origin.rule}</p>
-    ${w.origin.readings.length ? h`<ul class="gk-files">${w.origin.readings.map(row => h`<li>${row.meter}: ${row.kind === 'condition' ? condition(row.value) : amount(row.value, row.unit)}<span class="gk-sub">Taken ${showLocal(row.taken_on)}</span></li>`)}</ul>` : ''}
+    ${w.origin.readings.length ? h`<ul class="gk-files">${w.origin.readings.map(row => h`<li>${row.meter}: ${row.kind === 'condition' ? t(row.value as 'good' | 'fair' | 'poor') : amount(row.value, row.unit)}<span class="gk-sub">${t('taken', { date: showLocal(row.taken_on, language.locale) })}</span></li>`)}</ul>` : ''}
     ${w.origin.evidence.length ? h`<ul class="gk-files">${w.origin.evidence.map(file => h`<li><a href="/app/evidence/${file.id}">${file.filename}</a>${details([['SHA-256', file.sha256]])}</li>`)}</ul>` : ''}
     ${w.acknowledged_at ? h`<p class="gk-sub">Acknowledged ${showInstant(w.acknowledged_at, actor.zone)}</p>` : working ? post('workorder.acknowledge', '', 'Acknowledge correction', { secondary: true }) : h`<p class="gk-sub">Not acknowledged yet</p>`}`, { id: 'origin' }) : ''
   const decisions = w.decisions.length ? card('Overdue decisions', h`<ul class="gk-findings">${w.decisions.map(row => h`<li>${row.plan === 'keep' ? `Kept with ${row.holder ?? 'the assignee'}` : row.plan === 'reassign' ? `Reassigned to ${row.to ?? 'someone else'}` : `Kept as is${row.holder ? `, with ${row.holder}` : ''}`}<span class="gk-sub">${row.decided_by ?? '—'} · ${showInstant(row.at, actor.zone)}</span></li>`)}</ul>`, { id: 'decisions' }) : ''

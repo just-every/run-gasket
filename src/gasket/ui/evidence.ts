@@ -1,6 +1,7 @@
 // FIELD-005 on the work page: before/after photos with their annotations drawn
 // over them, the annotation form, and the work's signatures bound to versions.
 import { can, type Actor } from '../actor'
+import { englishWorkText, type WorkText } from '../work-catalog'
 import type { Row } from '../core'
 import { showInstant, showLocal } from '../dates'
 import { card, field, fileField, h, select, tag, type Html } from './html'
@@ -33,7 +34,7 @@ export function evidenceExtras(file: Row, zone: string) {
     ${notes.length && file.width && file.height ? overlay(file) : ''}${notes.length ? h`<ol class="gk-plain-list">${notes.map((note: Row) => h`<li>${note.note}<span class="gk-sub">${note.shape} · ${note.created_by}</span></li>`)}</ol>` : ''}`
 }
 
-export const evidenceFields = (actor: Actor) => h`${select('Before or after the work', 'phase', [{ value: 'before', label: 'Before' }, { value: 'after', label: 'After' }], '', { required: false, blank: 'Neither' })}${field('Taken at', 'takenOn', { type: 'datetime-local', required: false, hint: 'When the photo was taken, if not just now.', attrs: `max="${actor.today}T23:59"` })}`
+export const evidenceFields = (actor: Actor, t: WorkText = englishWorkText) => h`${select(t('phase'), 'phase', [{ value: 'before', label: t('before') }, { value: 'after', label: t('after') }], '', { required: false, blank: t('neither') })}${field(t('takenAt'), 'takenOn', { type: 'datetime-local', required: false, hint: t('captureHint'), attrs: `max="${actor.today}T23:59"` })}`
 
 export function annotateForm(w: Row, post: Post) {
   const photos = w.evidence.filter((file: Row) => String(file.media_type).startsWith('image/'))

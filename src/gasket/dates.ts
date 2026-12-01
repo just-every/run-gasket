@@ -58,8 +58,10 @@ export const showDay = (date: string | null | undefined, { short = false, locale
 /** Whole days from one date to a later one. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
 /** A 24-hour "14:05" as US 12-hour "2:05 pm"; the stored value stays 24-hour. */
-export const showClock = (time: string) => { const hour = Number(time.slice(0, 2)); return `${hour % 12 || 12}:${time.slice(3, 5)} ${hour < 12 ? 'am' : 'pm'}` }
-export const showLocal = (value: string | null | undefined) => value && isLocalTime(value) ? `${showDate(value.slice(0, 10))}, ${showClock(value.slice(11))}` : '—'
+export const showClock = (time: string, locale = 'en-US') => {
+  if (locale !== 'en-US') return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'UTC' }).format(Date.parse(`2000-01-01T${time}:00Z`))
+  const hour = Number(time.slice(0, 2)); return `${hour % 12 || 12}:${time.slice(3, 5)} ${hour < 12 ? 'am' : 'pm'}` }
+export const showLocal = (value: string | null | undefined, locale = 'en-US') => value && isLocalTime(value) ? `${showDate(value.slice(0, 10), locale)}, ${showClock(value.slice(11), locale)}` : '—'
 export const showInstant = (instant: number | null | undefined, zone: string) => instant ? showLocal(localNow(zone, instant)) : '—'
 /** The site's wall-clock time of an instant: "11:48 am". */
 export const showTime = (instant: number, zone: string) => showClock(localNow(zone, instant).slice(11))

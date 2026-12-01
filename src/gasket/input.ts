@@ -58,14 +58,15 @@ export class Input {
     return value !== undefined && value !== null && value !== ''
   }
 
-  text(name: string, { max = 200, optional = false } = {}): string {
+  text(name: string, { max = 200, optional = false, preserve = false } = {}): string {
     const value = this.raw(name)
     if ((value === undefined || value === null || value === '') && optional) return ''
     insist(typeof value === 'string', `missing_${name}`)
     const trimmed = value.trim()
     insist(optional || trimmed.length > 0, `missing_${name}`)
-    insist(trimmed.length <= max, `too_long_${name}`)
-    return trimmed
+    const text = preserve && trimmed ? value : trimmed
+    insist(text.length <= max, `too_long_${name}`)
+    return text
   }
 
   integer(name: string, { min = 0, max = 100_000, optional = false } = {}): number | null {
@@ -77,11 +78,11 @@ export class Input {
   }
 
   /** Repeated values; keepEmpty preserves positions for parallel form columns. */
-  list(name: string, { keepEmpty = false } = {}): string[] {
+  list(name: string, { keepEmpty = false, preserve = false } = {}): string[] {
     const values = this.form ? this.form.getAll(name) : this.values[name] === undefined ? [] : this.values[name]
     insist(Array.isArray(values) && values.every(value => typeof value === 'string'), `invalid_${name}`)
-    const trimmed = (values as string[]).map(value => value.trim())
-    return keepEmpty ? trimmed : trimmed.filter(Boolean)
+    const entries = (values as string[]).map(value => preserve && value.trim() ? value : value.trim())
+    return keepEmpty ? entries : entries.filter(Boolean)
   }
 
   /** A structured value: a JSON body field, or a JSON-encoded form field. */

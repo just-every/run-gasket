@@ -122,12 +122,14 @@ export function answer(step: ChecklistItem, outcome: string, value: string): Ans
   }
   insist(!outcome, 'outcome_from_value')
   if (kind === 'number') {
+    // Compare the normalized decimal while keeping the technician’s original precision as evidence.
+    insist(value.length <= 1000 && (!value.includes(',') || /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(value.trim())), 'invalid_value')
     const number = meterNumber(value)
     const outside = (step.min !== undefined && compareMeter(number, step.min) < 0) || (step.max !== undefined && compareMeter(number, step.max) > 0)
     return { outcome: outside ? 'fail' : 'pass', value }
   }
   if (kind === 'option') {
-    const chosen = step.options!.find(option => option.toLowerCase() === value.toLowerCase())
+    const chosen = step.options!.find(option => option.toLowerCase() === value.trim().toLowerCase())
     insist(chosen, 'invalid_value')
     return { outcome: step.failOn?.includes(chosen) ? 'fail' : 'pass', value: chosen }
   }
