@@ -61,13 +61,16 @@ export function upkeepRow(kind: UpkeepKind, get: Get, use: Get): Record<string, 
     Location: use('Location Name', 'Location'),
     Category: use('Category', 'Asset Category'),
     Serial: use('Serial Number'),
+    Model: use('Model'),
+    Level: use('Asset Level', 'Level'),
+    Parent: use('Parent Asset ID', 'Parent Asset Name', 'Parent Asset'),
     Notes: [use('Description'), use('Additional Information')].filter(Boolean).join('\n'),
   }
 
   const asset = use('Asset ID', 'Asset Name', 'Asset')
   const status = statusOf(get(...statusColumns))
   const history = /^(complete[d]?|closed|done)$/.test(status)
-  const location = !asset && !history ? use('Location Name', 'Location') : ''
+  const location = !asset && !history ? get('Location Name', 'Location') : ''
   const links = {
     'Source ID': sourceId,
     'Asset ID': asset,
@@ -76,15 +79,23 @@ export function upkeepRow(kind: UpkeepKind, get: Get, use: Get): Record<string, 
     Team: use('Team ID', 'Team Assigned Name', 'Team Name', 'Team'),
   }
   if (kind === 'pms') {
-    const unit = use('This Reoccurs Every (Days/Weeks/Months/Years)', 'Frequency Unit', 'Recurrence Unit').toLowerCase().replace(/\(s\)$|s$/g, '')
-    const interval = use('This Reoccurs Every (Number)', 'Frequency Interval', 'Recurrence Interval')
-    const days = use('Every Days') || (/^\d+$/.test(interval) && ['day', 'week'].includes(unit) ? String(Number(interval) * (unit === 'week' ? 7 : 1)) : '')
+    use('Schedule Type')
+    const explicitDays = use('Every Days')
+    const rule = explicitDays ? get : use
+    const unit = rule('This Reoccurs Every (Days/Weeks/Months/Years)', 'Frequency Unit', 'Recurrence Unit').toLowerCase().replace(/\(s\)$|s$/g, '')
+    const interval = rule('This Reoccurs Every (Number)', 'Frequency Interval', 'Recurrence Interval')
+    const days = explicitDays || (/^\d+$/.test(interval) && ['day', 'week'].includes(unit) ? String(Number(interval) * (unit === 'week' ? 7 : 1)) : '')
+    const months = /^\d+$/.test(interval) && ['month', 'year'].includes(unit) ? String(Number(interval) * (unit === 'year' ? 12 : 1)) : ''
+    const next = use('Next Due Date', 'Next Scheduled Date')
     return {
       ...links,
       Title: use('Work Order Name', 'PM Name', 'Title', 'Name'),
       Checklist: use('Checklist ID (separated by comma)', 'Checklist ID', 'Checklist Name', 'Checklist'),
       'Every days': days,
-      'First due': splitDate(use('Next Due Date', 'Next Scheduled Date', 'Starts on Date', 'Start Date')),
+      'Every months': months,
+      'Month day': use('On Day(s) of Month'),
+      'First due': splitDate(next || use('Starts on Date', 'Start Date')),
+      'Has next due': next ? 'yes' : 'no',
       Cadence: /^yes$/i.test(use('Is Next Occurrence Based on Completion')) ? 'completion' : 'fixed',
       Weekdays: use('On Day(s) of Week').split(/[\s,;]+/).filter(Boolean).map(day => String(weekdays.indexOf(day.toLowerCase()) + 1)).join(','),
       'Observe closures': 'no',
@@ -94,7 +105,10 @@ export function upkeepRow(kind: UpkeepKind, get: Get, use: Get): Record<string, 
   }
 
   // Keep custom suffixes in the original row when only the parent status maps.
-  if (!/\s+-\s+/.test(get(...statusColumns))) use(...statusColumns)
+  if (status === 'on hold' || !/\s+-\s+/.test(get(...statusColumns))) use(...statusColumns)
+  if (status === 'on hold') use('Custom Work Order Status')
+  const dateAndTime = (date: string, time: string) =>
+    splitDate(date, date && !/[ T]\d{1,2}:/.test(date) ? use(time) : '')
   const category = (history ? use : get)('Category', 'Work Order Category')
   const workType = get('Work Type')
   if (/^(preventive|preventative|reactive|corrective)$/i.test(workType)) use('Work Type')
@@ -109,9 +123,9 @@ export function upkeepRow(kind: UpkeepKind, get: Get, use: Get): Record<string, 
     Status: history ? 'completed' : status === 'in progress' ? 'in_progress' : status,
     'Work type': /prevent/i.test(workType || category) ? 'preventive' : 'corrective',
     Category: category,
-    'Created on': history ? '' : created ? splitDate(created) : splitDate(use('Start Date (Date)', 'Start Date'), use('Start Date (Time)')),
+    'Created on': history ? '' : created ? splitDate(created) : dateAndTime(use('Start Date (Date)', 'Start Date'), 'Start Date (Time)'),
     'Due date': history ? '' : splitDate(use('Due Date (Date)', 'Due Date', 'Due On')),
-    'Completed on': history ? splitDate(use('Completed On (Date)', 'Completed On', 'Date Completed', 'Completed Date', 'Completion Date', 'Completed At'), use('Completed On (Time)')) : '',
+    'Completed on': history ? dateAndTime(use('Completed On (Date)', 'Completed On', 'Date Completed', 'Completed Date', 'Completion Date', 'Completed At'), 'Completed On (Time)') : '',
     'Completed by': history ? use('Completed By Email', 'Completed By') : '',
     Priority: history ? '' : use('Priority').toLowerCase().replace(/^(medium|-?none-?)$/, 'normal'),
     'Estimate hours': history ? '' : use('Estimate Hours', 'Estimated Hours'),
@@ -124,11 +138,7 @@ export function upkeepRow(kind: UpkeepKind, get: Get, use: Get): Record<string, 
 export function validateUpkeepRow(kind: UpkeepKind, get: Get, cells: Record<string, string>) {
   const files = get('File ID', 'File IDs', 'Attachment ID', 'Attachment IDs')
   insist(!files, `Unresolved UpKeep file IDs: ${files}`)
-  if (kind === 'assets') {
-    const parent = get('Parent Asset ID', 'Parent Asset Name', 'Parent Asset')
-    insist(!parent, `Parent asset ${parent} needs hierarchy mapping before import`)
-    return
-  }
+  if (kind === 'assets') return
   const location = get('Location ID')
   insist(!location || cells['Asset ID'] || cells.Location, `Unresolved UpKeep location: ${location}`)
   if (kind === 'work') {
@@ -137,9 +147,13 @@ export function validateUpkeepRow(kind: UpkeepKind, get: Get, cells: Record<stri
   }
   const schedule = get('Schedule Type')
   insist((!schedule || /^calendar$/i.test(schedule)) && !get('Meter ID'), 'Only UpKeep calendar PMs can be imported')
-  insist(cells['Every days'], 'UpKeep calendar PMs need a day or week interval')
+  insist(Boolean(cells['Every days']) !== Boolean(cells['Every months']), 'UpKeep calendar PMs need one positive day, week, month or year interval')
+  const completion = get('Is Next Occurrence Based on Completion')
+  insist(!completion || /^(yes|no)$/i.test(completion), 'UpKeep PM completion cadence must be Yes or No')
   insist(!cells.Weekdays.includes(','), 'PMs that repeat on multiple weekdays need a calendar mapping before import')
-  insist(!get('On Day(s) of Month'), 'Day-of-month PM rules need a calendar mapping before import')
+  insist(!cells['Month day'] || (cells['Every months'] && cells.Cadence === 'fixed'),
+    'A day-of-month rule needs a fixed month or year interval')
+  insist(!cells.Weekdays || cells['Every days'], 'A weekday rule needs a day or week interval')
   insist(!get('Ends on Date', 'Inactive Periods'), 'PM end dates and inactive periods need a calendar mapping before import')
 }
 
@@ -151,7 +165,7 @@ export function resolveUpkeepAsset(reference: string, mapped: string | undefined
 }
 
 export const UPKEEP_SCOPE = [
-  'Upload one export at a time. Import assets first, then work orders or calendar PMs. Calendar PMs use day or week intervals and stay paused for cutover.',
+  'Upload one export at a time. Import assets first, then work orders or calendar PMs. Calendar PMs use day, week, month or year intervals and stay paused for cutover.',
   'Historical people stay as source text. Open work needs a due date and a creation or start date. Gasket stores due days and completion times to the minute. Two-digit years are read as 2000–2099.',
-  'Parent links, original attachments, parts, meters, and PM rules outside the listed calendar intervals need separate migration.',
+  'List asset parents before their children. Original attachments, parts, meters, and PM rules outside the listed calendar intervals need separate migration.',
 ]

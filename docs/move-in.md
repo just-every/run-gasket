@@ -1,4 +1,6 @@
-# Move in from MaintainX
+# Move in
+
+Select **More → Move in** to review imports from UpKeep, MaintainX or a spreadsheet. For UpKeep asset, work order and calendar PM uploads, see [UpKeep export formats](../IMPORT.md#upkeep-exports).
 
 Gasket reads MaintainX's own CSV exports: assets, parts, meter readings and completed work orders. You see a dry run of everything before anything is written, and you can undo a move-in until Gasket records build on it.
 
@@ -13,7 +15,7 @@ In MaintainX, open **Reporting → Export Data** and export as **CSV (Excel)** w
 
 ## 2. Dry run
 
-In Gasket, open **Move in from MaintainX**, choose the files and how dates are written in the exports (month first, MaintainX's default, or day first), and press **Dry run**.
+In Gasket, open **Move in**, find **Upload MaintainX exports**, choose the files and how dates are written in the exports (month first, MaintainX's default, or day first), and press **Dry run**.
 
 The dry run writes nothing. It shows:
 

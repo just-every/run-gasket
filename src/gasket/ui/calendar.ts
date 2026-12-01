@@ -11,7 +11,7 @@ const chosen = (text: string | null) => text ? text.split(',').map(Number) : []
 
 /** "fixed, Apr–Sep months, Mon/Wed, avoids closures" for one schedule. */
 export function policyText(row: any) {
-  if (!row.every_days) return ''
+  if (!row.every_days && !row.every_months) return ''
   const months = chosen(row.months), days = chosen(row.weekdays)
   return [row.cadence === 'completion' ? 'from completion' : 'fixed dates', months.length ? `in ${months.map(month => MONTHS[month - 1]).join(', ')}` : '', days.length ? `on ${days.map(day => DAYS[day - 1]).join(', ')}` : '',
     row.observe_closures ? 'moves off closures' : 'runs through closures', `deferral up to ${row.max_defer_days} days`].filter(Boolean).join(' · ')
@@ -52,12 +52,14 @@ export function exceptionsCard(schedules: any[]) {
 }
 
 export function changesCard(schedules: any[], closures: any[], actor: Actor) {
-  const calendar = schedules.filter(row => row.active && row.every_days)
+  const calendar = schedules.filter(row => row.active && (row.every_days || row.every_months))
   const manage = can(actor, 'register.manage'), assign = can(actor, 'work.assign')
   const closed = table(['Closed', 'Dates'], closures.map(row => [h`${row.label}<span class="gk-sub">${row.kind === 'holiday' ? 'Holiday' : 'Shutdown'}</span>`,
     h`${showDate(row.starts_on)}${row.ends_on !== row.starts_on ? ` to ${showDate(row.ends_on)}` : ''}${manage ? form('closure.remove', '/app/schedules', hidden('closure', row.id), 'Remove', { secondary: true, layout: 'gk-inline' }) : ''}`]), 'Closures', { wrap: [0] })
   const add = manage ? form('closure.add', '/app/schedules', h`<div class="gk-grid">${select('Kind', 'kind', [{ value: 'holiday', label: 'Holiday' }, { value: 'shutdown', label: 'Shutdown window' }])}${field('Name', 'label')}${field('From', 'startsOn', { type: 'date' })}${field('To (inclusive)', 'endsOn', { type: 'date', required: false })}</div>`, 'Add closed days', { secondary: true }) : ''
   const defer = assign && calendar.length ? form('schedule.defer', '/app/schedules', h`<div class="gk-grid">${select('Schedule', 'schedule', calendar.map(row => ({ value: row.id, label: `${row.title} (due ${showDate(row.next_due_date)})` })))}${field('Defer to', 'until', { type: 'date' })}</div>${field('Reason', 'reason', { hint: 'An owner or supervisor approves it before anything moves.' })}`, 'Ask to defer', { secondary: true }) : ''
-  const edits = manage ? calendar.map(row => form('schedule.edit', '/app/schedules', h`<h3>${row.title}</h3>${hidden('schedule', row.id)}${hidden('revision', row.revision)}<div class="gk-grid">${field('Every (days)', 'everyDays', { type: 'number', value: String(row.every_days), attrs: 'min="1" max="3660"' })}${policyFields(row)}</div>`, 'Save change', { secondary: true })) : []
+  const edits = manage ? calendar.map(row => form('schedule.edit', '/app/schedules', h`<h3>${row.title}</h3>${hidden('schedule', row.id)}${hidden('revision', row.revision)}<div class="gk-grid">${row.every_months
+    ? field('Every (months)', 'everyMonths', { type: 'number', value: row.every_months, attrs: 'min="1" max="120"' })
+    : field('Every (days)', 'everyDays', { type: 'number', value: row.every_days, attrs: 'min="1" max="3660"' })}${policyFields(row)}</div>`, 'Save change', { secondary: true })) : []
   return card('Calendar', h`${closures.length ? closed : h`<p class="gk-muted">No holidays or shutdowns.</p>`}${add}${defer}${edits}<p class="gk-hint">Due dates are calendar days at the site; a due date on a closed or excluded day moves to the next allowed day. Issued work keeps its due date and checklist revision when a schedule changes.</p>`, { id: 'calendar' })
 }

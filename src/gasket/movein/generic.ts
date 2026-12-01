@@ -6,6 +6,8 @@ import { Input } from '../input'
 import { toMilli } from '../quantity'
 import { codeList, matchCode } from '../codes'
 import { statusList } from '../work-fields'
+import { holds, LEVELS, type Level } from '../hierarchy'
+import { addMonths, isDate } from '../dates'
 import { columns } from './csv'
 import { assetCustomMapping } from './maintainx-custom'
 import { genericTargets } from './generic-target'
@@ -17,14 +19,14 @@ import { isUpkeepKind, resolveUpkeepAsset, upkeepColumns, upkeepRow, upkeepSourc
 const destination='generic-register'
 const providers = {
   spreadsheet: { namespace: 'spreadsheet', mappingVersion: 'spreadsheet-1', label: 'Spreadsheet' },
-  upkeep: { namespace: 'upkeep', mappingVersion: 'upkeep-2', label: 'UpKeep' },
+  upkeep: { namespace: 'upkeep', mappingVersion: 'upkeep-3', label: 'UpKeep' },
 } as const
 type Provider = keyof typeof providers
 const isProvider = (value: string): value is Provider => Object.hasOwn(providers, value)
 export const genericId=(kind:string,id:string)=>sha256(`gasket:spreadsheet:${kind}:${id}`)
 export const genericContext=(env:Bindings,actor:Actor,provider:Provider='spreadsheet',mappingVersion:string=providers[provider].mappingVersion):D1ImportContext=>{
   const { namespace } = providers[provider]
-  return {destination,namespace,mappingVersion,storage:{database:env.DB as never,targets:genericTargets(actor.id,provider,mappingVersion === 'upkeep-2')},authorization:{principalId:'role:import',predicate:()=>capabilitySql(actor.sessionId,'import.run')},batchSize:20,maxBatches:3}
+  return {destination,namespace,mappingVersion,storage:{database:env.DB as never,targets:genericTargets(actor.id,provider,mappingVersion)},authorization:{principalId:'role:import',predicate:()=>capabilitySql(actor.sessionId,'import.run')},batchSize:20,maxBatches:3}
 }
 
 async function build(env:Bindings,actor:Actor,input:Input){
@@ -79,9 +81,11 @@ async function build(env:Bindings,actor:Actor,input:Input){
   const mappedRows = new Map<string, {
     cells: Record<string, string>
     assetSourceId: string
+    parentSourceId: string
     locationSourceId: string
     holdStatus: string
     originalOnly: () => string[]
+    use: (...aliases: string[]) => string
     validate: (cells: Record<string, string>) => void
   }>()
   for(const table of tables.sort((a,b)=>['locations','assets','parts','pms','work'].indexOf(a.kind)-['locations','assets','parts','pms','work'].indexOf(b.kind)))for(const [index,row]of table.rows.slice(1).entries()){
@@ -99,20 +103,23 @@ async function build(env:Bindings,actor:Actor,input:Input){
         const location = sourceMappings.locationMapping[locationSourceId].trim()
         normalized.Location = Input.of({ location }).text('location', { optional: true, max: 160 })
         if (normalized.Location) use('Location ID')
+      } else if (normalized.Location && kind !== 'assets') {
+        use('Location Name', 'Location')
       }
       const exportedStatus = get('Work Order Status', 'Status')
       const holdStatus = normalized.Status === 'on hold' ? get('Custom Work Order Status') || exportedStatus.split(/\s+-\s+/, 2)[1] || 'On Hold' : ''
-      mappedRows.set(sourceId, { cells: normalized, assetSourceId: get('Asset ID'), locationSourceId, holdStatus, originalOnly,
+      mappedRows.set(sourceId, { cells: normalized, assetSourceId: get('Asset ID'), parentSourceId: get('Parent Asset ID'), locationSourceId, holdStatus, originalOnly, use,
         validate: cells => validateUpkeepRow(kind, get, cells) })
     }
   }
-  const context:MappingContext={actor,order:dateFormat,assets:await all(env,'SELECT id,tag,name FROM gk_assets WHERE retired_at IS NULL'),members:await all(env,`SELECT m.id,m.email,m.name FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.status='active' AND o.status='active' AND (m.role IN ('owner','lead','maintainer') OR o.role='owner')`),teams:await all(env,'SELECT id,name FROM gk_teams'),teamMembers:await all(env,'SELECT team_id,member_id FROM gk_team_members'),workFields:await all(env,'SELECT * FROM gk_work_fields WHERE retired_at IS NULL'),importedAssets:new Map(),...sourceMappings as any}
+  const context:MappingContext={actor,order:dateFormat,assets:await all(env,'SELECT id,tag,name,level FROM gk_assets WHERE retired_at IS NULL'),members:await all(env,`SELECT m.id,m.email,m.name FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.status='active' AND o.status='active' AND (m.role IN ('owner','lead','maintainer') OR o.role='owner')`),teams:await all(env,'SELECT id,name FROM gk_teams'),teamMembers:await all(env,'SELECT team_id,member_id FROM gk_team_members'),workFields:await all(env,'SELECT * FROM gk_work_fields WHERE retired_at IS NULL'),importedAssets:new Map(),...sourceMappings as any}
   const checklists = upkeep && selected === 'pms' ? await all(env, 'SELECT id,name FROM gk_checklists ORDER BY name,id') : []
   const statuses = upkeep && selected === 'work' ? (await statusList(env))
     .filter(row => !row.retired_at && (actor.role === 'owner' || row.roles.includes(actor.role)))
     .map(row => ({ id: row.id as string, name: row.label as string })) : []
   const prior = upkeep ? new Map((await all(env, `SELECT p.target_id, j.mapping_version, json_extract(p.record_json,'$.artifactHash') AS hash,
-    json_extract(p.record_json,'$.location.artifact') AS filename, json_extract(p.record_json,'$.sourceHash') AS source_hash
+    json_extract(p.record_json,'$.location.artifact') AS filename, json_extract(p.record_json,'$.sourceHash') AS source_hash,
+    json_extract(p.record_json,'$.valueHash') AS value_hash
     FROM ik_provenance p JOIN ik_jobs j ON j.id=p.job_id
     WHERE p.destination=? AND j.namespace=? AND p.reversed=0
       AND (p.target_kind=? OR (?='work' AND p.target_kind IN ('open','history')))`, destination, namespace, selected, selected)).map(row => [row.target_id, row])) : new Map()
@@ -126,9 +133,10 @@ async function build(env:Bindings,actor:Actor,input:Input){
     const row = existing(source, id)
     return row && (row.mapping_version !== mappingVersion || row.hash !== hash || row.filename !== file.filename)
   }
-  const resolveAsset = (reference: string, sourceId: string) => resolveUpkeepAsset(reference,
+  const resolveAsset = (reference: string, sourceId: string, assets = context.assets) => resolveUpkeepAsset(reference,
     Object.hasOwn(context.assetMapping, reference) ? context.assetMapping[reference] : undefined,
-    sourceId ? nativeId('assets', sourceId) : undefined, context.assets)
+    sourceId ? nativeId('assets', sourceId) : undefined, assets)
+  const assetParents = new Map(context.assets.map(asset => [asset.id, asset]))
   const extra=new Map<string,{native:Record<string,Json>;customValues:Record<string,Json>}|GasketError>()
   for(const source of records)if(source.kind==='locations'||source.kind==='pms'){
     const mapped = mappedRows.get(source.sourceId)
@@ -146,8 +154,16 @@ async function build(env:Bindings,actor:Actor,input:Input){
         insist(matches.length === 1, `Unresolved UpKeep checklist: ${cells.Checklist}`)
         cells.Checklist = matches[0].id
       }
-      if(source.kind==='pms'&&cells['First due'])cells['First due']=dateValue(cells['First due'],dateFormat,actor.zone)?.slice(0,10)??cells['First due']
-      extra.set(source.sourceId, await mapExtra(env, actor, source.kind, cells, assetMapping, sourceMappings.userMapping, sourceMappings.teamMapping, customMapping))
+      if (source.kind === 'pms' && cells['First due']) {
+        const firstDue = dateValue(cells['First due'],dateFormat,actor.zone)?.slice(0,10) ?? cells['First due']
+        cells['First due'] = firstDue
+        if (upkeep && cells['Month day'] && cells['Has next due'] === 'no' && isDate(firstDue)) {
+          const day = Input.of({ monthDay: cells['Month day'] }).integer('monthDay', { min: 1, max: 31 })!
+          const inMonth = addMonths(firstDue, 0, day)
+          cells['First due'] = inMonth < firstDue ? addMonths(firstDue, 1, day) : inMonth
+        }
+      }
+      extra.set(source.sourceId, await mapExtra(env, actor, source.kind, cells, assetMapping, sourceMappings.userMapping, sourceMappings.teamMapping, customMapping, upkeep))
     } catch(error) {
       if (!(error instanceof GasketError)) throw error
       extra.set(source.sourceId, error)
@@ -182,15 +198,29 @@ async function build(env:Bindings,actor:Actor,input:Input){
           work.Status = 'open'
         }
         ;({kind,native,customValues}=mapWorkRow(work,upkeep ? { ...context, assetMapping: {} } : context, label, original))
-        if (upkeep && kind === 'open') native.waiting_status = waitingStatus
+        if (mapped) {
+          if (kind === 'open') native.waiting_status = waitingStatus
+          for (const field of context.workFields) mapped.use(`Custom: ${field.label}`, field.label)
+        }
       }
       else if(kind==='assets'){
         const tag=get('Tag')||sourceId,name=get('Name'),location=get('Location'),id=nativeId(kind,sourceId)
         insist(name&&name.length<=160&&location&&location.length<=160&&tag.length<=80,'Name, tag and location are required within register bounds')
-        insist(!tags.has(tag.toLowerCase())&&!context.assets.some(a=>a.tag.toLowerCase()===tag.toLowerCase()&&a.id!==id),'Asset tag already used');tags.add(tag.toLowerCase())
+        insist(!tags.has(tag.toLowerCase())&&!context.assets.some(a=>a.tag.toLowerCase()===tag.toLowerCase()&&a.id!==id),'Asset tag already used')
         const criticality=matchCode(catalog,'criticality',get('Criticality')||'normal');insist(criticality,'Unknown criticality')
         const category=get('Category')||null;customValues=table.custom!.values(original,category)
         native={tag,name,serial:get('Serial')||null,location,custodian:null,category,criticality:criticality.key,notes:get('Notes')||null}
+        if (mapped) {
+          const parentRef = cells.Parent
+          const parent = parentRef ? assetParents.get(resolveAsset(parentRef, mapped.parentSourceId, [...assetParents.values()])) : undefined
+          const level = (cells.Level.toLowerCase() || (parent && holds(parent.level, 'component') && !holds(parent.level, 'machine') ? 'component' : 'machine')) as Level
+          insist(LEVELS.includes(level), `Unknown asset level: ${cells.Level}`)
+          insist(!parent || (parent.id !== id && holds(parent.level, level)), 'The UpKeep asset parent must be above this asset in the Gasket hierarchy')
+          const model = Input.of({ model: cells.Model }).text('model', { optional: true, max: 120 }) || null
+          Object.assign(native, { model, level, parent_id: parent?.id ?? null })
+          if (!assetParents.has(id)) assetParents.set(id, { id, tag, name, level })
+        }
+        tags.add(tag.toLowerCase())
         context.importedAssets.set(sourceId,id)
       }else{
         const number=get('Number')||sourceId,name=get('Name'),unit=get('Unit'),id=genericId(kind,sourceId),category=get('Category')||null
@@ -199,6 +229,9 @@ async function build(env:Bindings,actor:Actor,input:Input){
         customValues=table.custom!.values(cells,category)
         native={number,name,unit,category,minimumMilli:toMilli(get('Minimum')||'0','minimum',{allowZero:true}),location:get('Location')||null,openingMilli:toMilli(get('Quantity')||'0','quantity',{allowZero:true})}
       }
+      const value = { native, customValues, sourceId, source: original }
+      const previous = upkeep ? existing(source, sourceId) : undefined
+      if (previous) insist(previous.value_hash === sha256(canonicalJson(value)), 'This UpKeep source ID was already imported with a different mapping')
       if (mapped) {
         const customColumns = table.custom?.preview.columns.filter(column => column.fieldId && Object.hasOwn(customValues, column.fieldId)).map(column => column.column) ?? []
         for (const field of mapped.originalOnly()) {
@@ -207,7 +240,7 @@ async function build(env:Bindings,actor:Actor,input:Input){
       }
       const targetId=nativeId(upkeep ? source.kind : kind,sourceId);accepted.push({sourceId,kind,targetId,native,customValues})
       if(kind==='history'&&get('Assignee')&&!context.members.some(m=>[m.id,m.name,m.email].includes(get('Assignee'))))attention.push({location,reason:'Historical assignee retained as source text; no account or notification is created.'})
-      return {effects:[{targetKind:kind,targetId,value:{native,customValues,sourceId,source:original}}]}
+      return {effects:[{targetKind:kind,targetId,value}]}
     }catch(error){if(!(error instanceof GasketError))throw error;rejected.push({location,reason:error.code});return {effects:[],rejection:error.code}}
   }
   const outcomes = new Map<string, ReturnType<typeof mapSource>>()
@@ -234,8 +267,8 @@ async function build(env:Bindings,actor:Actor,input:Input){
   const assigned = linked.filter(r => r.kind === 'pms' || !/^(completed|closed|done)$/i.test(columns(Object.keys(cellsFor(r))).get(Object.values(cellsFor(r)), 'Status')))
   const linkValues = (rows: SourceRecord[], key: string) => [...new Set(rows.map(r => cellsFor(r)[key]).filter(Boolean))]
   const counts = upkeep ? { ...plan.counts, input: records.length, rejected: rejected.length, unmapped: records.length - applicable.length - rejected.length } : plan.counts
-  return {plan, importContext, preview:{provider,label,fingerprint:plan.fingerprint,counts,accepted,rejected,attention,fieldCoverage,carry,
-    mappings:{assets:context.assets,users:context.members,teams:context.teams,checklists,statuses,sources:{assets:linkValues(linked,'Asset ID'),users:linkValues(assigned,'Assignee'),teams:linkValues(assigned,'Team'),checklists:linkValues(linked.filter(r=>r.kind==='pms'),'Checklist'),
+  return {plan, importContext, preview:{provider,label,sourceSha256:hash,fingerprint:plan.fingerprint,counts,accepted,rejected,attention,fieldCoverage,carry,
+    mappings:{assets:context.assets,users:context.members,teams:context.teams,checklists,statuses,sources:{assets:[...new Set([...linkValues(linked,'Asset ID'),...linkValues(records.filter(r=>upkeep&&r.kind==='assets'),'Parent')])],users:linkValues(assigned,'Assignee'),teams:linkValues(assigned,'Team'),checklists:linkValues(linked.filter(r=>r.kind==='pms'),'Checklist'),
       locations:[...new Set([...mappedRows.values()].map(row => row.locationSourceId).filter(Boolean))],
       statuses:[...new Set([...mappedRows.values()].map(row => row.holdStatus).filter(Boolean))]}},
     customMapping:tables.flatMap(t=>t.custom?[{entity:t.kind,...t.custom.preview}]:[]),
@@ -244,6 +277,7 @@ async function build(env:Bindings,actor:Actor,input:Input){
 export async function previewGeneric(env:Bindings,actor:Actor,input:Input){return (await build(env,actor,input)).preview}
 export async function applyGeneric(env:Bindings,actor:Actor,input:Input){
   const {plan,preview,importContext}=await build(env,actor,input),reviewed=input.text('fingerprint',{max:100});insist(reviewed===plan.fingerprint,'reviewed_fingerprint_changed',409)
+  if (preview.provider === 'upkeep') insist(preview.accepted.length > 0, 'no_accepted_rows', 409)
   const undone=(await one(env,"SELECT COUNT(*) AS n FROM ik_jobs WHERE destination=? AND fingerprint=? AND state IN ('undone','rolled_back')",destination,reviewed))!.n
   const context={...importContext,reviewedFingerprint:reviewed,...undone?{operationKey:`${reviewed}:${undone}`}:{}}
   const job=await createD1ImportJob(plan,context)
@@ -268,7 +302,7 @@ export async function genericReconciliation(env:Bindings,actor:Actor,id:string,u
   insist(job && isProvider(job.namespace),'import_job_not_found',404)
   const after=Number(url.searchParams.get('after')??0);insist(Number.isSafeInteger(after)&&after>=0,'invalid_after')
   const rows=await all(env,'SELECT ordinal,target_kind,target_id FROM ik_provenance WHERE job_id=? AND reversed=0 AND ordinal>=? ORDER BY ordinal,effect_ordinal LIMIT 100',id,after)
-  const targets=genericTargets(actor.id,job.namespace,job.mapping_version === 'upkeep-2'),values=[]
+  const targets=genericTargets(actor.id,job.namespace,job.mapping_version),values=[]
   for(const row of rows){const current=await targets.read(env.DB as never,destination,row.target_kind,row.target_id);values.push({ordinal:row.ordinal,targetId:row.target_id,kind:row.target_kind,value:current?.value??null})}
   return {rows:values,next:rows.length===100?rows.at(-1)!.ordinal+1:null}
 }

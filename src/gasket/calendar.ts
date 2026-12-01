@@ -7,7 +7,7 @@
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
 import { all, commit, insist, newId, now, one, stmt, type Row } from './core'
-import { addDays, isDate } from './dates'
+import { addDays, addMonths, isDate } from './dates'
 import type { Input } from './input'
 
 export interface Policy { months: number[] | null; weekdays: number[] | null; observeClosures: boolean }
@@ -46,19 +46,23 @@ export function nextAllowed(date: string, policy: Policy, closed: Closure[]) {
 
 /** The next `count` due dates from a nominal date, each moved to an allowed day: a fixed cadence steps from the
  * nominal dates, a completion cadence from each due date (as if the work were done on the day it is due). */
-export function upcoming(nominal: string, everyDays: number, policy: Policy, closed: Closure[], { count = 5, completion = false } = {}) {
+export const stepCalendar = (date: string, schedule: Row) => schedule.every_months
+  ? addMonths(date, schedule.every_months, schedule.cadence === 'completion' ? undefined : schedule.month_day)
+  : addDays(date, schedule.every_days)
+
+export function upcoming(nominal: string, schedule: Row, policy: Policy, closed: Closure[], count = 5) {
   const dates: string[] = []
   for (let at = nominal; dates.length < count;) {
     const due = nextAllowed(at, policy, closed)
     if (!dates.includes(due)) dates.push(due)
-    at = addDays(completion ? due : at, everyDays)
+    at = stepCalendar(schedule.cadence === 'completion' ? due : at, schedule)
   }
   return dates
 }
 
 /** Calendar schedules with no open work that the calendar alone placed: re-placed when the closures change. */
 async function replace(env: Bindings, before: Closure[], after: Closure[]) {
-  const rows = await all(env, "SELECT * FROM gk_schedules s WHERE s.active = 1 AND s.every_days IS NOT NULL AND s.nominal_date IS NOT NULL AND NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled'))")
+  const rows = await all(env, "SELECT * FROM gk_schedules s WHERE s.active = 1 AND (s.every_days IS NOT NULL OR s.every_months IS NOT NULL) AND s.nominal_date IS NOT NULL AND NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled'))")
   return rows.filter(row => row.next_due_date === nextAllowed(row.nominal_date, policyOf(row), before))
     .map(row => stmt(env, 'UPDATE gk_schedules SET next_due_date = ?, revision = revision + 1 WHERE id = ?', nextAllowed(row.nominal_date, policyOf(row), after), row.id))
 }

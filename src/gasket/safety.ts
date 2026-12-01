@@ -88,7 +88,7 @@ export async function safetyGuards(env: Bindings,actor: Actor,order: Row) {
 /** Required inspection library: existing procedure revisions and their published intervals. */
 export async function complianceTemplates(env: Bindings) {
   return all(env,`SELECT c.id,c.name,r.id AS procedure_revision,r.number,s.id AS prerequisite,s.qualification,s.revision AS prerequisite_revision,
-    (SELECT json_group_array(json_object('id',p.id,'everyDays',p.every_days,'calibration',p.calibration,'active',p.active)) FROM gk_schedules p WHERE p.checklist_id=c.id) AS intervals
+    (SELECT json_group_array(json_object('id',p.id,'everyDays',p.every_days,'everyMonths',p.every_months,'calibration',p.calibration,'active',p.active)) FROM gk_schedules p WHERE p.checklist_id=c.id) AS intervals
     FROM gk_checklists c JOIN gk_checklist_revisions r ON r.checklist_id=c.id AND r.number=(SELECT MAX(number) FROM gk_checklist_revisions WHERE checklist_id=c.id)
     JOIN gk_safety_requirements s ON s.checklist_id=c.id AND s.revision=(SELECT MAX(revision) FROM gk_safety_requirements WHERE checklist_id=c.id) ORDER BY c.name`)
 }

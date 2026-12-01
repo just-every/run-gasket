@@ -1,5 +1,6 @@
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
+import { showDate } from '../dates'
 import type { Input } from '../input'
 import { genericJobs, genericReconciliation, previewGeneric } from '../movein/generic'
 import { backLink, card, field, fileField, form, h, hidden, select, table } from './html'
@@ -27,14 +28,24 @@ export async function genericPreviewPage(env: Bindings, actor: Actor, input: Inp
     ${choices.map(([source, key, label]) => p.mappings.sources[source].map(value => h`${hidden(`${key}Source`, value)}${select(`${label}: ${value}`, `${key}Target`, p.mappings[source].map(r => ({ value: r.id, label: r.tag ? `${r.tag} · ${r.name}` : r.email ? `${r.name} · ${r.email}` : r.name })), JSON.parse(p.carry[key])[value] ?? '', { required: false, blank: 'Match the source value' })}`))}
     ${p.mappings.sources.locations.map(value => h`${hidden('locationMappingSource', value)}${field(`UpKeep location: ${value}`, 'locationMappingTarget', { value: JSON.parse(p.carry.locationMapping)[value] ?? '', required: false, hint: 'Enter the location name to use in Gasket.' })}`)}
     ${customControls}<button type="submit" class="gk-secondary">Review mappings</button></form>`
-  const accepted = p.accepted.slice(0, 50).map(r => [r.sourceId, r.kind === 'pms' && upkeep ? 'Calendar PM · paused' : r.kind, String(r.native.title ?? r.native.name)])
+  const accepted = p.accepted.slice(0, 50).map(r => {
+    const cols = [r.sourceId, r.kind === 'pms' && upkeep ? 'Calendar PM · paused' : r.kind, String(r.native.title ?? r.native.name)]
+    if (!upkeep) return cols
+    const n = r.native
+    const detail = r.kind === 'pms'
+      ? `${n.every_months ? `Every ${n.every_months} month${n.every_months === 1 ? '' : 's'}` : `Every ${n.every_days} days`} · Due ${showDate(String(n.next_due_date))}`
+      : r.kind === 'open' ? `${n.waiting_status ? 'On hold' : n.status === 'in_progress' ? 'In progress' : 'Open'} · Due ${showDate(String(n.due_date))}`
+      : r.kind === 'history' ? `Completed ${showDate(String(n.completedOn).slice(0, 10))}` : String(n.tag)
+    return [...cols, detail]
+  })
   return page(env, title, actor, h`${backLink('/app/move-in', 'Move in')}<h1>${title}</h1>
     <p class="gk-lede">${p.accepted.length} accepted · ${p.rejected.length} rejected. Nothing has been written.</p>
+    ${upkeep ? h`<details><summary>Source file checksum</summary><p>${p.carry.spreadsheet_name}<br>SHA-256 <code>${p.sourceSha256}</code></p></details>` : ''}
     ${card('Rejected rows', p.rejected.length ? table(['Source', 'Reason'], p.rejected.map(r => [r.location, r.reason]), `${p.label} errors`, { wrap: [0, 1] }) : h`<p>No rows rejected.</p>`)}
     ${card('Source mapping', h`<details><summary>${upkeepPms ? 'Map assets, assignees, teams and checklists' : 'Map assets, assignees and teams'}</summary>${mapping}</details>`)}
     ${p.attention.length ? card('Attention', table(['Source', 'Detail'], p.attention.map(r => [r.location, r.reason]), 'Import attention', { wrap: [0, 1] })) : ''}
     ${p.fieldCoverage.length ? card('Fields retained in the journal', h`<p>These populated fields are available in reconciliation for the rows shown here.</p>${table(['UpKeep column', 'Accepted rows with no Gasket mapping'], p.fieldCoverage.map(item => [item.field, item.rows]), 'Journal-only fields', { wrap: [0] })}`) : ''}
-    ${card('Accepted rows', table(['Source ID', 'Kind', 'Title or name'], accepted, `Accepted ${p.label.toLowerCase()} rows`, { wrap: [0, 2] }))}
+    ${card('Accepted rows', table(['Source ID', 'Kind', 'Title or name', ...(upkeep ? ['Gasket values'] : [])], accepted, `Accepted ${p.label.toLowerCase()} rows`, { wrap: [0, 2] }))}
     ${card('Import scope', h`<ul>${p.gaps.map(gap => h`<li>${gap}</li>`)}</ul>`)}
     ${!upkeep || p.accepted.length ? card('Apply reviewed rows', h`<p>Correct rejected rows in your file or change source mappings and preview again. Applying retains the reviewed rejections and imports only accepted rows. Large files continue from their saved checkpoint.</p>${form('spreadsheet.apply', '/app/move-in', h`${carry.map(([key, value]) => hidden(key, value))}${hidden('fingerprint', p.fingerprint)}`, 'Apply accepted rows')}`) : ''}`, { url })
 }

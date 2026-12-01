@@ -9,7 +9,7 @@
 import { runJob } from './automation-jobs'
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
-import { closures, nextAllowed, policyFields, policyOf } from './calendar'
+import { closures, nextAllowed, policyFields, policyOf, stepCalendar } from './calendar'
 import { CURRENT_REVISION } from './checklists'
 import { NEXT_NUMBER, all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { assigneeFits } from './crew'
@@ -43,6 +43,9 @@ export async function scheduleFields(env: Bindings, input: Input) {
   insist(checklist, 'checklist_not_found', 404)
   const title = input.text('title', { max: 160 })
   const everyDays = input.integer('everyDays', { min: 1, max: 3660, optional: true })
+  const everyMonths = input.integer('everyMonths', { min: 1, max: 120, optional: true })
+  insist(!everyDays || !everyMonths, 'choose_one_calendar_interval')
+  const calendar = Boolean(everyDays || everyMonths)
   const meterId = input.text('meter', { optional: true, max: 100 }) || null
   let everyUnits: string | null = null, nextDueMeter: string | null = null, trigger: ReturnType<typeof triggerFields> | null = null
   if (meterId) {
@@ -55,22 +58,25 @@ export async function scheduleFields(env: Bindings, input: Input) {
       nextDueMeter = input.has('firstDueMeter') ? meterNumber(input.text('firstDueMeter', { max: 20 }), 'firstDueMeter') : addMeter(latest ?? '0', everyUnits)
     } else trigger = triggerFields(input, meter)
   }
-  insist(everyDays || meterId, 'cadence_required')
+  insist(calendar || meterId, 'cadence_required')
   const combine = input.text('combine', { optional: true, max: 10 }) || 'first'
   insist(combine === 'first' || combine === 'both', 'invalid_combine')
-  const firstDue = input.text('firstDue', { optional: !everyDays, max: 10 }) || null
-  if (everyDays) insist(firstDue && isDate(firstDue), 'invalid_firstDue')
+  const firstDue = input.text('firstDue', { optional: !calendar, max: 10 }) || null
+  if (calendar) insist(firstDue && isDate(firstDue), 'invalid_firstDue')
+  const anchor = input.integer('monthDay', { min: 1, max: 31, optional: true })
+  insist(!anchor || everyMonths, 'month_day_requires_month_interval')
+  const monthDay = everyMonths ? anchor ?? Number(firstDue!.slice(8, 10)) : null
   const cadence = input.text('cadence', { optional: true, max: 12 }) || 'fixed'
   insist(cadence === 'fixed' || cadence === 'completion', 'invalid_cadence')
   const policy = policyFields(input), maxDeferDays = input.integer('maxDeferDays', { min: 0, max: 365, optional: true }) ?? 14
-  const nextDueDate = everyDays ? nextAllowed(firstDue!, policyOf({ months: policy.months, weekdays: policy.weekdays, observe_closures: policy.observeClosures }), await closures(env)) : null
+  const nextDueDate = calendar ? nextAllowed(firstDue!, policyOf({ months: policy.months, weekdays: policy.weekdays, observe_closures: policy.observeClosures }), await closures(env)) : null
   const assigneeId = input.text('assignee', { optional: true, max: 100 }) || null
   // REPORT-004: an optional team (the assignee must belong to it) and estimate, carried onto the work it issues.
   const teamId = input.text('team', { optional: true, max: 100 }) || null
   if (teamId) insist(await one(env, 'SELECT 1 FROM gk_teams WHERE id = ?', teamId), 'team_not_found', 404)
   if (assigneeId) await assigneeFits(env, assigneeId, teamId)
   const estimateMinutes = estimate(input)
-  return { teamId, estimateMinutes, asset: asset?.id ?? null, location, checklist: checklist.id, title, everyDays, meterId, everyUnits, nominalDate: everyDays ? firstDue : null, nextDueDate, nextDueMeter, assigneeId, combine, trigger, cadence, months: policy.months, weekdays: policy.weekdays, observeClosures: policy.observeClosures, maxDeferDays }
+  return { teamId, estimateMinutes, asset: asset?.id ?? null, location, checklist: checklist.id, title, everyDays, everyMonths, monthDay, meterId, everyUnits, nominalDate: calendar ? firstDue : null, nextDueDate, nextDueMeter, assigneeId, combine, trigger, cadence, months: policy.months, weekdays: policy.weekdays, observeClosures: policy.observeClosures, maxDeferDays }
 }
 
 export interface FromProposal { proposal?: string; also?: (id: string) => D1PreparedStatement[] }
@@ -80,9 +86,10 @@ export interface ScheduleKind extends FromProposal { calibration?: number }
 export async function createSchedule(env: Bindings, actor: Actor, input: Input, { proposal, also, calibration }: ScheduleKind = {}) {
   requireCapability(actor, proposal ? 'proposal.decide' : 'register.manage')
   const value = await scheduleFields(env, input), id = newId(), tools = toolNames(input)
+  if (calibration !== undefined) insist(!value.everyMonths, 'calibration_requires_day_interval')
   if (calibration !== undefined && !input.has('cadence')) value.cadence = 'completion'
-  await commit(env, [stmt(env, 'INSERT INTO gk_schedules (id, asset_id, location, checklist_id, title, every_days, meter_id, every_units, next_due_date, next_due_meter, assignee_id, team_id, estimate_minutes, cadence, months, weekdays, observe_closures, max_defer_days, nominal_date, combine, trigger_when, trigger_value, reset_value, sustain_minutes, tools, calibration, grace_days, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    id, value.asset, value.location, value.checklist, value.title, value.everyDays, value.meterId, value.everyUnits, value.nextDueDate, value.nextDueMeter, value.assigneeId, value.teamId, value.estimateMinutes, value.cadence, value.months, value.weekdays, value.observeClosures ? 1 : 0, value.maxDeferDays, value.nominalDate,
+  await commit(env, [stmt(env, 'INSERT INTO gk_schedules (id, asset_id, location, checklist_id, title, every_days, every_months, month_day, meter_id, every_units, next_due_date, next_due_meter, assignee_id, team_id, estimate_minutes, cadence, months, weekdays, observe_closures, max_defer_days, nominal_date, combine, trigger_when, trigger_value, reset_value, sustain_minutes, tools, calibration, grace_days, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    id, value.asset, value.location, value.checklist, value.title, value.everyDays, value.everyMonths, value.monthDay, value.meterId, value.everyUnits, value.nextDueDate, value.nextDueMeter, value.assigneeId, value.teamId, value.estimateMinutes, value.cadence, value.months, value.weekdays, value.observeClosures ? 1 : 0, value.maxDeferDays, value.nominalDate,
     value.combine, value.trigger?.when ?? null, value.trigger?.value ?? null, value.trigger?.reset ?? null, value.trigger?.sustainMinutes ?? 0, tools, calibration !== undefined ? 1 : 0, calibration ?? null, actor.id, now()), ...(also?.(id) ?? [])],
   { actor: actor.id, action: calibration !== undefined ? 'calibration.create' : 'schedule.create', subject: id, detail: { ...value, tools, ...(calibration !== undefined ? { graceDays: calibration } : {}), ...(proposal ? { proposal } : {}) } })
   return { id }
@@ -144,12 +151,12 @@ export async function advanceStatements(env: Bindings, scheduleId: string, today
   if (!schedule) return []
   const meterNowValue = (await meterNow(env, schedule.meter_id)).now
   let nominal: string | null = schedule.nominal_date, nextDate: string | null = schedule.next_due_date
-  if (schedule.every_days && nominal) {
+  if ((schedule.every_days || schedule.every_months) && nominal) {
     const policy = policyOf(schedule), closed = await closures(env)
-    if (schedule.cadence === 'completion') nominal = addDays(today, schedule.every_days)
+    if (schedule.cadence === 'completion') nominal = stepCalendar(today, schedule)
     else {
-      nominal = addDays(nominal, schedule.every_days)
-      while (nextAllowed(nominal, policy, closed) <= today) nominal = addDays(nominal, schedule.every_days)
+      nominal = stepCalendar(nominal, schedule)
+      while (nextAllowed(nominal, policy, closed) <= today) nominal = stepCalendar(nominal, schedule)
     }
     nextDate = nextAllowed(nominal, policy, closed)
   }
@@ -158,7 +165,7 @@ export async function advanceStatements(env: Bindings, scheduleId: string, today
 }
 
 export async function scheduleList(env: Bindings, actor: Actor) {
-  const rows = await all(env, `SELECT s.id, s.title, s.every_days, s.every_units, s.next_due_date, s.next_due_meter, s.active, s.revision, s.cadence, s.months, s.weekdays, s.observe_closures, s.max_defer_days, s.nominal_date, s.combine, s.trigger_when, s.trigger_value, s.reset_value, s.sustain_minutes, s.trigger_fired_on, m.kind AS meter_kind,
+  const rows = await all(env, `SELECT s.id, s.title, s.every_days, s.every_months, s.month_day, s.every_units, s.next_due_date, s.next_due_meter, s.active, s.revision, s.cadence, s.months, s.weekdays, s.observe_closures, s.max_defer_days, s.nominal_date, s.combine, s.trigger_when, s.trigger_value, s.reset_value, s.sustain_minutes, s.trigger_fired_on, m.kind AS meter_kind,
     s.asset_id, a.tag AS asset_tag, COALESCE(a.name, s.location) AS asset_name, s.location, c.name AS checklist, s.meter_id, m.name AS meter, m.unit AS meter_unit, mb.name AS assignee,
     (SELECT w.id FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled')) AS open_work
     FROM gk_schedules s LEFT JOIN gk_assets a ON a.id = s.asset_id JOIN gk_checklists c ON c.id = s.checklist_id
