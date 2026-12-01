@@ -15,6 +15,7 @@ import { identity } from './identity'
 import { withIconsResponse } from './icon-head'
 import { gasketResponse } from './gasket/http'
 import { clearOfflineBindingOnSessionChange } from './gasket/offline-device-cookie'
+import { requestEmailResponse } from './gasket/request-email'
 import { runScheduler } from './gasket/scheduler'
 
 const api = new Hono<{ Bindings: Bindings }>()
@@ -37,6 +38,7 @@ export default withDemo({
     const documentation = agentDocumentation(request, runtime)
     if (documentation) return documentation
     const path = new URL(request.url).pathname
+    if (path === '/hooks/gasket/request-email') return requestEmailResponse(request, runtime)
     const business = ['/api/rer/business-settings','/rer-business-logo','/rer-business.css'].includes(path) ? await gasketBusiness(runtime).handle(request) : null
     if (business) return business
     const agent = path === '/api/rer/agent-policy' || path === '/api/rer/agent-decisions' || path === '/mcp' || path === '/agents' || path.startsWith('/agents/') || path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp'

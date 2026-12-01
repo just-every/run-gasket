@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 42 | 72 | 21 | 135 |
-| All | 56 | 74 | 21 | 151 |
+| Target and push further | 42 | 73 | 20 | 135 |
+| All | 56 | 75 | 20 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1910,7 +1910,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `REQ-003` | Triage, duplicate linking and corrective conversion | target | done | `tests/gasket/requests.mjs` — "requestTriageJourney" |  |
 | `REQ-004` | Requester status and two-way updates | target | partial | `tests/gasket/requests.mjs` — requesterJourney follows an operator's report in My Requests from submission to acknowledgment, waiting for parts and reviewed resolution. It exercises photo replies in both directions, the shared completion summary, and refusal of another operator's direct page, API and attachment reads. Work and asset comments and private review text stay out of the requester view. Linked reports follow the same fault, and reports linked after closure can see the explicitly shared outcome. The minimum attachment age is measured from each photo reply. | Configured lifecycle email and push delivery are not implemented. The page uses existing signed-in human memberships at the primary site. |
 | `REQ-005` | Response targets and escalation | target | done | `tests/gasket/requests.mjs` — "requestResponseJourney" |  |
-| `REQ-006` | Email and Google Forms intake | target | missing |  | No maintenance inbound email or Google Forms connector. |
+| `REQ-006` | Email and Google Forms intake | target | partial | `tests/gasket/requests.mjs` — "requestEmailJourney": relayed MIME photo, Message-ID replay, active sender and mapped asset, linked request/photo, visible triage rejections and local archive restore. `OPERATIONS.md` — Fault reports by email relay setup. | Email reply linking, acknowledgment mail and the Google Forms connector remain missing. |
 | `REQ-007` | Request reporting and operator adoption | target | done | `tests/gasket/requests.mjs` — "requestReportJourney" |  |
 | `REQ-008` | Escalation to assigned staff and groups | target | partial | `tests/gasket/requests.mjs` — "requestEscalationJourney": leads route overdue requests without overwriting standing assignments; scheduler retries preserve one linked notice per eligible recipient and clock; revocation hides notices and denies their triage links; installation export and import retain routing and notice records. | Assigned-triager and maintenance-team routing is covered at the operational site. Requester groups and additional operational sites remain with ADMIN-004 and ADMIN-002. |
 | `PLAN-001` | Priority, lifecycle and reusable work templates | target | done | `tests/gasket/flows.mjs` — "PLAN-001 work priority and reusable templates" |  |

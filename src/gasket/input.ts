@@ -132,7 +132,7 @@ function single(name: string, value: File) {
   return form
 }
 
-function cleanFilename(name: string): string {
+export function cleanFilename(name: string): string {
   const base = name.split(/[\\/]/).pop()?.replace(/[\x00-\x1f]/g, '').trim() ?? ''
   insist(base.length > 0 && base.length <= 200, 'invalid_filename')
   return base

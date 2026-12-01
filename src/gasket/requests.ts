@@ -94,7 +94,8 @@ export async function triageRequestDetail(env:Bindings,actor:Actor,id:string) {
   const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,w.status AS work_status,(${REQUEST_ACCEPTS_REPLIES}) AS reply_open,
     (SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person,
     (SELECT name FROM gk_teams WHERE id=r.escalation_team_id) AS escalation_team,
-    (SELECT name FROM gk_members WHERE id=r.escalation_assignee_id) AS escalation_assignee
+    (SELECT name FROM gk_members WHERE id=r.escalation_assignee_id) AS escalation_assignee,
+    EXISTS(SELECT 1 FROM gk_request_email_deliveries e WHERE e.request_id=r.id) AS reported_by_email
     FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id
     ${REQUEST_LIFECYCLE_JOINS} WHERE r.id=?`,id)
   insist(row,'request_not_found',404)
@@ -164,8 +165,27 @@ async function requestConversation(env: Bindings, id: string, staff: boolean) {
 export async function requestPhoto(input:Input,name:string,optional:boolean) {
   const file=await input.file(name,{optional,maxBytes:1_500_000})
   if(!file) return null
-  const clean=sanitiseRequestPhoto(file.bytes)
-  return {id:newId(),field:name==='photo'?null:name.slice(6),filename:file.filename,mediaType:clean.mediaType,sha256:await sha256Hex(clean.bytes),bytes:clean.bytes}
+  return requestPhotoBytes(file.filename,file.bytes,name==='photo'?null:name.slice(6))
+}
+export async function requestPhotoBytes(filename:string,bytes:Uint8Array,field:string|null=null) {
+  const clean=sanitiseRequestPhoto(bytes)
+  return {id:newId(),field,filename,mediaType:clean.mediaType,sha256:await sha256Hex(clean.bytes),bytes:clean.bytes}
+}
+
+type NewRequest = {
+  id: string; portalId: string; target: Row; requester: string | null
+  description: string; urgency: string; contact: string
+  answers: Record<string,string>; fields: RequestField[]; keyHash: string; fingerprint: string
+  files: Awaited<ReturnType<typeof requestPhotoBytes>>[]
+}
+export function requestRecords(env:Bindings,{id,portalId,target,requester,description,urgency,contact,answers,fields,keyHash,fingerprint,files}:NewRequest) {
+  return [
+    stmt(env,`INSERT INTO gk_requests(id,number,portal_id,target_id,asset_id,location,description,urgency,contact,requester_id,answers_json,form_json,submission_key,fingerprint,created_at)
+      VALUES(?,(SELECT COALESCE(MAX(number),0)+1 FROM gk_requests),?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,portalId,target.id,target.asset_id,target.kind==='asset'?null:target.name,description,urgency,contact,requester,JSON.stringify(answers),JSON.stringify(fields),keyHash,fingerprint,now()),
+    stmt(env,`INSERT INTO gk_request_clocks(request_id,policy_json) SELECT ?,policy_json FROM gk_request_response_policies WHERE urgency=? ORDER BY revision DESC LIMIT 1`,id,urgency),
+    ...files.map(f=>storeRequestPhoto(env,id,f)),
+    stmt(env,"INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,'submitted',?,?,?)",id,description,requester,now()),
+  ]
 }
 
 export function storeRequestPhoto(env: Bindings, request: string, photo: NonNullable<Awaited<ReturnType<typeof requestPhoto>>>, inMessage = false) {
@@ -211,11 +231,7 @@ export async function submitRequest(env:Bindings,actor:Actor|null,portalId:strin
     stmt(env,'DELETE FROM gk_request_limits WHERE bucket NOT LIKE ? AND bucket NOT LIKE ?',`%:${bucket}:%`,`site:${bucket}`),
     guard(env,'portal_changed','EXISTS(SELECT 1 FROM gk_request_portals WHERE id=? AND revision=? AND enabled=1)',portalId,portal.revision),
     guard(env,'label_retired',`EXISTS(SELECT 1 FROM gk_request_targets t LEFT JOIN gk_assets a ON a.id=t.asset_id WHERE t.id=? AND t.retired_at IS NULL AND a.retired_at IS NULL)`,target.id),
-    stmt(env,`INSERT INTO gk_requests(id,number,portal_id,target_id,asset_id,location,description,urgency,contact,requester_id,answers_json,form_json,submission_key,fingerprint,created_at)
-      VALUES(?,(SELECT COALESCE(MAX(number),0)+1 FROM gk_requests),?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,portalId,target.id,target.asset_id,target.kind==='asset'?null:target.name,description,urgency,contact,actor?.id??null,JSON.stringify(answers),JSON.stringify(fields),keyHash,fingerprint,now()),
-    stmt(env,`INSERT INTO gk_request_clocks(request_id,policy_json) SELECT ?,policy_json FROM gk_request_response_policies WHERE urgency=? ORDER BY revision DESC LIMIT 1`,id,urgency),
-    ...files.map(f=>storeRequestPhoto(env,id,f)),
-    stmt(env,"INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,'submitted',?,?,?)",id,description,actor?.id??null,now()),
+    ...requestRecords(env,{id,portalId,target,requester:actor?.id??null,description,urgency,contact,answers,fields,keyHash,fingerprint,files}),
   ]
   try {
     await commit(env,statements,{actor:actor?.id??'anonymous',action:'request.submit',subject:id,detail:{portal:portalId,target:target.id,contactVerified:false,files:files.map(f=>({id:f.id,sha256:f.sha256}))}})

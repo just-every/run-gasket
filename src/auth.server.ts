@@ -45,6 +45,9 @@ export interface Bindings {
  MAIL_API_KEY?: string
  MAIL_RELAY_URL?: string
  MAIL_ACCOUNT_ID?: string
+ GASKET_INBOUND_ADDRESS?: string
+ GASKET_INBOUND_PORTAL?: string
+ GASKET_INBOUND_SECRET?: string
 }
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env

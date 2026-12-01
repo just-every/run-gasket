@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 56 | 67 | 21 | 144 |
+| Core | 56 | 68 | 20 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 56 | 74 | 21 | 151 |
+| Full target | 56 | 75 | 20 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). REQ-008 is judged from the candidate commit `HEAD` (1 December 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -655,7 +655,7 @@ Core · target · **done**
 
 #### REQ-006 — Email and Google Forms intake
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** A site inbound email address accepts fault descriptions, attachments and replies with sender validation; Google Forms responses map authorized asset/location fields into requests through a documented connector. Message/response IDs deduplicate repeated deliveries; rejected rows are visible.
 
@@ -663,8 +663,8 @@ Core · target · **missing**
 1. Send an operator email and replay a Google Forms response at the network edge, reply to the acknowledgment and submit an unmappable asset.
 2. Inspect one request per source ID, linked reply and actionable rejection.
 
-**Evidence.** None.
-**Gap.** No maintenance inbound email or Google Forms connector.
+**Evidence.** `tests/gasket/requests.mjs` — "requestEmailJourney": relayed MIME photo, Message-ID replay, active sender and mapped asset, linked request/photo, visible triage rejections and local archive restore. `OPERATIONS.md` — Fault reports by email relay setup.
+**Gap.** Email reply linking, acknowledgment mail and the Google Forms connector remain missing.
 
 #### REQ-007 — Request reporting and operator adoption
 

@@ -60,6 +60,21 @@
       "optional": true
     },
     {
+      "binding": "GASKET_INBOUND_ADDRESS",
+      "environment": "GASKET_INBOUND_ADDRESS",
+      "optional": true
+    },
+    {
+      "binding": "GASKET_INBOUND_PORTAL",
+      "environment": "GASKET_INBOUND_PORTAL",
+      "optional": true
+    },
+    {
+      "binding": "GASKET_INBOUND_SECRET",
+      "environment": "GASKET_INBOUND_SECRET",
+      "optional": true
+    },
+    {
       "binding": "INSTALLATION_KEY",
       "environment": "INSTALLATION_KEY"
     },

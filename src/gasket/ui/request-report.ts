@@ -1,14 +1,14 @@
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
 import { showInstant } from '../dates'
-import { requestReport } from '../request-report'
+import { requestReport, requesterGroups } from '../request-report'
 import { backLink, card, field, h, select, table } from './html'
 import { page } from './shell'
 const duration=(d:{totalMs:number;measured:number;all:number;meanMs:number|null})=>h`<p>${d.meanMs===null?'Unknown':`${(d.meanMs/60000).toFixed(2)} min average`} · ${d.measured} measured of ${d.all} requests · ${(d.totalMs/60000).toFixed(2)} total minutes</p>`
 export async function requestReportPage(env:Bindings,actor:Actor,url:URL) {
   const r=await requestReport(env,actor,url),s=r.summary
   return page(env,'Request reporting',actor,h`${backLink('/app/requests','Back to requests')}<h1>Request reporting</h1><p class="gk-lede">${r.site} · source-linked operator intake</p>
-    <form method="get" class="gk-form"><div class="gk-grid">${field('From','from',{type:'date',value:r.filters.from})}${field('To','to',{type:'date',value:r.filters.to})}${select('Site','site',[{value:r.site,label:r.site}],r.filters.site,{required:false,blank:'Current site'})}${select('Asset','asset',r.assets.map(a=>({value:a.id,label:a.tag})),r.filters.asset,{required:false,blank:'Every asset and location'})}${select('Requester group','group',[{value:'signed-in',label:'Signed-in intake'},{value:'public',label:'Public unverified intake'},{value:'erased',label:'Erased identity'}],r.filters.group,{required:false,blank:'Every group'})}${select('Status','status',['new','needs_details','approved','converted','duplicate','declined','abandoned'].map(value=>({value,label:value})),r.filters.status,{required:false,blank:'Every status'})}</div><button>Show requests</button></form>
+    <form method="get" class="gk-form"><div class="gk-grid">${field('From','from',{type:'date',value:r.filters.from})}${field('To','to',{type:'date',value:r.filters.to})}${select('Site','site',[{value:r.site,label:r.site}],r.filters.site,{required:false,blank:'Current site'})}${select('Asset','asset',r.assets.map(a=>({value:a.id,label:a.tag})),r.filters.asset,{required:false,blank:'Every asset and location'})}${select('Requester group','group',requesterGroups,r.filters.group,{required:false,blank:'Every group'})}${select('Status','status',['new','needs_details','approved','converted','duplicate','declined','abandoned'].map(value=>({value,label:value})),r.filters.status,{required:false,blank:'Every status'})}</div><button>Show requests</button></form>
     <p><a href="/app/request-report.csv${url.search}">Download selected requests</a> · <a href="/app/metrics?metric=requests.volume">Measure definitions</a></p>
     ${card('Request volume',h`<p>${s.total} requests · ${s.untriaged} untriaged · ${s.awaitingDetails} awaiting details · ${s.unresolved} without resolved corrective work</p><p>${s.duplicates} linked repeat reports · ${s.converted} linked to corrective work · ${s.declined} declined · ${s.abandoned} abandoned</p>`)}
     ${card('Acknowledgment time',duration(s.acknowledgment))}${card('Resolution time',duration(s.resolution))}
