@@ -307,6 +307,21 @@
         "SURFACE-002",
         "SURFACE-006"
       ]
+    },
+    {
+      "name": "gasket.proposals.apply_interval",
+      "scope": "proposal.decide",
+      "readOnly": false,
+      "classes": [
+        "commitment"
+      ],
+      "clauses": [
+        "AGENT-003",
+        "SURFACE-001",
+        "SURFACE-002",
+        "SURFACE-003",
+        "SURFACE-006"
+      ]
     }
   ],
   "notTools": [
@@ -845,6 +860,37 @@
         "id": {
           "$from": "work",
           "pointer": "/id"
+        }
+      }
+    },
+    {
+      "id": "interval-change",
+      "tool": "gasket.proposals.apply_interval",
+      "args": {
+        "proposal": {
+          "$fixture": "interval",
+          "pointer": "/proposal"
+        },
+        "hash": {
+          "$fixture": "interval",
+          "pointer": "/hash"
+        }
+      },
+      "expect": [
+        {
+          "class": "commitment",
+          "facts": {
+            "measure": 0,
+            "currency": "USD",
+            "counterparty": "internal"
+          }
+        }
+      ],
+      "target": {
+        "kind": "schedule",
+        "id": {
+          "$fixture": "interval",
+          "pointer": "/schedule"
         }
       }
     }

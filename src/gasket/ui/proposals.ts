@@ -24,7 +24,7 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
   const show = (key: string, value: string) => key === 'outcome' ? h`<a href="/api/gasket/outcomes/${value}">Read retained comparison</a>` : key === 'peers' ? value.split(',').map(id => names.get(id.trim()) ?? id.trim()).join('; ') : ['due', 'firstDue'].includes(key) ? showDate(value) : names.get(value) ?? value
   const decider = can(actor, 'proposal.decide')
   // One violet primary per screen: "Approve and run" on the first proposal this person may decide, secondary below it.
-  const first = rows.find(row => decider && row.status === 'pending' && row.prepared_by !== actor.id)
+  const first = rows.find(row => decider && row.status === 'pending' && !row.policy_approval && row.prepared_by !== actor.id)
   const result = (row: any) => row.kind === 'merge' && row.status === 'approved' ? h`<p><a href="/app/parts/${row.result_id}">Open the canonical part</a></p>` : row.kind === 'reassign' && row.status === 'approved' ? h`<p><a href="/app/work/${row.result_id}">Open the reassigned work order</a></p>` : !['approved', 'applied'].includes(row.status) || !row.result_id ? '' : row.kind === 'corrective' ? h`<p><a href="/app/work/${row.result_id}">Open the work order it raised</a></p>`
     : ['schedule', 'interval'].includes(row.kind) ? h`<p><a href="/app/schedules">${row.kind === 'interval' ? 'See the revised schedule' : 'See the schedule it created'}</a></p>` : h`<p><a href="/app/parts/${row.payload.part}">See the part's count</a></p>`
   const items = rows.map(row => card(KIND[row.kind], h`<p>${row.reasoning}</p>
@@ -41,7 +41,8 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
       <p>${row.basis.consequence}</p><p>${row.basis.boundary}</p>
       <details><summary>Source stock movements (${row.basis.movements.length})</summary>${row.basis.movements.map((move: any) => h`<p>${move.kind}: ${move.quantity}, USD ${(move.valueCents / 100).toFixed(2)} · ${showInstant(move.at, actor.zone)} · <a href="/app/parts/${move.part}">Open retained source history</a></p>`)}</details>` : ''}
     <p class="gk-sub">Prepared by ${row.prepared_by_name} · ${showInstant(row.prepared_at, actor.zone)}${row.decided_by_name ? ` · ${row.status === 'approved' ? 'approved' : 'rejected'} by ${row.decided_by_name} ${showInstant(row.decided_at, actor.zone)}` : ''}${row.status === 'applied' ? ' · Applied by company policy; no human approval recorded' : ''}${row.decision_note ? ` · ${row.decision_note}` : ''}</p>
-    ${decider && row.status === 'pending' && row.prepared_by !== actor.id ? h`<div class="gk-split">
+    ${row.status === 'pending' && row.policy_approval ? h`<p>This interval change requires company policy approval. <a href="/agents">Open Agents approvals</a></p>` : ''}
+    ${decider && row.status === 'pending' && !row.policy_approval && row.prepared_by !== actor.id ? h`<div class="gk-split">
       ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'approve')}${hidden('hash', row.payload_hash)}`, 'Approve and run', { secondary: row !== first })}
       ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'reject')}${field('Reason to reject', 'note')}`, 'Reject', { secondary: true })}</div>` : ''}
     ${result(row)}`,

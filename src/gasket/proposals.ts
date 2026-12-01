@@ -23,6 +23,14 @@ const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge
 type Kind = typeof KINDS[number]
 // Merge proposals are additive: existing outcome foreign keys keep their original parent.
 const proposalTable = (kind: Kind) => kind === 'merge' ? 'gk_merge_proposals' : 'gk_proposals'
+const policyInterval = (id: string) => `(EXISTS(SELECT 1 FROM gk_audit a WHERE a.subject=${id}
+  AND a.action='proposal.prepare' AND json_type(a.detail,'$.preparedBy.agent')='object')
+  OR EXISTS(SELECT 1 FROM agent_door_approvals a WHERE a.state IN ('pending','executing')
+    AND json_extract(a.saved,'$.tool')='gasket.proposals.apply_interval' AND json_extract(a.saved,'$.args.proposal')=${id}))`
+
+const decisionAuthority = `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?
+  AND m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead'
+    AND EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))))`
 
 /** The versions a proposal relies on: if any changes before approval, the proposal is stale. */
 async function basisOf(env: Bindings, kind: Kind, payload: Record<string, string>, actor: Actor) {
@@ -181,6 +189,9 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     return { id: proposal.id, status: 'rejected' }
   }
   insist(input.text('hash', { max: 64 }) === proposal.payload_hash, 'proposal_changed', 409)
+  if (proposal.kind === 'interval' && !agentContext()) {
+    insist(!(await one(env, `SELECT 1 WHERE ${policyInterval('?1')}`, proposal.id)), 'interval_policy_approval_required', 409)
+  }
   const payload = JSON.parse(proposal.payload_json) as Record<string, string>
   const basis = await basisOf(env, proposal.kind, payload, actor)
   // Pending pre-upgrade counts retain their original version-bound contract.
@@ -193,8 +204,13 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
   const also = (resultId: string) => [
     ...(['reassign', 'interval', 'merge'].includes(proposal.kind) || payload.outcome ? [auditFence(env, revision)] : []),
     ...(proposal.kind === 'corrective' ? correctiveFence(env, proposal) : []),
-    guard(env, 'decision_authority_ended', `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?
-      AND m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead' AND EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))))`, actor.id),
+    ...(proposal.kind === 'interval' ? [
+      guard(env, 'proposal_changed', `EXISTS(SELECT 1 FROM gk_proposals WHERE id=? AND status='pending' AND kind='interval'
+        AND payload_hash=? AND payload_json=? AND basis_json=?)`, proposal.id, proposal.payload_hash, proposal.payload_json, proposal.basis_json),
+      ...(!agentContext() ? [guard(env, 'interval_policy_approval_required',
+        `EXISTS(SELECT 1 FROM gk_proposals p WHERE p.id=? AND NOT ${policyInterval('p.id')})`, proposal.id)] : []),
+    ] : []),
+    guard(env, 'decision_authority_ended', decisionAuthority, actor.id),
     guard(env, 'already_decided', `EXISTS(SELECT 1 FROM ${table} WHERE id = ? AND status = 'pending')`, proposal.id),
     stmt(env, `UPDATE ${table} SET status = 'approved', decided_by = ?, decided_at = ?, decision_note = ?, result_id = ? WHERE id = ?`, actor.id, now(), note, resultId, proposal.id),
     stmt(env, AUDIT_INSERT, now(), actor.id, actor.id, 'proposal.approve', proposal.id, JSON.stringify({ hash: proposal.payload_hash, result: resultId })),
@@ -207,6 +223,34 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     : proposal.kind === 'reassign' ? await assign(env, actor, command, options)
     : await countPart(env, actor, command, options)
   return { id: proposal.id, status: 'approved', result: result.id }
+}
+
+export async function intervalProposal(env: Bindings, actor: Actor, id: string, hash: string, checkSource = false) {
+  requireCapability(actor, 'proposal.decide')
+  insist(!actor.service, 'service_scope_forbidden', 403)
+  const proposal = await one<Row>(env, "SELECT * FROM gk_proposals WHERE id=? AND kind='interval'", id)
+  insist(proposal, 'proposal_not_found', 404)
+  insist(proposal.payload_hash === hash && await sha256Hex(proposal.payload_json) === hash, 'proposal_changed', 409)
+  const payload = JSON.parse(proposal.payload_json) as Record<string, string>
+  const basis = JSON.parse(proposal.basis_json) as Awaited<ReturnType<typeof intervalBasis>>
+  if (checkSource) {
+    insist(proposal.status === 'pending', 'already_decided', 409)
+    insist(JSON.stringify(await intervalBasis(env, actor, payload)) === proposal.basis_json, 'proposal_stale', 409)
+  }
+  return { proposal, payload, basis }
+}
+
+/** Relied-on interval revisions have a genuine independent native approver. */
+export async function applyIntervalProposal(env: Bindings, actor: Actor, input: Input) {
+  const ctx = agentContext(), policy = agentPolicyFence()
+  insist(ctx && policy?.admission, 'agent_policy_required', 403)
+  const { proposal } = await intervalProposal(env, actor, input.text('proposal', { max: 100 }), input.text('hash', { max: 64 }))
+  if (policy.disposition !== 'approval') return { id: proposal.id, status: 'pending', result: null }
+  for (const mark of ctx.approvers) {
+    if (mark.id === proposal.prepared_by || !await one(env, `SELECT 1 WHERE ${decisionAuthority}`, mark.id)) continue
+    return decide(env, { ...actor, id: mark.id }, Input.of({ proposal: proposal.id, hash: proposal.payload_hash, decision: 'approve' }))
+  }
+  insist(false, 'independent_decision_required', 403)
 }
 
 /** Only corrective application is exposed here; money and maintenance standards keep their native doors. */
@@ -260,7 +304,8 @@ export async function applyCorrectiveProposal(env: Bindings, actor: Actor, input
 }
 
 export async function proposalList(env: Bindings, _actor: Actor) {
-  const rows = await all(env, `SELECT p.*, COALESCE((SELECT json_extract(a.detail,'$.preparedBy.label') FROM gk_audit a WHERE a.subject=p.id AND a.action='proposal.prepare' ORDER BY a.seq LIMIT 1),m.name) AS prepared_by_name, d.name AS decided_by_name FROM gk_all_proposals p LEFT JOIN gk_members m ON m.id = p.prepared_by LEFT JOIN gk_members d ON d.id = p.decided_by
+  const rows = await all(env, `SELECT p.*, CASE WHEN p.kind='interval' THEN ${policyInterval('p.id')} ELSE 0 END AS policy_approval,
+    COALESCE((SELECT json_extract(a.detail,'$.preparedBy.label') FROM gk_audit a WHERE a.subject=p.id AND a.action='proposal.prepare' ORDER BY a.seq LIMIT 1),m.name) AS prepared_by_name, d.name AS decided_by_name FROM gk_all_proposals p LEFT JOIN gk_members m ON m.id = p.prepared_by LEFT JOIN gk_members d ON d.id = p.decided_by
     ORDER BY p.status = 'pending' DESC, p.prepared_at DESC LIMIT 200`)
   return Promise.all(rows.map(async row => ({ ...row, ...(row.kind === 'corrective' && row.status === 'approved' && !row.decided_by && row.decision_note === 'Applied under company policy' ? { status: 'applied' } : {}), ...(row.kind === 'reassign' ? { source: await sha256Hex(row.basis_json) } : {}), payload: JSON.parse(row.payload_json), basis: JSON.parse(row.basis_json), payload_json: undefined, basis_json: undefined })))
 }
