@@ -2,12 +2,15 @@ import type { D1Database, D1Sql, Json } from '../../modules/import-kit/src/d1/in
 import { NEXT_NUMBER } from '../core'
 import { KINDS } from './target'
 import { readExtra, extraMatch, extraWrite, extraAbsent, extraRemove } from './generic-extra-native'
+import { UPKEEP_ASSETS } from './upkeep-assets'
+import { matchUpkeepAsset, readUpkeepAsset, removeUpkeepAsset, writeUpkeepAsset } from './upkeep-native'
 
 export const sql = (query: string, ...params: unknown[]): D1Sql => ({ sql: query, params })
 const OPEN = ['asset_id','location','title','description','kind','due_date','assignee_id','team_id','priority','estimate_minutes','status','created_by','created_at','version']
-export const nativeKind = (kind: string) => kind === 'assets' ? 'asset' : kind === 'parts' ? 'part' : 'work'
+export const nativeKind = (kind: string) => kind === 'assets' || kind === UPKEEP_ASSETS ? 'asset' : kind === 'parts' ? 'part' : 'work'
 
 export async function readNative(db: D1Database, kind: string, id: string): Promise<{ native: Record<string, Json>; changed: boolean } | undefined> {
+  if (kind === UPKEEP_ASSETS) return readUpkeepAsset(db, id)
   if(kind==='locations'||kind==='pms')return readExtra(db,kind,id)
   if (kind === 'open') {
     const row = await db.prepare('SELECT * FROM gk_work_orders WHERE id=?').bind(id).first<any>()
@@ -26,6 +29,7 @@ export async function readNative(db: D1Database, kind: string, id: string): Prom
   return { native, changed: Boolean(dependents) }
 }
 export function nativeMatch(kind: string, id: string, value: Record<string, any>, revision: string): D1Sql {
+  if (kind === UPKEEP_ASSETS) return matchUpkeepAsset(id, value, revision)
   if(kind==='locations'||kind==='pms')return extraMatch(kind,id,value)
   if (kind !== 'open') {
     const match = KINDS[nativeKind(kind)].matches(value,id,revision)
@@ -35,7 +39,8 @@ export function nativeMatch(kind: string, id: string, value: Record<string, any>
   }
   return sql(`EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND ${OPEN.map(key=>`${key} IS ?`).join(' AND ')})`,id,...OPEN.map(key=>value[key]??null))
 }
-export function nativeWrite(kind: string, id: string, value: Record<string, any>, revision: string): D1Sql[] {
+export function nativeWrite(kind: string, id: string, value: Record<string, any>, revision: string, importer: string): D1Sql[] {
+  if (kind === UPKEEP_ASSETS) return writeUpkeepAsset(id, value, revision, importer)
   if(kind==='locations'||kind==='pms')return extraWrite(kind,id,value)
   if (kind === 'open') return [sql("INSERT INTO gk_guard(code,ok) SELECT 'asset_changed',? IS NULL OR EXISTS(SELECT 1 FROM gk_assets WHERE id=? AND retired_at IS NULL)",value.asset_id,value.asset_id),sql(`INSERT INTO gk_work_orders(id,number,${OPEN.join(',')},created_via) VALUES(?,${NEXT_NUMBER},${OPEN.map(()=>'?').join(',')},'spreadsheet')`,id,...OPEN.map(key=>value[key]??null))]
   if(kind==='history')return [sql("INSERT INTO gk_guard(code,ok) SELECT 'asset_changed',EXISTS(SELECT 1 FROM gk_assets WHERE id=? AND retired_at IS NULL)",value.asset),...KINDS.work.write(value,id,revision)]
@@ -46,6 +51,7 @@ export function nativeAbsent(kind: string, id: string): D1Sql {
   return kind === 'open' ? sql('NOT EXISTS(SELECT 1 FROM gk_work_orders WHERE id=?)',id) : KINDS[nativeKind(kind)].absent(id)
 }
 export function nativeRemove(kind: string, id: string): D1Sql[] {
+  if (kind === UPKEEP_ASSETS) return removeUpkeepAsset(id)
   if(kind==='locations'||kind==='pms')return extraRemove(kind,id)
   return kind === 'open' ? [sql('DELETE FROM gk_work_field_values WHERE work_order_id=?',id),sql('DELETE FROM gk_work_orders WHERE id=? AND version=1',id)] : KINDS[nativeKind(kind)].remove(id)
 }

@@ -1,4 +1,4 @@
-// Move in from MaintainX: upload, dry run, apply, and the journal with undo.
+// Move-in upload, review and import journals.
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
 import { showInstant } from '../dates'
@@ -22,7 +22,7 @@ export async function moveInPage(env: Bindings, actor: Actor, url: URL) {
     <div class="gk-actions"><button type="submit">Dry run</button></div></form><p class="gk-hint">A dry run reads the files and writes nothing.</p>`, { id: 'upload' })
   const journal = card('Move-in journal', jobs.length ? table(['Applied', 'State'], jobs.map(job => [h`${showInstant(job.appliedAt, actor.zone)}<span class="gk-sub">${job.by ?? '—'} · ${showNumber(job.effects)} record${job.effects === 1 ? '' : 's'}</span>`,
     h`${tag(STATE[job.state] ?? job.state)}${job.state === 'completed' ? (job.blockers.length ? h`<span class="gk-sub">Undo blocked: ${job.blockers.length} record(s) were edited or built on since</span>` : form('import.job', '/app/move-in', h`${hidden('job', job.id)}${hidden('action', 'undo')}`, 'Undo this move-in', { secondary: true, layout: 'gk-inline' })) : ''}`]), 'Move-ins', { wrap: [1] }) : h`<p class="gk-muted">Nothing moved in yet.</p>`, { id: 'journal' })
-  return page(env, 'Move in', actor, h`<h1>Move in</h1><p class="gk-lede">Review a spreadsheet or MaintainX export before anything is written. Undo remains available until records are edited or built on.</p>${await genericUpload(env,actor)}<div class="gk-columns"><div class="gk-col-main">${upload}</div><div class="gk-col-side">${journal}</div></div>`, { url })
+  return page(env, 'Move in', actor, h`<h1>Move in</h1><p class="gk-lede">Review a spreadsheet, MaintainX export or UpKeep asset export before anything is written. Undo remains available until records are edited or built on.</p>${await genericUpload(env,actor)}<div class="gk-columns"><div class="gk-col-main">${upload}</div><div class="gk-col-side">${journal}</div></div>`, { url })
 }
 
 export async function previewPage(env: Bindings, actor: Actor, input: Input, url: URL) {
