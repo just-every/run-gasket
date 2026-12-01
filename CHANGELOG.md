@@ -3,7 +3,6 @@
 ## 0.1.4 — 2026-12-01
 
 Local schedule checks keep Wrangler's D1 migration output and identify workerd startup failures.
-Install and build use rer 0.2.156, which works in a Codex workspace sandbox with network access.
 
 ## 0.1.3 — 2026-11-30
 
