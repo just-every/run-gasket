@@ -15,7 +15,7 @@ export function documentReview(kind: 'packing slip' | 'invoice', options: unknow
   return card(`Read ${kind}`, h`<div data-document-review hidden>
     <p>Choose a photo or PDF. Gasket reads it in this browser. Review the highlighted text and correct the fields before copying them into the draft.</p>
     <template data-review-data>${JSON.stringify(options)}</template>
-    ${fileField(`Choose ${kind}`, 'reviewSource', { accept: '.pdf,.png,.jpg,.jpeg', hint: 'PNG, JPEG or PDF up to five pages.' })}
+    ${fileField(`Choose ${kind}`, 'reviewSource', { accept: '.pdf,.png,.jpg,.jpeg', hint: 'English PNG, JPEG or PDF up to five pages and 12 MB. Originals up to 1.5 MB can be attached.' })}
     <p role="status" data-review-status></p>
     <div data-review-result hidden></div>
   </div><noscript><p>Enable JavaScript for local document reading, or enter the draft fields by hand.</p></noscript>`)

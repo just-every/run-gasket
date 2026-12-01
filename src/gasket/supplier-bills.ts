@@ -9,7 +9,10 @@ const invoiceFields = ['part', 'vendorSku', 'quantity', 'unit', 'unitPrice'] as 
 type BillLine = { part: string; vendorSku: string; quantity: string; unit: string; unitPriceCents: number }
 type BillSnapshot = { salesTaxCents: number; freightCents: number; lines: BillLine[] }
 type BillSummary = { id: string; invoice_reference: string; created_at: number; supplier: string; buyer: string }
-type SavedBill = Omit<BillSummary, 'id'> & { snapshot: string; source_name: string | null; source_sha256: string | null; order_id: string | null }
+type SavedBill = Omit<BillSummary, 'id'> & {
+  snapshot: string; source_name: string | null; source_sha256: string | null
+  order_id: string | null; order_number: number | null; revision: number | null
+}
 
 export async function saveBillDraft(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'site.manage')
@@ -54,9 +57,11 @@ export async function billDrafts(env: Bindings) {
 }
 
 export async function billDraft(env: Bindings, id: string) {
-  const row = await one<SavedBill>(env, `SELECT b.invoice_reference,b.created_at,s.name AS supplier,m.name AS buyer,b.snapshot,b.source_name,b.source_sha256,r.order_id
+  const row = await one<SavedBill>(env, `SELECT b.invoice_reference,b.created_at,s.name AS supplier,m.name AS buyer,
+    b.snapshot,b.source_name,b.source_sha256,r.order_id,r.revision,p.number AS order_number
     FROM gk_supplier_bill_drafts b JOIN gk_suppliers s ON s.id=b.supplier_id JOIN gk_members m ON m.id=b.created_by
-    LEFT JOIN gk_purchase_revisions r ON r.id=b.purchase_revision_id WHERE b.id=?`, id)
+    LEFT JOIN gk_purchase_revisions r ON r.id=b.purchase_revision_id
+    LEFT JOIN gk_purchase_orders p ON p.id=r.order_id WHERE b.id=?`, id)
   insist(row, 'bill_draft_not_found', 404)
   const { snapshot: stored, ...summary } = row
   const snapshot: BillSnapshot = JSON.parse(stored)

@@ -1957,7 +1957,7 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 1. Upload a skewed packing slip and invoice with a new vendor part, mismatched unit pack and tax.
 2. Inspect highlighted source matches and exceptions; under the held company policy correct and approve bill creation, and inspect unchanged inventory until stores records physical receipt.
 
-**Evidence.** `tests/gasket/purchasing-documents-browser.mjs` — purchasingDocumentsJourney: reads a skewed packing-slip photo and scanned invoice PDF in the browser, reviews highlighted OCR fields, resolves uncertain supplier and stock matches and pack/tax exceptions, retains the corrected bill draft and original, and verifies stock moves only after stores separately records delivery.
+**Evidence.** `tests/gasket/purchasing-documents-browser.mjs` — purchasingDocumentsJourney: reads a skewed packing-slip photo and scanned invoice PDF in the browser, reviews highlighted OCR fields, resolves uncertain supplier and stock matches and pack/tax exceptions, checks that copying replaces prior delivery entries and that stock moves only after stores separately records delivery. The standalone journey exports and restores the corrected bill draft, then reconciles the reviewed fields and original invoice bytes.
 **Gap.** English PNG/JPEG and PDF extraction is available for packing slips and invoices. Quote and PO extraction, agent-door policy execution, binding bill approval and accounting handoff remain open.
 
 #### AGENT-009 — Accountable agent execution and measurable value

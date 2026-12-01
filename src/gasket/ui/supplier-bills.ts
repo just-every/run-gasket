@@ -1,7 +1,7 @@
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
 import { usd } from '../bad-actors'
-import { one } from '../core'
+import { insist, one } from '../core'
 import { showInstant } from '../dates'
 import { partList } from '../parts'
 import { billDraft, billDrafts } from '../supplier-bills'
@@ -17,6 +17,7 @@ export async function supplierBillsPage(env: Bindings, actor: Actor, url: URL) {
     revisionId ? one(env, `SELECT r.id,r.revision,r.snapshot,p.number,p.id AS order_id FROM gk_purchase_revisions r
       JOIN gk_purchase_orders p ON p.id=r.order_id WHERE r.id=?`, revisionId) : null,
   ])
+  insist(!revisionId || revision, 'purchase_revision_not_found', 404)
   const active = suppliers.filter(supplier => supplier.active)
   const catalog = await reviewCatalog(env, active.map(supplier => supplier.id))
   const facts = revision ? JSON.parse(revision.snapshot) : null
@@ -57,7 +58,7 @@ export async function supplierBillPage(env: Bindings, actor: Actor, url: URL, id
   return page(env, draft.invoice_reference, actor, h`${backLink('/app/supplier-bills', 'Supplier bills')}<h1>Bill draft ${draft.invoice_reference}</h1>
     ${card('Reviewed invoice', h`<dl><dt>Supplier</dt><dd>${draft.supplier}</dd><dt>Saved by</dt><dd>${draft.buyer} · ${showInstant(draft.created_at, actor.zone)}</dd>
       <dt>Freight</dt><dd>${usd(draft.freightCents)}</dd><dt>Sales tax</dt><dd>${usd(draft.salesTaxCents)}</dd>
-      ${draft.order_id ? h`<dt>Purchase order</dt><dd><a href="/app/purchase-orders/${draft.order_id}">Open linked order</a></dd>` : ''}</dl>
+      ${draft.order_id ? h`<dt>Purchase order</dt><dd><a href="/app/purchase-orders/${draft.order_id}">PO-${draft.order_number}</a>, revision ${draft.revision}</dd>` : ''}</dl>
       ${table(['Stock part', 'Vendor SKU', 'Quantity', 'Unit', 'USD per unit'], draft.lines.map(line =>
         [line.partName, line.vendorSku, line.quantity, line.unit, usd(line.unitPriceCents)]), 'Reviewed bill lines', { wrap: [0, 1] })}
       ${draft.source_name ? h`<p><a href="/app/supplier-bill-sources/${id}">Download ${draft.source_name}</a><span class="gk-sub">SHA-256 ${draft.source_sha256}</span></p>` : ''}`)}

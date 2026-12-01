@@ -1,8 +1,10 @@
 const normalize = value => value?.trim().toLowerCase().replace(/\s+/g, ' ') ?? ''
 const dollars = cents => (cents / 100).toFixed(2)
-const numeric = value => value?.replace(/[$,]/g, '') ?? ''
+const numberText = value => /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value) ? value.replaceAll(',', '') : ''
+const numeric = value => numberText(value?.trim().replace(/^(?:USD\s*)?\$\s*|^USD\s+/i, ''))
 const positive = value => /^\d{1,9}(?:\.\d{1,3})?$/.test(value) && Number(value) > 0
 const validMoney = value => /^\d{1,9}(?:\.\d{1,2})?$/.test(numeric(value))
+const maxLines = 50
 
 function element(tag, text, attributes = {}) {
   const node = document.createElement(tag)
@@ -84,7 +86,7 @@ function manageBillLines(form) {
   const template = form.querySelector('[data-bill-line-template]')
   const add = form.querySelector('[data-add-bill-line]')
   const update = () => {
-    add.disabled = container.children.length >= 50
+    add.disabled = container.children.length >= maxLines
     for (const [index, row] of Array.from(container.children).entries()) {
       row.querySelector('legend').textContent = `Bill line ${index + 1}`
       row.querySelector('[data-remove-bill-line]').hidden = container.children.length <= 1
@@ -117,6 +119,14 @@ function showReview(result, data, form, target, file, replaceBillLines) {
   const invoice = Boolean(replaceBillLines)
   const fields = element('div', '', { class: 'gk-document-fields' })
   const { panel, highlight } = preview(data)
+  const layout = element('div', '', { class: 'gk-document-layout' })
+  layout.append(fields, panel)
+  result.replaceChildren(layout)
+  result.hidden = false
+  if (data.lines.length > maxLines) {
+    fields.append(element('p', `Found ${data.lines.length} lines. Use a document with up to ${maxLines} lines or enter the draft manually. No lines were copied.`, { role: 'status' }))
+    return
+  }
   const supplierSource = data.header.vendor ?? data.rows.find(row =>
     target.suppliers.some(supplier => normalize(supplier.name) === normalize(row.text)))
   const supplierText = supplierSource?.value ?? supplierSource?.text
@@ -142,7 +152,7 @@ function showReview(result, data, form, target, file, replaceBillLines) {
       ? 'The selected supplier differs from the linked PO revision. Resolve the supplier before copying.'
       : supplierMatches.length === 1 ? 'Exact supplier name found. Confirm the selection.'
       : 'Supplier name is uncertain. Choose the supplier from this company.'
-    add.disabled = sections.length >= 50
+    add.disabled = sections.length >= maxLines
     for (const [index, line] of sections.entries()) line.section.querySelector('legend').textContent = `Review line ${index + 1}`
   }
 
@@ -161,11 +171,14 @@ function showReview(result, data, form, target, file, replaceBillLines) {
       choice(target.parts.map(item => [item.id, `${item.number} · ${item.name} (${item.unit})`]), 'Choose stock part'), '')
     const hint = element('p', '', { class: 'gk-hint' })
     section.append(hint)
-    controls.quantity = reviewField(section, 'Review quantity', source.quantity, highlight)
+    controls.quantity = reviewField(section, 'Review quantity', source.quantity, highlight, null, numberText(source.quantity?.value))
     controls.unit = reviewField(section, 'Review unit', source.unit, highlight)
-    const pack = reviewField(section, 'Source pack size', source.pack, highlight)
-    const price = controls.unitPrice = reviewField(section, 'Review USD per unit', source.price, highlight, null, numeric(source.price?.value))
-    if (!invoice) price.readOnly = true
+    const pack = reviewField(section, 'Source pack size', source.pack, highlight, null, numberText(source.pack?.value))
+    if (invoice || source.price) {
+      const price = controls.unitPrice = reviewField(section, invoice ? 'Review USD per unit' : 'Source USD per unit',
+        source.price, highlight, null, numeric(source.price?.value))
+      price.readOnly = !invoice
+    }
     const discrepancy = element('p', '', { class: 'gk-hint' })
     section.append(discrepancy)
     const entry = { section, controls, updateMatch }
@@ -184,7 +197,7 @@ function showReview(result, data, form, target, file, replaceBillLines) {
       const matches = catalog.length ? target.parts.filter(item => catalog.some(record => record.part_id === item.id))
         : target.parts.filter(item => normalize(item.number) === normalize(sku.value))
       if (propose) part.value = matches.length === 1 ? matches[0].id : ''
-      hint.textContent = matches.length === 1 ? 'Exact SKU match found. Confirm the stock part.'
+      hint.textContent = matches.length === 1 && part.value === matches[0].id ? 'Exact SKU match found. Confirm the stock part.'
         : 'Part match is uncertain. Choose a stock part from this company.'
       const selected = target.parts.find(item => item.id === part.value)
       const item = catalog.find(item => item.part_id === part.value)
@@ -205,9 +218,9 @@ function showReview(result, data, form, target, file, replaceBillLines) {
       }
       if (unitDiffers) {
         const sourcePack = Number(pack.value) || (item && normalize(item.unit) === sourceUnit ? item.pack_milli / 1000 : 0)
-        const converted = Number(source.quantity?.value) * sourcePack
+        const converted = Number(numberText(source.quantity?.value)) * sourcePack
         if (converted > 0) notes.push(`The source pack suggests ${Number(converted.toFixed(3))} ${stockUnit}.`)
-        if (propose && !invoice && controls.quantity.value === source.quantity?.value) controls.quantity.value = ''
+        if (!invoice && normalize(controls.unit.value) === sourceUnit && controls.quantity.value === numberText(source.quantity?.value)) controls.quantity.value = ''
       }
       discrepancy.textContent = notes.join(' ')
     }
@@ -238,27 +251,44 @@ function showReview(result, data, form, target, file, replaceBillLines) {
     if (!supplier.value || target.targetSupplier && target.targetSupplier !== supplier.value) {
       status.textContent = 'Choose the supplier for this draft.'; supplier.focus(); return
     }
-    if (!reference.value.trim() || !validMoney(tax.value) || !validMoney(freight.value)) {
-      status.textContent = 'Enter a reference, sales tax and freight. Enter 0.00 when a charge does not apply.'; return
+    if (!reference.value.trim() || reference.value.trim().length > 200) {
+      status.textContent = 'Enter a document reference of up to 200 characters.'; reference.focus(); return
+    }
+    if (!validMoney(tax.value) || !validMoney(freight.value)) {
+      status.textContent = 'Enter sales tax and freight. Enter 0.00 when a charge does not apply.'; return
     }
     const lines = sections.map(({ controls }) => Object.fromEntries(Object.entries(controls).map(([key, input]) => [key, input.value.trim()])))
-    if (!lines.length || lines.some(line => !line.part || !positive(line.quantity) || !line.unit ||
+    if (!lines.length || lines.some(line => !line.part || !positive(numberText(line.quantity)) || !line.unit ||
       (invoice ? !validMoney(line.unitPrice) : line.orderLine === ''))) {
       status.textContent = 'Complete the part, quantity and unit on each reviewed line.'; return
     }
     if (invoice) {
+      if (lines.some(line => line.sku.length > 160 || line.unit.length > 20)) {
+        status.textContent = 'Keep each vendor SKU within 160 characters and each unit within 20 characters.'; return
+      }
       form.elements.supplier.value = supplier.value
-      replaceBillLines(lines.map(line => ({ part: line.part, vendorSku: line.sku, quantity: line.quantity, unit: line.unit, unitPrice: numeric(line.unitPrice) })))
+      replaceBillLines(lines.map(line => ({ part: line.part, vendorSku: line.sku, quantity: numberText(line.quantity), unit: line.unit, unitPrice: numeric(line.unitPrice) })))
     } else {
       const distinct = new Set(lines.map(line => line.orderLine))
       if (distinct.size !== lines.length || lines.some(line => !target.parts.some(part => part.id === line.part &&
         part.unit === target.lines[Number(line.orderLine)]?.unit && normalize(part.unit) === normalize(line.unit)))) {
         status.textContent = 'Use one reviewed line per PO line and enter the quantity in the PO stock unit.'; return
       }
+      if (lines.some(line => Number(numberText(line.quantity)) > Number(target.lines[Number(line.orderLine)].outstanding))) {
+        status.textContent = 'A reviewed quantity exceeds the outstanding quantity on its PO line.'; return
+      }
+      const rows = form.querySelectorAll('[data-receipt-line]')
+      // Bin, lot and inspection values describe the previous delivery.
+      for (const row of rows) {
+        row.querySelector('select').value = ''
+        for (const input of row.querySelectorAll('input:not([type="hidden"])')) input.value = input.name === 'quarantine' ? '0' : ''
+      }
+      form.elements.note.value = ''
+      form.elements.backorderNote.value = ''
       for (const line of lines) {
-        const row = form.querySelectorAll('fieldset')[Number(line.orderLine)]
+        const row = rows[Number(line.orderLine)]
         row.querySelector('[name="part"]').value = line.part
-        row.querySelector('[name="quantity"]').value = line.quantity
+        row.querySelector('[name="quantity"]').value = numberText(line.quantity)
       }
     }
     const referenceField = form.elements[invoice ? 'reference' : 'externalId']
@@ -266,10 +296,14 @@ function showReview(result, data, form, target, file, replaceBillLines) {
     form.elements.salesTax.value = numeric(tax.value)
     form.elements.freight.value = numeric(freight.value)
     const attach = file.size <= 1_500_000
+    const attachment = form.elements[invoice ? 'invoiceSource' : 'packingSlip']
+    attachment.value = ''
+    form.elements.namedItem('__gk_files')?.remove()
+    form.querySelector('[data-kept-attachment]')?.remove()
     if (attach) {
       const transfer = new DataTransfer()
       transfer.items.add(file)
-      form.elements[invoice ? 'invoiceSource' : 'packingSlip'].files = transfer.files
+      attachment.files = transfer.files
     }
     status.textContent = `Values copied. ${attach ? 'The original is attached to the draft.' : 'The original exceeds the 1.5 MB attachment limit.'}`
     form.querySelector('[data-document-copy-status]')?.remove()
@@ -277,11 +311,9 @@ function showReview(result, data, form, target, file, replaceBillLines) {
     form.prepend(feedback)
     referenceField.focus()
   })
-  fields.append(reviewLines, add, check, copy, status)
-  const layout = element('div', '', { class: 'gk-document-layout' })
-  layout.append(fields, panel)
-  result.replaceChildren(layout)
-  result.hidden = false
+  fields.append(reviewLines, add, check, element('p', invoice
+    ? 'Copying replaces the current bill lines and attachment.'
+    : 'Copying replaces the current delivery lines, inspection details and attachment. Stock changes when you record the delivery.', { class: 'gk-hint' }), copy, status)
   const firstSource = supplierSource ?? data.header.reference ?? data.lines[0]?.sku
   if (firstSource) highlight(firstSource)
 }

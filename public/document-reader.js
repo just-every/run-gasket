@@ -94,8 +94,10 @@ export async function readDocument(file, progress) {
   return { pages, rows, ...extract(rows) }
 }
 
-const money = '(?:USD\\s*)?\\$?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)'
-const number = '([0-9]+(?:\\.[0-9]{1,3})?)'
+const wholeNumber = '(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)'
+const money = `(?:USD\\s*)?\\$?\\s*(${wholeNumber}(?:\\.[0-9]{1,2})?)`
+const quantity = `${wholeNumber}(?:\\.[0-9]{1,3})?`
+const number = `(${quantity})(?=\\s|$)`
 
 function source(row, value, start) {
   let offset = 0
@@ -127,7 +129,7 @@ const lineFields = {
   quantity: new RegExp(`(?:^|\\s)(?:qty|quantity)\\s*[:=]?\\s+${number}`, 'id'),
   unit: /(?:^|\s)(?:unit(?!\s+price)|uom)\s*[:=]?\s+([a-z][a-z/-]{0,19})\b/id,
   pack: new RegExp(`(?:^|\\s)(?:pack(?:\\s+size)?|units\\s+per\\s+pack)\\s*[:=]?\\s+${number}`, 'id'),
-  price: new RegExp(`(?:^|\\s)(?:unit\\s+price|price(?:\\s+each)?)\\s*[:=]?\\s+${money}`, 'id'),
+  price: new RegExp(`(?:^|\\s)(?:unit\\s+price|price(?:\\s+each)?)\\s*[:=]?\\s+${money}(?=\\s|$)`, 'id'),
 }
 
 const tableHeadings = new Map([
@@ -150,10 +152,10 @@ function tableLine(row, columns) {
     if (column && column.key !== 'ignore' && !line[column.key]) line[column.key] = source(row, word.text, offset)
     offset += word.text.length + 1
   }
-  return line.sku && /^[\w./-]+$/.test(line.sku.value) && /^[\d.]+$/.test(line.quantity?.value) ? line : null
+  return line.sku && /^[\w./-]+$/.test(line.sku.value) && line.quantity ? line : null
 }
 
-function extract(rows) {
+export function extract(rows) {
   const header = Object.fromEntries(Object.entries(fields).map(([key, pattern]) =>
     [key, rows.map(row => readField(row, pattern)).find(Boolean)]))
   const lines = []
@@ -163,7 +165,7 @@ function extract(rows) {
     const headings = columnsFor(row)
     if (headings) { columns = headings; continuation = null; continue }
     const labeled = Object.fromEntries(Object.entries(lineFields).map(([key, pattern]) => [key, readField(row, pattern)]))
-    if (labeled.sku && labeled.quantity) {
+    if (labeled.sku) {
       lines.push(labeled)
       continuation = labeled
     } else if (continuation && /^\s*(?:qty|quantity|unit|uom|pack|price)\b/i.test(row.text)) {
@@ -174,5 +176,5 @@ function extract(rows) {
       continuation = null
     } else continuation = null
   }
-  return { header, lines: lines.slice(0, 50) }
+  return { header, lines }
 }

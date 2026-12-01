@@ -29,7 +29,7 @@ export async function receivingPanel(env: Bindings, actor: Actor, order: any) {
           expectedTax: snapshots.get(revision.id)?.salesTaxCents, lines: revision.lines,
         })}
         <div data-document-draft>${form('receipt.receive', destination, h`${hidden('order', order.id)}${hidden('revisionId', revision.id)}${field('Delivery receipt identity', 'externalId', { hint: 'Use the supplier delivery number. Replaying the same receipt leaves stock unchanged; a changed payload is refused.' })}
-        ${revision.lines.map((line: any) => h`<fieldset><legend>Line ${line.line + 1} · ${line.description}</legend>${hidden('line', line.line)}
+        ${revision.lines.map((line: any) => h`<fieldset data-receipt-line><legend>Line ${line.line + 1} · ${line.description}</legend>${hidden('line', line.line)}
           ${select('Stock part', 'part', parts.filter(part => part.unit === line.unit).map(part => ({ value: part.id, label: `${part.number} · ${part.name} (${part.unit})` })), '', { required: false, blank: line.kind === 'part' ? 'Choose matching stock part' : 'No stock part (service or repair)' })}
           <div class="gk-grid">${field('Delivered quantity', 'quantity', { required: false, attrs: 'inputmode="decimal"', hint: `Outstanding: ${line.outstanding} ${line.unit}. Leave blank to omit this line.` })}${field('Quarantined quantity', 'quarantine', { required: false, value: '0', attrs: 'inputmode="decimal"' })}</div>
           ${field('Expiry date', 'expiresOn', { type: 'date', required: false })}${field('Bin', 'bin', { required: false })}${field('Lot', 'lot', { required: false })}${field('Serial', 'serial', { required: false, hint: 'A serialized line contains exactly one whole unit. Use separate deliveries for distinct serials.' })}</fieldset>`)}
