@@ -140,6 +140,14 @@ export async function requesterAccessJourney() {
     const mailCount = h.mails.length
     assert.equal((await h.raw('/auth/magic-link', { body: { email } })).status, 202)
     assert.equal(h.mails.length, mailCount)
+    h.setMailOutcome('rejected')
+    await h.api('access.requesterInvite', cookie.owner, invite, 503)
+    const rejectedLink = newestLink()
+    h.setMailOutcome('accepted')
+    const afterFailedInvite = h.mails.length
+    assert.equal((await h.raw('/auth/magic-link', { body: { email } })).status, 202)
+    assert.equal(h.mails.length, afterFailedInvite, 'a failed reinvitation leaves the account inactive')
+    await confirm(rejectedLink, 400)
     await h.api('access.requesterInvite', cookie.owner, invite)
     await h.api('requests', requester, undefined, 401)
     await confirm(staleLink, 400)

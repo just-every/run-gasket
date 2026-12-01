@@ -115,25 +115,36 @@ export async function inviteRequester(env: Bindings, actor: Actor, input: Input,
   insist(!previous || previous.ended_at !== null, 'already_has_access', 409)
   const returnTo = `/request/${portal}`, sessionsAfter = now()
   const cancelled = previous && existing?.status === 'inactive' && await one(env, 'SELECT 1 FROM oa_invitation_cancellations WHERE operator_id=?', existing.id)
-  if (!existing || existing.status === 'invited' || cancelled) await auth.invite(request, { email, displayName: name, role: 'member', returnTo })
-  else {
-    insist(previous, 'already_has_access', 409)
-    if (existing.status === 'inactive') await auth.setOperatorStatus(request, existing.id, 'active')
-    await auth.requestMagicLink(request, { email, returnTo })
+  let reactivatedVersion: number | undefined
+  try {
+    if (!existing || existing.status === 'invited' || cancelled) await auth.invite(request, { email, displayName: name, role: 'member', returnTo })
+    else {
+      insist(previous, 'already_has_access', 409)
+      if (existing.status === 'inactive') reactivatedVersion = (await auth.setOperatorStatus(request, existing.id, 'active')).version
+      const result = await auth.requestMagicLink(request, { email, returnTo })
+      insist(!result.requiredProvider, 'provider_required', 409)
+    }
+    const operator = existing ?? await operatorByEmail(env, request, email)
+    insist(operator, 'account_mismatch', 409)
+    const id = previous?.id ?? newId(), authority = capabilitySql(actor.sessionId, 'site.manage')
+    await commit(env, [guard(env, 'access_ended', authority.sql, ...authority.params),
+      guard(env, 'private_portal_required', `EXISTS(${privatePortal} AND id=?)`, portal),
+      guard(env, 'already_has_access', `EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status!='inactive')
+        AND NOT EXISTS(SELECT 1 FROM gk_members WHERE email=? OR operator_id=?)
+        AND NOT EXISTS(SELECT 1 FROM gk_requester_access WHERE operator_id=? AND ended_at IS NULL)`, operator.id, email, operator.id, operator.id),
+      stmt(env, `INSERT INTO gk_requester_access (id, operator_id, portal_id, name, sessions_after) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(operator_id) DO UPDATE SET portal_id=excluded.portal_id, name=excluded.name, ended_at=NULL, sessions_after=excluded.sessions_after`,
+      id, operator.id, portal, name, sessionsAfter)],
+      { actor: actor.id, action: 'access.requesterinvite', subject: id, detail: { portal } })
+    return { id, portal }
+  } catch (error) {
+    // A failed resend must leave the revoked operator inactive. Preserve any
+    // later native authority change or concurrently reopened requester grant.
+    if (existing && reactivatedVersion !== undefined) await stmt(env, `UPDATE oa_operators SET status='inactive'
+      WHERE id=? AND version=? AND role='member' AND status='active'
+      AND EXISTS(SELECT 1 FROM gk_requester_access WHERE operator_id=? AND ended_at IS NOT NULL)`, existing.id, reactivatedVersion, existing.id).run()
+    throw error
   }
-  const operator = existing ?? await operatorByEmail(env, request, email)
-  insist(operator, 'account_mismatch', 409)
-  const id = previous?.id ?? newId(), authority = capabilitySql(actor.sessionId, 'site.manage')
-  await commit(env, [guard(env, 'access_ended', authority.sql, ...authority.params),
-    guard(env, 'private_portal_required', `EXISTS(${privatePortal} AND id=?)`, portal),
-    guard(env, 'already_has_access', `EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status!='inactive')
-      AND NOT EXISTS(SELECT 1 FROM gk_members WHERE email=? OR operator_id=?)
-      AND NOT EXISTS(SELECT 1 FROM gk_requester_access WHERE operator_id=? AND ended_at IS NULL)`, operator.id, email, operator.id, operator.id),
-    stmt(env, `INSERT INTO gk_requester_access (id, operator_id, portal_id, name, sessions_after) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(operator_id) DO UPDATE SET portal_id=excluded.portal_id, name=excluded.name, ended_at=NULL, sessions_after=excluded.sessions_after`,
-    id, operator.id, portal, name, sessionsAfter)],
-    { actor: actor.id, action: 'access.requesterinvite', subject: id, detail: { portal } })
-  return { id, portal }
 }
 
 export async function revokeRequester(env: Bindings, actor: Actor, input: Input) {
