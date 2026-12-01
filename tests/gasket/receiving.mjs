@@ -31,6 +31,7 @@ async function binReservationsJourney(h, cookie, { part, serial, bulk, asset, te
   assert.match(pickTable, /North A3[\s\S]*Bearing lot 1 · synthetic-gasket-serial-1[\s\S]*>1\s+each</)
   assert.match(pickTable, /South B2[\s\S]*Bearing lot 2[\s\S]*>2\s+each</)
   assert.match(pickTable, /Shaft seal[\s\S]*No receipt source assigned[\s\S]*>1\s+each</)
+  if (process.env.RECEIVING_SCREENSHOTS) await (await import('./receiving-browser.mjs')).pickListBrowser({ h, cookie, work: first })
   assert.equal((await h.raw(`/app/work/${first}`)).status, 303)
   assert.equal((await h.raw(`/api/gasket/work/${first}`, { cookie: cookie.max, headers: { 'x-gasket-site': 'other-site' } })).status, 404)
   const held = ['6', [['Hold C1', '3', '0', '0'], ['North A3', '1', '1', '0'], ['South B2', '2', '2', '0']]]
@@ -241,10 +242,12 @@ async function reservationForRestore(h, cookie, { part, asset, receiptLine, fact
     ],
   })
   const alternate = (await h.api(`receipts/${receipt}`, cookie.lead)).lines.find(row => row.bin === 'C3').id
+  // The optional browser journey has already sent one A3 bearing back to the supplier.
+  const quantity = (await h.api(`parts/${part}`, cookie.lead)).stockSources.find(row => row.id === receiptLine).onHand
   const { today, id: assignee } = await h.api('me', cookie.max)
   const job = async title => (await h.api('workorder.create', cookie.lead, { asset, title, due: today, assignee })).id
   const workOrder = await job('Restore a partially picked repair'), competing = await job('Replace a quarantined bearing')
-  const planned = await h.api('workorder.reserve', cookie.lead, { workOrder, part, quantity: '5' })
+  const planned = await h.api('workorder.reserve', cookie.lead, { workOrder, part, quantity })
   await h.api('workorder.reserve', cookie.lead, { workOrder: competing, part, quantity: '2' })
   await h.api('workorder.issue', cookie.max, { workOrder: competing, part, receiptLine: alternate, quantity: '1', identity: 'bearing-damaged-after-pick' })
   const sourceIssue = (await h.api(`parts/${part}`, cookie.lead)).moves.find(row => row.kind === 'issue' && row.work_order_id === competing).id
@@ -260,11 +263,12 @@ async function reservationForRestore(h, cookie, { part, asset, receiptLine, fact
   await h.api('workorder.issue', cookie.max, { ...wrongSource, workOrder: competing, identity: 'issue-replacement-bearing' })
   await h.api('workorder.issue', cookie.max, { workOrder, part, receiptLine, quantity: '1', identity: 'bearing-issued-before-replan' })
   await h.api('reservation.release', cookie.lead, { reservation: planned.reservations[0], reason: 'Replan remaining stock' })
-  await h.api('workorder.reserve', cookie.lead, { workOrder, part, quantity: '5' })
+  await h.api('workorder.reserve', cookie.lead, { workOrder, part, quantity })
   await h.api('workorder.issue', cookie.max, { workOrder, part, receiptLine, quantity: '1', identity: 'before-reservation-restore' })
   const reservations = (await h.api(`work/${workOrder}`, cookie.max)).reservations
-  assert.deepEqual(reservations.flatMap(row => row.picks.map(pick => [pick.receiptLine, pick.bin, pick.quantity])), [[receiptLine, 'A3', '3']])
-  return { workOrder, reservations }
+  const remaining = String(Number(quantity) - 2)
+  assert.deepEqual(reservations.flatMap(row => row.picks.map(pick => [pick.receiptLine, pick.bin, pick.quantity])), [[receiptLine, 'A3', remaining]])
+  return { workOrder, reservations, remaining }
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -279,7 +283,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     const onReady=process.env.RECEIVING_SCREENSHOTS?(await import('./receiving-browser.mjs')).receivingBrowser:undefined
     const result=await receivingJourney(h,cookie,onReady)
     const expected=await h.api(`parts/${result.controlled}`,cookie.lead)
-    const { workOrder, reservations: beforeRestore } = await reservationForRestore(h, cookie, result)
+    const { workOrder, reservations: beforeRestore, remaining } = await reservationForRestore(h, cookie, result)
     await h.stop()
     const archive=join(h.installation.root,'exports','controlled-stock.rer')
     await h.installation.rer('export','--output',archive)
@@ -292,7 +296,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
       assert.deepEqual(await reader.api(`parts/${result.controlled}`,lead),expected,'Archive retains source identities, expiry, controlled movements and disposition links')
       const technician = await reader.signIn('max@example.test')
       assert.deepEqual((await reader.api(`work/${workOrder}`, technician)).reservations, beforeRestore, 'Archive preserves active bin allocations and their movement sequence fence')
-      await reader.api('workorder.issue', technician, { workOrder, part: result.part, receiptLine: result.receiptLine, quantity: '3', identity: 'after-reservation-restore' })
+      await reader.api('workorder.issue', technician, { workOrder, part: result.part, receiptLine: result.receiptLine, quantity: remaining, identity: 'after-reservation-restore' })
       const fulfilled = (await reader.api(`work/${workOrder}`, technician)).reservations.find(row => row.state !== 'released')
       assert.deepEqual([fulfilled.state, fulfilled.picks], ['issued', []])
     } finally {await reader?.close();await restored.remove()}

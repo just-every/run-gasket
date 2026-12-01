@@ -4976,11 +4976,11 @@
       "executable": false
     },
     "tests/gasket/receiving-browser.mjs": {
-      "sha256": "43b78d42d8f4682b316cddc39a22c2e90b8479ce5b70a851cb8717ce0cb8cd3c",
+      "sha256": "a8894ab03975660f47b12c20b8f8e4cabb77ad496326dbe471abc9284724fe01",
       "executable": false
     },
     "tests/gasket/receiving.mjs": {
-      "sha256": "cdfc21e8004374b565ea5c8e81deceb5449ffa2e64617813677b591e031b1096",
+      "sha256": "6d531acbc4036c9759e3b77c318658d823d6c89edaeb05a265b2f96bd7e1a6ed",
       "executable": false
     },
     "tests/gasket/record-erasure.mjs": {

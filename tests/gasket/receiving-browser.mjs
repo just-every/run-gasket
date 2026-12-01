@@ -2,6 +2,29 @@
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 
+export async function pickListBrowser({ h, cookie, work }) {
+  const browser = await chromium.launch({
+    headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, args: ['--no-sandbox'],
+  })
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 1000 } })
+    await context.addCookies(cookie.max.split('; ').map(pair => {
+      const at = pair.indexOf('=')
+      return { name: pair.slice(0, at), value: pair.slice(at + 1), url: h.origin }
+    }))
+    const page = await context.newPage()
+    assert.equal((await page.goto(`${h.origin}/app/work/${work}`)).status(), 200)
+    const picks = page.getByRole('table', { name: 'Pick list' })
+    await picks.scrollIntoViewIfNeeded()
+    assert.equal(await picks.getByRole('row').count(), 4)
+    assert.match(await picks.getByRole('row').filter({ hasText: 'North A3' }).innerText(), /synthetic-gasket-serial-1\s+1\s+each/)
+    assert.match(await picks.getByRole('row').filter({ hasText: 'South B2' }).innerText(), /Bearing lot 2\s+2\s+each/)
+    assert.match(await picks.getByRole('row').filter({ hasText: 'Shaft seal' }).innerText(), /No receipt source assigned\s+1\s+each/)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
+    await page.screenshot({ path: `${process.env.RECEIVING_SCREENSHOTS}/kit-pick-list-390.png` })
+  } finally { await browser.close() }
+}
+
 export async function receivingBrowser({h,cookie,order,receipt,part,variant}) {
   const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
   try {
@@ -84,8 +107,14 @@ export async function controlledRefusal({h,cookie,part,work}) {
       const form=page.locator('form[action="/app/do/workorder.issue"]')
       await form.getByLabel('Part',{exact:true}).selectOption(part)
       await form.getByLabel('Quantity',{exact:true}).fill('1')
-      await Promise.all([page.waitForURL(url=>url.searchParams.has('error')),form.getByRole('button',{name:'Issue part',exact:true}).click()])
-      assert.equal(new URL(page.url()).searchParams.get('error'),'source_reconciliation_required')
+      const [refusal] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/app/do/workorder.issue') && response.request().method() === 'POST'),
+        form.getByRole('button', { name: 'Issue part', exact: true }).click(),
+      ])
+      assert.equal(refusal.status(), 409)
+      const error = page.getByRole('alert').filter({ hasText: 'Bin reconciliation is required before further issues.' })
+      await error.waitFor()
+      assert.match(await error.innerText(), /Save failed: this part has an unattributed stock change/)
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
       await page.screenshot({path:`${process.env.RECEIVING_SCREENSHOTS}/controlled-refusal-${width}.png`})
       await page.goto(`${h.origin}/app/parts/${part}`)
