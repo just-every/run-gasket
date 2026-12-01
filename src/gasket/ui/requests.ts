@@ -76,7 +76,7 @@ export async function requestPage(env:Bindings,actor:Actor,url:URL,id:string) {
   const candidates=lead?(await requestQueue(env,actor,new URL('https://gasket.invalid'))).filter(c=>c.id!==r.id&&!c.duplicate_of&&!['declined','abandoned'].includes(c.status)):[]
   const routing=(r.clock?.acknowledgment.overdue || r.clock?.resolution.overdue)?await escalationOptions(env,actor):null
   const options=(rows: {id:string;name:string}[])=>rows.map(row=>({value:row.id,label:row.name}))
-  const routeForm=routing?card('Route overdue request',routing.teams.length?form('request.escalationRoute',back,h`
+  const routeForm=routing?card('Route overdue request',routing.teams.length?form('request.route',back,h`
     ${hidden('request',r.id)}${hidden('version',r.version)}
     ${select('Assigned triager','assignee',options(routing.people),r.assignee_id,{blank:'Choose a triager'})}
     ${select('Maintenance team','team',options(routing.teams),r.team_id,{blank:'Choose a team'})}

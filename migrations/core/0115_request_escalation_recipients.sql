@@ -23,7 +23,7 @@ WHEN NOT (
  AND NEW.action=OLD.action AND NEW.subject=OLD.subject AND NEW.role IS OLD.role
  AND (
   (EXISTS(SELECT 1 FROM gk_guard WHERE code='request_erasure' AND ok=1)
-   AND OLD.action IN ('request.submit','request.triage','request.reply','request.convert','workorder.create','request.clock','request.escalation','request.escalationRoute'))
+   AND OLD.action IN ('request.submit','request.triage','request.reply','request.convert','workorder.create','request.clock','request.escalation','request.route'))
   OR (EXISTS(SELECT 1 FROM gk_guard WHERE code='record_erasure' AND ok=1))
   OR (EXISTS(SELECT 1 FROM gk_guard WHERE code='qualification_erasure' AND ok=1)
    AND OLD.action IN ('planning.qualification','planning.retire','resource.grant','resource.grant.revoke','retention.hold'))

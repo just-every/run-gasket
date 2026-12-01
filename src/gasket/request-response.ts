@@ -113,7 +113,7 @@ export async function routeRequestEscalation(env: Bindings, actor: Actor, input:
     guard(env, 'request_triage_access_changed', `EXISTS(${activeTriager}) AND EXISTS(${activeTriager})`, actor.id, assignee),
     guard(env, 'team_not_found', 'EXISTS(SELECT 1 FROM gk_teams WHERE id=?)', team),
     stmt(env, 'UPDATE gk_requests SET assignee_id=?,team_id=?,version=version+1 WHERE id=?', assignee, team, id),
-  ], {actor:actor.id,action:'request.escalationRoute',subject:id,detail:{assignee,team}})
+  ], {actor:actor.id,action:'request.route',subject:id,detail:{assignee,team}})
   return {id}
 }
 

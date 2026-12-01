@@ -556,7 +556,7 @@ CT policy ruling, 27 October 2026: APPROVE WITH RIDERS owner-only custody of pla
 
 *Tier:* Core
 
-**Requirement.** Leads define acknowledgment and resolution targets by priority and site calendar, with accountable owners and after-hours rules. Unacknowledged or overdue requests escalate to named people, and paused clocks require an explicit reason rather than disappearing from backlog. Request clocks pin the priority policy, site time zone, weekday hours and holiday snapshot at submission. After-hours policy either counts all elapsed time or only open site hours. Acknowledgment uses the first retained triage decision; resolution ends at linked work closure or an explicit decline, abandonment or duplicate decision. Reasoned pause and resume events exclude only their interval and never hide the request. The owner-controlled chase job records one in-app escalation per overdue clock with named ownership, input evidence and grant revision; acknowledgment stops further acknowledgment escalation, while resolution remains independent. PM-005 inherits external delivery and ADMIN-002 inherits additional site scope. Under RL-10, only active owners and leads within triage access can be accountable owners or escalation recipients; inactive accounts and other recipients are denied without additional request data exposure. REQ-008 carries the named gap Escalation to assigned staff and groups, with ADMIN-004 requester groups and ADMIN-002 site scope; ADMIN-003 inherits future role routing. The recorded maintenance policy is in RULINGS.md RL-10.
+**Requirement.** Leads define acknowledgment and resolution targets by priority and site calendar, with accountable owners and after-hours rules. Unacknowledged or overdue requests escalate to named people, and paused clocks require an explicit reason rather than disappearing from backlog. Request clocks pin the priority policy, site time zone, weekday hours and holiday snapshot at submission. After-hours policy either counts all elapsed time or only open site hours. Acknowledgment uses the first retained triage decision; resolution ends at linked work closure or an explicit decline, abandonment or duplicate decision. Reasoned pause and resume events exclude only their interval and never hide the request. The owner-controlled chase job records one in-app escalation per recipient and overdue clock with named ownership, input evidence and grant revision; acknowledgment stops further acknowledgment escalation, while resolution remains independent. PM-005 inherits external delivery and ADMIN-002 inherits additional site scope. Under RL-10, only active owners and leads within triage access can be accountable owners or escalation recipients; inactive accounts and other recipients are denied without additional request data exposure. REQ-008 covers escalation to assigned triagers and maintenance teams at the operational site. ADMIN-004 inherits requester groups, ADMIN-002 inherits additional site scope and ADMIN-003 inherits future role routing. The recorded maintenance policy is in RULINGS.md RL-10.
 
 **Acceptance.**
 1. Create urgent and routine requests before a site holiday, advance the clock, pause one for access and inspect distinct target clocks, overdue notices and escalation ownership until acknowledged.
@@ -584,7 +584,7 @@ CT policy ruling, 27 October 2026: APPROVE WITH RIDERS owner-only custody of pla
 
 *Tier:* Core · *Cites:* BASE-ROLE-001
 
-**Requirement.** Request escalation reaches assigned staff and groups within authorized triage access, including ADMIN-004 requester groups and ADMIN-002 site scope. Unauthorized recipients receive no request data.
+**Requirement.** Leads can route an overdue request to an assigned triager and an existing maintenance team. The chase job sends a linked in-app notice once per overdue clock to each recipient with current triage access at that site. Revocation hides the notice and blocks its triage link. Requester groups and additional operational sites are inherited from ADMIN-004 and ADMIN-002. Unauthorized recipients receive no request data.
 
 **Acceptance.**
 1. Route an overdue request to assigned staff and an authorized group; inspect the named escalation and its retained request link.
@@ -1853,13 +1853,13 @@ Core and typed refusals, not the full aggregate jobs or undeclared families.
 
 ## Status
 
-Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026).
+Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). REQ-008 is judged from the candidate commit `HEAD` (1 December 2026).
 
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 58 | 37 | 135 |
-| All | 54 | 60 | 37 | 151 |
+| Target and push further | 40 | 59 | 36 | 135 |
+| All | 54 | 61 | 36 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1912,7 +1912,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `REQ-005` | Response targets and escalation | target | done | `tests/gasket/requests.mjs` — "requestResponseJourney" |  |
 | `REQ-006` | Email and Google Forms intake | target | missing |  | No maintenance inbound email or Google Forms connector. |
 | `REQ-007` | Request reporting and operator adoption | target | done | `tests/gasket/requests.mjs` — "requestReportJourney" |  |
-| `REQ-008` | Escalation to assigned staff and groups | target | missing |  | No escalation to assigned staff or groups; requires ADMIN-004 requester groups and ADMIN-002 site scope. REQ-005 denies other recipients by default within existing triage access. |
+| `REQ-008` | Escalation to assigned staff and groups | target | partial | `tests/gasket/requests.mjs` — "requestEscalationJourney": leads route overdue requests from the request page; scheduler retries preserve one linked notice per eligible recipient; role revocation hides notices and closes the request doors. | Assigned-triager and maintenance-team routing is covered at the operational site. Requester groups and additional operational sites remain with ADMIN-004 and ADMIN-002. |
 | `PLAN-001` | Priority, lifecycle and reusable work templates | target | done | `tests/gasket/flows.mjs` — "PLAN-001 work priority and reusable templates" |  |
 | `PLAN-002` | Teams, trades and accountable assignments | target | done | `tests/gasket/flows.mjs` — "PLAN-002 teams, trades and accountable assignments" |  |
 | `PLAN-003` | Calendar and workload scheduling | target | done | `tests/gasket/planning.mjs` — "calendarPlanningJourney" |  |
