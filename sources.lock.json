@@ -4992,7 +4992,7 @@
       "executable": false
     },
     "tests/gasket/purchasing-documents-browser.mjs": {
-      "sha256": "4b0e975eec3cd508fe6183d38b18b1ba2611ccf07cee5080ebddec888f2a9781",
+      "sha256": "3c207bb9e5b106f7f44dca489a15e48c3587986b4ccf2bd6ce0db1a2c015a5fe",
       "executable": false
     },
     "tests/gasket/purchasing.mjs": {

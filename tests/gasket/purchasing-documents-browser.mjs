@@ -57,7 +57,9 @@ export async function purchasingDocumentsJourney(h, cookie) {
   assert.equal(await getStock(), '0')
   assert.equal((await h.raw('/app/supplier-bills')).status, 303)
   assert.equal((await h.raw('/app/supplier-bills', { cookie: cookie.lead })).status, 403)
+  await h.api('bill.draft', undefined, {}, 401)
   await h.api('bill.draft', cookie.lead, {}, 403)
+  assert.equal((await h.raw('/app/do/bill.draft', { form: new URLSearchParams() })).status, 401)
 
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--ignore-certificate-errors', '--use-mock-keychain', '--password-store=basic'] })
   try {
@@ -66,7 +68,7 @@ export async function purchasingDocumentsJourney(h, cookie) {
     await signIn(stores, h.origin, cookie.lead)
     await signIn(buyer, h.origin, cookie.owner)
     const receiving = await stores.newPage(), bills = await buyer.newPage()
-    const outbound = []
+    const outbound = [], writes = []
     for (const page of [receiving, bills]) {
       page.on('console', message => {
         if (message.text().startsWith('Local document reading failed')) console.error(message.text())
@@ -74,8 +76,12 @@ export async function purchasingDocumentsJourney(h, cookie) {
     }
     for (const context of [stores, buyer]) {
       await context.route('**/*', route => {
-        if (new URL(route.request().url()).origin === h.origin) return route.continue()
-        outbound.push(route.request().url())
+        const request = route.request(), url = new URL(request.url())
+        if (url.origin === h.origin) {
+          if (request.method() === 'POST') writes.push(url.pathname)
+          return route.continue()
+        }
+        outbound.push(request.url())
         return route.abort()
       })
     }
@@ -153,6 +159,7 @@ export async function purchasingDocumentsJourney(h, cookie) {
     await expect(billForm.getByLabel('Stock part')).toHaveValue(part)
     await expect(billForm.getByLabel('Quantity')).toHaveValue('8')
     await expect(billForm.getByLabel('Sales tax (USD)')).toHaveValue('2.25')
+    assert.deepEqual(writes, [], 'reading, reviewing and copying either document makes no browser writes')
     await Promise.all([bills.waitForURL(/supplier-bills\/[\w-]+\?notice=/), billForm.getByRole('button', { name: 'Save bill draft' }).click()])
     await expect(bills.getByRole('heading', { name: 'Bill draft INV2049' })).toBeVisible()
     const savedLine = bills.getByRole('table', { name: 'Reviewed bill lines' }).locator('tbody td .gk-cell')
@@ -171,6 +178,7 @@ export async function purchasingDocumentsJourney(h, cookie) {
     assert.equal(received.external_id, 'DEL2048')
     assert.equal(received.sales_tax_cents, 200)
     assert.equal(received.evidence[0].sha256, digest(slip))
+    assert.deepEqual(writes, ['/app/do/bill.draft', '/app/do/receipt.receive'])
     assert.deepEqual(outbound, [], 'browser document reading makes no third-party requests')
   } finally { await browser.close() }
 }
