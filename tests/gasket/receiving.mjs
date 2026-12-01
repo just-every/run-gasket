@@ -58,6 +58,8 @@ async function binReservationsJourney(h, cookie, { part, serial, bulk, asset, te
   assert.deepEqual((await work(loser)).reservations, [])
   await h.api('workorder.cancel', cookie.lead, { workOrder: winner, reason: 'Finished reservation check' })
   assert.deepEqual(await balances(), initial)
+  const erasure = await h.api(`record-erasure-preview?kind=work&id=${winner}`, cookie.owner)
+  assert.equal(erasure.dependencies.gk_reservation_picks, 2, 'the work erasure inventory includes the released picks')
 }
 
 export async function receivingJourney(h, cookie, onReady) {

@@ -1960,7 +1960,7 @@
       "executable": false
     },
     "src/gasket/record-erasure.ts": {
-      "sha256": "a824c706368b89075937f1219509a481c509f64304ee42aa90d7ff804a5db6e2",
+      "sha256": "16c881b24defcf8b87dbad277c994a0da0079cbaf4f1460f8e635f24e929933c",
       "executable": false
     },
     "src/gasket/recovery.ts": {
@@ -2128,7 +2128,7 @@
       "executable": false
     },
     "src/gasket/stock-sources.ts": {
-      "sha256": "40454f7762cb4bbc7562dd74b5d9081f35ea88ed3074888394399433ea991cf1",
+      "sha256": "e7db53264961c9a7a00894de8eb9777b1a02d67b942b44ad9a066c2b8a955ad5",
       "executable": false
     },
     "src/gasket/stores.ts": {
@@ -4980,7 +4980,7 @@
       "executable": false
     },
     "tests/gasket/receiving.mjs": {
-      "sha256": "7a906fdecbbdf00736ce6121da4ecd0f3c578cdf5d78e4ee2cc2fa45678f1280",
+      "sha256": "6e426b7a3c7a3fef37e5fd8eb8eaad2ea65a746ad5a3c56d0243b72d129ced75",
       "executable": false
     },
     "tests/gasket/record-erasure.mjs": {

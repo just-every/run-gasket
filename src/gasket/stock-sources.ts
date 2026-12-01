@@ -26,7 +26,7 @@ export const SOURCED_RESERVED = `(SELECT COALESCE(SUM(${reserved(false)}),0) FRO
 type StockSource = {
   id: string; part_id: string; receipt_id: string; bin: string; lot: string; serial: string; expires_on: string
   number: string; name: string; unit: string; reconciliationRequired: string | null
-  on_hand_milli: number; available_milli: number; reserved_milli: number
+  on_hand_milli: number; reserved_milli: number
 }
 
 export async function stockSources(env: Bindings, actor: Actor, part?: string, workOrder?: string) {
