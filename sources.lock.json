@@ -316,7 +316,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e5e570baa67b9e7f3f768fa80d6dfe352dc04770192b2922d1a1e1ed8506a02d",
+      "sha256": "2357055fb4eb92ecbd1238adfc18bd7ccfdf3a1e02d10d2edae372f2b16e7f55",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -811,6 +811,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0115_maintenance_dashboards.sql": {
+      "sha256": "20cb3c37142b44499b6ab069d5fecf8d7435b4ce8a5cc577543f495066ddd455",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -916,7 +920,7 @@
       "executable": false
     },
     "public/gasket.css": {
-      "sha256": "3e1886df43ee16f06b96dae0a348763f460461dc9b2717672db42ee977280d49",
+      "sha256": "d9c3ca539c1139ce6d3d5991db4e358fb2891f0621cdb554c089b8b1402c05d8",
       "executable": false
     },
     "public/label-scan.js": {
@@ -1432,7 +1436,7 @@
       "executable": false
     },
     "src/gasket/actions.ts": {
-      "sha256": "ce28b62d5c9ccae16897b57d4159a136b2b10bc511eb1394605760cb36a629fb",
+      "sha256": "e48786f3abcf12a1ee121538b0449a632984f0a397dc29bcd33fe334c40f77e1",
       "executable": false
     },
     "src/gasket/actor.ts": {
@@ -1655,6 +1659,10 @@
       "sha256": "9fe9b976d0a25c684750972d5a77dc2053b6518aa1c2a83492b9ef1c7249ff7f",
       "executable": false
     },
+    "src/gasket/dashboards.ts": {
+      "sha256": "ef7e2f3af800f50417c1bfdd6bb3f1c5761df60e105ad9bd7dbf5216262352b5",
+      "executable": false
+    },
     "src/gasket/dates.ts": {
       "sha256": "bc5248bb16e630b7845e6f5fa0dc174e6f3e32d50841ee6d83432cdcd8793183",
       "executable": false
@@ -1676,7 +1684,7 @@
       "executable": false
     },
     "src/gasket/doors.ts": {
-      "sha256": "534a55cfbaeb81a6f3230d0780c34321072eaeb6af6d7e05e0c1a8e06db47d62",
+      "sha256": "9acb219778b2ff9942b517743532ca14f758403794ce567128fc0c4d57514b1a",
       "executable": false
     },
     "src/gasket/exceptions.ts": {
@@ -1700,7 +1708,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "953fc6b9fd6c6bba02af62881d40967fa759f287b1326662bcc488df6f9800d9",
+      "sha256": "ba5227ec790a17f7c1678d68b46440fbad0b1cb488efe3d0b72968dd25cf4a82",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -2231,6 +2239,10 @@
       "sha256": "95b8d706dd5395c403210e858632acbea1ec657b26943b668e7f26edb1166d2f",
       "executable": false
     },
+    "src/gasket/ui/dashboards.ts": {
+      "sha256": "af8d2807d2aee3d217641e98762f98f438f5b32f81c32deafa93f5bc225d27b1",
+      "executable": false
+    },
     "src/gasket/ui/documents.ts": {
       "sha256": "24c9c2c7ab39fe012b6ce28ab33ab598ebe6c07c7564bf16b66208b48006ebbd",
       "executable": false
@@ -2380,7 +2392,7 @@
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "d05c61e7c34027ce9d32ec9ea23d9303a1cfebfcddbfd314ca3120318b22b51a",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -4860,7 +4872,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "cd3cc79fd3e14d46ef0a5bf4d60d19e6977e35e86e90a8de14977c7ac12810ab",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {

@@ -84,6 +84,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/receipt-evidence/([\\w-]+)$', 'receiptEvidence'],
   ['^/app/spend-policy$', 'spendPolicy'],
   ['^/app/metrics$', 'metrics'],
+  ['^/app/dashboards$', 'dashboards'], ['^/app/dashboards/([\\w-]+)$', 'dashboards'],
   ['^/app/programs$', 'nested'],
   ['^/app/purchase-orders$', 'purchaseOrders'], ['^/app/purchase-orders/([\\w-]+)$', 'purchaseOrder'], ['^/app/purchase-files/([\\w-]+)$', 'purchaseFile'],
   ['^/app/automation$', 'automation'],

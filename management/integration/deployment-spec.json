@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_maintenance_dashboards.sql",
+      "sha256": "20cb3c37142b44499b6ab069d5fecf8d7435b4ce8a5cc577543f495066ddd455",
+      "sql": "CREATE TABLE gk_maintenance_dashboards (\n  id TEXT PRIMARY KEY,\n  site_id TEXT NOT NULL REFERENCES gk_sites(id) CHECK (site_id = 'primary'),\n  owner_id TEXT NOT NULL REFERENCES gk_members(id),\n  name TEXT NOT NULL,\n  from_day TEXT NOT NULL,\n  to_day TEXT NOT NULL CHECK (to_day >= from_day),\n  created_at INTEGER NOT NULL\n);\nCREATE INDEX gk_maintenance_dashboards_owner ON gk_maintenance_dashboards(site_id, owner_id, created_at DESC);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

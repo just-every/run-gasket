@@ -250,6 +250,11 @@ g-id { white-space: nowrap; }
 .gk-tile-n { font-size: 34px; line-height: 38px; font-weight: 800; letter-spacing: -.03em; color: var(--gk-accent); }
 .gk-tile-alert .gk-tile-n { color: var(--gk-late); }
 
+.gk-dashboard-bars { list-style: none; padding: 0; margin: 14px 0 18px; display: grid; gap: 10px; }
+.gk-dashboard-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+.gk-dashboard-bars li span { overflow-wrap: anywhere; }
+.gk-dashboard-bars progress { grid-column: 1 / -1; width: 100%; height: 10px; accent-color: var(--gk-accent); }
+
 /* Readings: muted label over a heavy value, split by hairlines. */
 .gk-readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin: 0 0 8px; }
 .gk-readings div { padding: 4px 20px 8px; border-left: 1px solid var(--gk-hairline); }
