@@ -240,7 +240,8 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
   insist(recorded.length, 'invalid_outcome')
   // PM-004: results the checklist's failure rule covers raise their correction in the same batch.
   const correction = await correctionStatements(env, actor, order, recorded)
-  return { statements: [...statements, ...correction.statements], recorded, audits: [{ actor: actor.id, action: 'workorder.results', subject: order.id, detail: { recorded, statusChanged: order.status !== 'in_progress' } }, ...correction.audits] }
+  return { statements: [...statements, ...correction.statements], recorded, paperMeterIds: [...paperReadings.keys()],
+    audits: [{ actor: actor.id, action: 'workorder.results', subject: order.id, detail: { recorded, statusChanged: order.status !== 'in_progress' } }, ...correction.audits] }
 }
 
 export async function addEvidence(env: Bindings, actor: Actor, input: Input, door: Door) {

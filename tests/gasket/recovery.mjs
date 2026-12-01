@@ -84,13 +84,21 @@ export async function recoveryJourney() {
     const refusedWork = (await h.api('workorder.create', owner, { asset: mismatched, title: 'Restored model refusal', due: today, assignee: member })).id
     const sourceSchedule = await h.api('schedules', owner)
     const sourceRules = (await h.api('automation' + '/jobs', owner)).rules
-    const paperWork=await printPackFixture(h,owner,member)
+    const paperMeter={asset,name:'Recovery run hours',unit:'h',kind:'counter'}
+    const paperMeterId=(await h.api('meter.create',owner,paperMeter)).id
+    const meterHistory=async (client,signed)=> (await client.api(`assets/${asset}`,signed)).meters.find(meter=>meter.id===paperMeterId).readings
+    const paperWork=await printPackFixture(h,owner,member,{meter:paperMeter})
     const paperPack=(await h.api('printpack.issue',owner,{workOrder:paperWork.work,version:1})).id
     const paperPdf=Buffer.from(await (await h.raw(`/app/print-packs/${paperPack}/pack.pdf`,{cookie:owner})).arrayBuffer())
-    const paperPreview=(await h.api('printpack.preview',owner,paperPayload(paperWork,paperPack,`${today}T00:00`))).id
+    const takenOn=`${today}T00:00`
+    const paperPreview=(await h.api('printpack.preview',owner,{...paperPayload(paperWork,paperPack,takenOn),value:['','318.5']})).id
     const paperDraft=await h.api(`print-previews/${paperPreview}`,owner)
     const paperAccept={preview:paperPreview,digest:paperDraft.digest,confirm:true}
     const paperReceipt=(await h.api('printpack.accept',owner,paperAccept)).receipt
+    const paperPackSnapshot=await h.api(`print-packs/${paperPack}`,owner)
+    const paperHistory=await meterHistory(h,owner)
+    assert.deepEqual(paperHistory.map(row=>[row.id,row.value,row.unit,row.taken_on,row.work_order]),
+      [[paperReceipt.results[1].reading,'318.5','h',takenOn,paperWork.work]])
     const erasedRecords=await erasureFixture(h,owner,asset)
     const paperSnapshot=await h.api(`work/${paperWork.work}`,owner)
     await h.stop()
@@ -100,6 +108,7 @@ export async function recoveryJourney() {
     assert.ok(!bytes.includes(Buffer.from(subscription.secret)), 'the one-time signing key is absent')
     assert.ok(!bytes.includes(Buffer.from(credential.token)), 'service bearer secrets are absent from exports')
     const records = bytes.toString().trim().split('\n').map(line => JSON.parse(line))
+    assert.ok(records[0].tables.some(row=>row.name==='gk_readings'),'the archive inventories meter history')
     for(const table of ['gk_print_packs','gk_print_previews','gk_print_entries','gk_conversations','gk_messages','gk_message_reads']) assert.ok(records[0].tables.some(row=>row.name===table),'the archive inventories direct messaging records')
     const archivedMessages=records.flatMap(record=>record.items??[]).filter(item=>item.kind==='row'&&item.table==='gk_messages')
     assert.deepEqual(archivedMessages.map(item=>item.row.body).sort(),['synthetic-gasket-recovery-message','synthetic-gasket-recovery-reply'])
@@ -132,10 +141,12 @@ export async function recoveryJourney() {
       console.log('PROBE ASSET-006 inactive restore: rer export and import then authenticated JSON -> model history, BOM restrictions and substitute reservations reconcile; mismatched reservation remains refused without effects')
 
       assert.equal((await restored.raw(`/app/print-packs/${paperPack}/pack.pdf`,{cookie:owner})).status,303,'source sessions cannot open restored packs')
+      assert.deepEqual(await restored.api(`print-packs/${paperPack}`,signed),paperPackSnapshot,'the issued meter snapshot and pack receipt survive restore')
       assert.deepEqual(Buffer.from(await (await restored.raw(`/app/print-packs/${paperPack}/pack.pdf`,{cookie:signed})).arrayBuffer()),paperPdf,'immutable pack bytes reconcile after inactive restore')
       assert.deepEqual(Buffer.from(await (await restored.raw(`/app/print-previews/${paperPreview}/original`,{cookie:signed})).arrayBuffer()),png,'the original paper bytes and digest reconcile')
       assert.deepEqual((await restored.api('printpack.accept',signed,paperAccept)).receipt,paperReceipt,'durable receipt survives restore and makes a replay inert')
       assert.deepEqual(await restored.api(`work/${paperWork.work}`,signed),paperSnapshot,'restore and replay duplicate no result or original')
+      assert.deepEqual(await meterHistory(restored,signed),paperHistory,'restore and replay preserve every meter-history field and the receipt reading ID')
       const restoredPlanning=await restored.api('planning',signed)
       const restoredGrant=(await restored.api('resource-records',signed)).grants.find(g=>g.id===stewardship)
       assert.equal(restoredGrant.active,0,'restoring an archive never reactivates stewardship')

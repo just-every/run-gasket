@@ -7,6 +7,7 @@ import { isCollaborator } from './crew'
 import { Input } from './input'
 import { languagePreferences, type Locale } from './languages'
 import { printPdf } from './print-pdf'
+import { evaluateMeter } from './schedules'
 import { type ChecklistItem } from './steps'
 import { EVIDENCE_BYTES, OPEN, checklistMeter, resultStatements, touch, workable, workOrder, type Door, type PaperMeters } from './work'
 
@@ -164,5 +165,6 @@ export async function acceptPrintEntry(env: Bindings, actor: Actor, input: Input
     stmt(env,'INSERT INTO gk_print_entries(id,pack_id,work_order_id,entrant_id,evidence_id,accepted_version,accepted_at,receipt_json) VALUES(?,?,?,?,?,?,?,?)',
       id,preview.pack_id,order.id,actor.id,evidence,order.version+1,at,JSON.stringify(receipt))],
     [...plan.audits,{actor:actor.id,action:'printpack.accept',subject:order.id,detail:{preview:id,pack:preview.pack_id,evidence,contentDigest:receipt.contentDigest,originalDigest:receipt.originalDigest,performedOn:receipt.performedOn,acceptedVersion:receipt.acceptedVersion}}])
+  for (const meter of plan.paperMeterIds) await evaluateMeter(env,actor,meter)
   return {id,receipt,replayed:false}
 }

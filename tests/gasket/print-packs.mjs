@@ -10,13 +10,14 @@ import { png } from './fixtures.mjs'
 const sha=value=>createHash('sha256').update(value).digest('hex')
 const address=name=>[name,'example.test'].join(String.fromCharCode(64))
 const instant=Date.parse('2026-10-15T12:00:00Z')
-export async function printPackFixture(h,owner,assignee,{rich=false}={}) {
+export async function printPackFixture(h,owner,assignee,{rich=false,meter}={}) {
   const label=randomUUID().slice(0,8),today=(await h.api('me',owner)).today
   const steps=rich?['Inspect guard','Describe the work | text','Measure clearance | number mm 0..10','Photograph fitted guard | photo']:['Inspect guard']
+  if (meter) steps.push(`Take reading | number ${meter.unit} | meter ${meter.name}`)
   const checklist=(await h.api('checklist.create',owner,{name:`Paper inspection ${label}`,items:steps})).id
   const instructions=rich?('Inspect without altering the authored instruction: válvula, 12 USD, 7 mm.\n'.repeat(22)).trim():'Keep the authored instruction: válvula, 12 USD, 7 mm.'
   const template=(await h.api('template.save',owner,{name:`Paper template ${label}`,title:'Synthetic paper inspection',instructions,checklist})).id
-  const work=(await h.api('workorder.create',owner,{location:'Primary plant room',template,due:today,assignee})).id
+  const work=(await h.api('workorder.create',owner,{...(meter?{asset:meter.asset}:{location:'Primary plant room'}),template,due:today,assignee})).id
   const detail=await h.api(`work/${work}`,owner)
   return {work,checklist,template,instructions,detail}
 }
@@ -43,12 +44,17 @@ async function printMeterRound(h,owner,tech,assignee) {
     'Inspect guard','Capture pressure | number psi | meter oil pressure','Capture operating total | number h | meter engine hours',
   ]})).id
   const template=(await h.api('template.save',owner,{name:'Paper meter template',title:'Meter round',checklist})).id
+  const withoutAsset=(await h.api('workorder.create',owner,{location:'Plant',template,due,assignee})).id
+  assert.equal((await h.api('printpack.issue',tech,{workOrder:withoutAsset,version:1},409)).error,'no_asset')
   const round=async()=> (await h.api('workorder.create',owner,{asset,template,due,assignee})).id
   const live=(await h.api('workorder.create',owner,{asset,title:'Online meter readings',due,assignee})).id
   const liveHours=(value,time)=>h.api('workorder.readings',tech,{workOrder:live,meter:[hours],value:[value],takenOn:`${due}T${time}`})
   const history=async()=> (await h.api(`assets/${asset}`,owner)).meters.flatMap(meter=>meter.readings.map(row=>({...row,meter:meter.id})))
   await liveHours('900','09:00')
   await liveHours('975','11:00')
+  const schedule=(await h.api('schedule.create',owner,{asset,checklist,title:'Investigate high oil pressure',
+    meter:pressure,when:'above',threshold:'40',assignee})).id
+  const scheduledWork=async()=> (await h.api('schedules',owner)).find(row=>row.id===schedule).open_work
 
   const work=await round()
   const browserPath=await h.submit('printpack.issue',tech,{workOrder:work,version:'1'},'/app/print-packs/{id}')
@@ -74,6 +80,7 @@ async function printMeterRound(h,owner,tech,assignee) {
   assert.match(invalid.message,/no concuerda con su historial/)
   assert.deepEqual(await history(),baseline)
   assert.deepEqual(await h.api(`work/${work}`,owner),before)
+  assert.equal(await scheduledWork(),null)
 
   const {chromium}=await import('@playwright/test')
   const browser=await chromium.launch({headless:true,...(process.env.GASKET_CHROMIUM?{executablePath:process.env.GASKET_CHROMIUM}:{}),args:['--no-sandbox']})
@@ -95,6 +102,7 @@ async function printMeterRound(h,owner,tech,assignee) {
     assert.match(await page.locator('main').innerText(),/Engine hours \(h\) · 925/)
     assert.match(await page.locator('main').innerText(),/Oil pressure \(psi\) · 42/)
     assert.deepEqual(await history(),baseline,'preview writes no reading')
+    assert.equal(await scheduledWork(),null,'preview cannot trigger preventive work')
     preview=new URL(page.url()).pathname.split('/').pop()
     await page.getByRole('button',{name:'Aceptar entrada en papel',exact:true}).click()
     await page.getByRole('heading',{name:'Entrada en papel aceptada',level:1}).waitFor()
@@ -103,7 +111,13 @@ async function printMeterRound(h,owner,tech,assignee) {
   const draft=await h.api(`print-previews/${preview}`,tech)
   const receipt=draft.receipt
   const acceptance={preview,digest:draft.digest,confirm:true}
+  const triggered=await scheduledWork()
+  assert.ok(triggered,'accepting the paper reading immediately evaluates its preventive schedule')
+  const followUp=await h.api(`work/${triggered}`,owner)
+  assert.deepEqual([followUp.schedule_id,followUp.trigger.id,followUp.trigger.taken_on],[schedule,receipt.results[1].reading,takenOn])
   assert.deepEqual(await h.api('printpack.accept',tech,acceptance),{id:preview,receipt,replayed:true})
+  assert.equal(await scheduledWork(),triggered)
+  assert.equal((await h.api('audit?action=workorder.trigger',owner)).rows.length,1,'replay does not issue another preventive order')
   assert.deepEqual([receipt.performedOn,receipt.enteredAt,receipt.entrant,receipt.originalDigest],[takenOn,instant,assignee,sha(png)])
   assert.deepEqual(Buffer.from(await (await h.raw(`/app/print-previews/${preview}/original`,{cookie:tech})).arrayBuffer()),png)
   const captured=await h.api(`work/${work}`,owner)
