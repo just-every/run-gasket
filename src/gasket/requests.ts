@@ -84,9 +84,9 @@ export async function requestDetail(env:Bindings,actor:Actor,id:string) {
 }
 
 export const REQUEST_LIFECYCLE_JOINS = `LEFT JOIN gk_work_orders w ON w.id=r.work_order_id
-  LEFT JOIN gk_requests root ON root.id=r.duplicate_of AND root.erased_at IS NULL`
+  LEFT JOIN gk_requests root ON root.id=r.duplicate_of`
 export const REQUEST_ACCEPTS_REPLIES = `r.erased_at IS NULL AND r.status NOT IN ('declined','abandoned')
-  AND COALESCE(root.status,'') NOT IN ('declined','abandoned')
+  AND (w.id IS NOT NULL OR COALESCE(root.status,'') NOT IN ('declined','abandoned'))
   AND COALESCE(w.status,'') NOT IN ('closed','cancelled')`
 
 export async function triageRequestDetail(env:Bindings,actor:Actor,id:string) {
@@ -113,11 +113,13 @@ const requesterFrom = `FROM gk_requests r JOIN gk_request_targets t ON t.id=r.ta
   ${REQUEST_LIFECYCLE_JOINS}`
 
 function requesterStatus(row: Row) {
-  const status = row.root_status ?? row.status
-  if (status === 'declined' || status === 'abandoned' || row.work_status === 'cancelled') return 'Declined'
+  if (row.status === 'declined' || row.status === 'abandoned' || row.work_status === 'cancelled') return 'Declined'
   if (row.work_status === 'closed') return 'Resolved'
-  if (status === 'needs_details' || (row.waiting_status && ['open','in_progress','returned'].includes(row.work_status))) return 'Waiting'
-  if (status === 'approved' || row.work_status) return 'Planned'
+  if (row.work_status) return row.waiting_status && ['open','in_progress','returned'].includes(row.work_status) ? 'Waiting' : 'Planned'
+  const status = row.root_status ?? row.status
+  if (status === 'declined' || status === 'abandoned') return 'Declined'
+  if (status === 'needs_details') return 'Waiting'
+  if (status === 'approved') return 'Planned'
   return row.acknowledged ? 'Acknowledged' : 'Submitted'
 }
 

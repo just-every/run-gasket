@@ -381,7 +381,8 @@ export async function requestTriageJourney() {
 
 
 export async function requesterJourney() {
-  const {h,cookie,asset,payload,post}=await requestFixture()
+  const instant=Date.now(),day=86_400_000
+  const {h,cookie,asset,payload,post}=await requestFixture({clockInstant:instant,pmGate:true})
   let browser,context
   try {
     const {receipt}=await post()
@@ -391,8 +392,8 @@ export async function requesterJourney() {
     const other=requests.find(row=>row.id!==request.id)
     const apiPath=`requests/${request.id}`, staffPath=`/app/${apiPath}`, myPath=`/app/my-requests/${request.id}`
     const detail=()=>h.api(apiPath,cookie.tech)
-    const triage=async (decision,reason,extra={})=>h.api('request.triage',cookie.lead,{
-      request:request.id,version:(await h.api(apiPath,cookie.lead)).version,decision,reason,...extra,
+    const triage=async (decision,reason,id=request.id,extra={})=>h.api('request.triage',cookie.lead,{
+      request:id,version:(await h.api(`requests/${id}`,cookie.lead)).version,decision,reason,...extra,
     })
     async function assertStatus(status) {
       await page.goto(h.origin+myPath)
@@ -497,6 +498,13 @@ export async function requesterJourney() {
       assert.equal((await h.raw(path,{cookie:cookie.other})).status,403,path)
       assert.equal((await h.raw(path)).status,303,path)
     }
+    const planned=(await h.api('site.create',cookie.owner,{name:'Planned site',timezone:'UTC'})).id
+    await h.api('site.membership',cookie.owner,{site:planned,member:(await h.api('me',cookie.tech)).id,status:'active',revision:0})
+    for(const path of ['/app/my-requests',myPath,`/api/gasket/${apiPath}`,photoPath]) {
+      const response=await h.raw(path,{cookie:cookie.tech,headers:{'x-gasket-site':planned}})
+      assert.equal(response.status,409,path)
+      assert.ok(!(await response.text()).includes(payload.description))
+    }
     await h.api(apiPath,cookie.other,undefined,403)
     await h.api('request.reply',cookie.tech,{request:request.id,version:closed.version,text:'After resolution'},409)
     const otherList=await (await h.raw('/app/my-requests',{cookie:cookie.other})).text()
@@ -515,6 +523,7 @@ export async function requesterJourney() {
     }
     const otherPath=`requests/${other.id}`
     const otherDetail=()=>h.api(otherPath,cookie.other)
+    assert.equal((await h.setClockInstant(instant+2*day)).status,204)
     for(const filename of ['first.png','second.png']) {
       await h.api('request.reply',cookie.other,{request:other.id,version:(await otherDetail()).version,photo:file(filename,png,'image/png')})
     }
@@ -528,13 +537,29 @@ export async function requesterJourney() {
     assert.equal(excess.error,'too_many_photos')
     assert.deepEqual(await otherDetail(),beforeLimit,'photo-cap refusal saves neither a message nor a file')
     const otherPhoto=beforeLimit.timeline.find(event=>event.kind==='requester_message').files[0]
-    await h.api('request.triage',cookie.lead,{request:other.id,version:beforeLimit.version,decision:'decline',reason:'Private decline reason'})
+    const duplicateDescription='Second report of the separate fault'
+    await post({...payload,submissionKey:randomUUID(),description:duplicateDescription})
+    const duplicate=(await h.api('requests',cookie.lead)).find(row=>row.description===duplicateDescription)
+    await triage('duplicate','Same fault during the next shift',duplicate.id,{canonical:other.id})
+    await triage('decline','Private decline reason',other.id)
     const declined=await otherDetail()
     assert.equal(declined.requesterStatus,'Declined')
+    const duplicateDetail=()=>h.api(`requests/${duplicate.id}`,cookie.tech)
+    const declinedDuplicate=await duplicateDetail()
+    assert.equal(declinedDuplicate.requesterStatus,'Declined')
+    await h.api('request.reply',cookie.tech,{request:duplicate.id,version:declinedDuplicate.version,text:'After decline'},409)
+    await h.api('retention.policy',cookie.owner,{kind:'attachments',minimumDays:1,revision:0,reason:'Keep recent conversation photos'})
+    assert.equal((await h.api(`retention-preview?request=${other.id}`,cookie.owner)).eligible,false,'a new photo on an old report still has a minimum age')
+    const refused=await h.api('request.erase',cookie.owner,{request:other.id,version:declined.version,confirm:true},409)
+    assert.equal(refused.error,'retention_hold')
+    assert.equal((await h.raw(`/app/request-files/${otherPhoto.id}`,{cookie:cookie.other})).status,200)
+    assert.equal((await h.setClockInstant(instant+3*day)).status,204)
+    assert.equal((await h.api(`retention-preview?request=${other.id}`,cookie.owner)).eligible,true)
     await h.api('request.erase',cookie.owner,{request:other.id,version:declined.version,confirm:true})
     assert.equal((await h.raw(`/app/request-files/${otherPhoto.id}`,{cookie:cookie.owner})).status,404,'erasure removes conversation photos')
     assert.deepEqual((await h.api(otherPath,cookie.owner)).timeline,[])
     await h.api(otherPath,cookie.other,undefined,403)
+    assert.deepEqual(await duplicateDetail(),declinedDuplicate,'erasing the original preserves the duplicate status and its own conversation')
     assert.equal((await h.raw('/app/my-requests',{cookie:cookie.agent})).status,403)
     console.log('REQ-004 My Requests, staged status, two-way photo replies, resolution summary and privacy passed')
   } finally {await context?.close();await browser?.close();await h.close()}

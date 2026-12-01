@@ -638,7 +638,7 @@ Core · target · **partial**
 1. Submit as an operator, receive acknowledgment, reply with a photo, observe a waiting-on-parts update and then a technician resolution.
 2. Inspect mailbox/push edge and portal privacy using another requester, and see none of the work order's internal comments (PLAN-006) in the portal.
 
-**Evidence.** `tests/gasket/requests.mjs` — requesterJourney follows an operator's report in My Requests from submission to acknowledgment, waiting for parts and reviewed resolution. It exercises photo replies in both directions, the shared completion summary, and refusal of another operator's direct page, API and attachment reads. Work and asset comments and private review text stay out of the requester view. Linked reports follow the same fault, and reports linked after closure can see the explicitly shared outcome.
+**Evidence.** `tests/gasket/requests.mjs` — requesterJourney follows an operator's report in My Requests from submission to acknowledgment, waiting for parts and reviewed resolution. It exercises photo replies in both directions, the shared completion summary, and refusal of another operator's direct page, API and attachment reads. Work and asset comments and private review text stay out of the requester view. Linked reports follow the same fault, and reports linked after closure can see the explicitly shared outcome. The minimum attachment age is measured from each photo reply.
 **Gap.** Configured lifecycle email and push delivery are not implemented. The page uses existing signed-in human memberships at the primary site.
 
 #### REQ-005 — Response targets and escalation
