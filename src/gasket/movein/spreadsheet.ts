@@ -199,7 +199,7 @@ export async function readSpreadsheet(bytes: Uint8Array, filename: string): Prom
   const tables = workbook.SheetNames.map(name => {
     const sheet = workbook.Sheets[name]
     insist(sheet && !sheet['!type'], 'spreadsheet_invalid_format')
-    const rows: string[][] = []
+    const rows: string[][] = [], rowNumbers: number[] = []
     const addresses = Object.keys(sheet).filter(key => !key.startsWith('!'))
     let lastRow = -1, lastColumn = -1
     for (const address of addresses) {
@@ -221,9 +221,12 @@ export async function readSpreadsheet(bytes: Uint8Array, filename: string): Prom
         const cell = sheet[xlsx.utils.encode_cell({ r: row, c: column })] as CellObject | undefined
         values.push(cell ? cellText(xlsx, cell, workbook) : '')
       }
-      if (values.some(value => value.trim() !== '')) rows.push(values)
+      if (values.some(value => value.trim() !== '')) {
+        rows.push(values)
+        rowNumbers.push(row + 1)
+      }
     }
-    return { name, rows }
+    return { name, rows, rowNumbers }
   })
   return checkTables(tables)
 }

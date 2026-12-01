@@ -53,6 +53,7 @@ export const SETTINGS: Destination[] = [
   { href: '/app/access', label: 'People and access', detail: 'Give access with a role, change roles and end access.', icon: ICON.people, show: actor => can(actor, 'site.manage') },
   { href: '/app/site', label: 'Site', detail: 'The site name and its time zone.', icon: ICON.site, show: actor => can(actor, 'site.manage') },
   { href: '/app/notices', label: 'Notices', detail: 'Reminders and escalations about overdue work, and the chase rule.', icon: ICON.clock, show: () => true },
+  { href: '/app/move-in/limble', label: 'Move in from Limble', detail: 'Preview and import the Limble asset list.', icon: ICON.movein, show: actor => can(actor, 'import.run') },
   { href: '/app/templates', label: 'Work templates', detail: 'Reusable work with its title, instructions, priority and estimate.', icon: ICON.schedules, show: () => true },
   { href: '/app/teams', label: 'Teams', detail: 'Teams, their trades and people, and each team\'s open work.', icon: ICON.people, show: () => true },
   { href: '/app/codes', label: 'Codes and failures', detail: 'Criticality levels, failure mode, cause, remedy and risk codes, and failures by code.', icon: ICON.board, show: () => true },
@@ -97,6 +98,7 @@ export async function page(env: Bindings, title: string, actor: Actor | null, bo
   const document = h`<!doctype html><html lang="${language?.locale ?? 'en-US'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${branding.name}</title>${raw(ICONS)}<link rel="preload" href="/fonts/inter/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/gasket.css"></head><body>
 <a class="gk-skip" href="#main-content">${language?.text('skip') ?? 'Skip to content'}</a><div class="gk-app${actor ? '' : ' gk-app-bare'}">${nav}<main id="main-content" tabindex="-1" class="gk-main${bar ? ' gk-has-bar' : ''}">${notice ? h`<p class="gk-flash" role="status">${notice}</p>` : ''}${error ? h`<p class="gk-flash gk-error" role="alert">That did not work: ${describeError(error)}</p>` : ''}${body}</main></div>${bar ? h`<div class="gk-bar"><div class="gk-bar-inner">${bar}</div></div>` : ''}<script src="/workspace-forms.js" defer></script>${script ? h`<script src="${script}" defer></script>` : ''}</body></html>`
   const withReceipts = bindIds(document.html, '<g-id>').replace(/(<form\b(?=[^>]*method="post")[^>]*action="\/app\/[^"]+"[^>]*>)([\s\S]*?)(<\/form>)/g, (_whole, opening: string, fields: string, closing: string) => {
+    if (opening.includes(' data-gk-preview>')) return opening + fields + closing
     const existing = fields.match(/name="__gk_save" value="([a-f0-9-]{36})"/i)?.[1]
     const id = existing || newId()
     const identity = existing ? '' : `<input type="hidden" name="__gk_save" value="${id}"><input type="hidden" name="__gk_source" value="${esc(url ? url.pathname + url.search : '/app')}">`

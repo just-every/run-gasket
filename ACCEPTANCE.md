@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1761,7 +1761,7 @@ Core · target · **missing**
 
 #### MIG-005 — Limble complete maintenance migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Move in Limble Excel/CSV exports for assets, PM templates, parts, open/in-progress/completed tasks, vendors and users, plus XLSX audit and authorized file/meter extraction. Keep multiple labor entries, downtime, invoices, instructions and completer attribution. Source completed-task bulk-import limits do not justify losing attachments: retrieve originals separately and reconcile reading coverage. Historic part use never changes the imported opening balance.
 
@@ -1769,8 +1769,8 @@ Core · target · **missing**
 1. Import Limble export samples containing multiple labor entries, downtime, historical parts and task files, and obtain originals via supported authorized extraction.
 2. Compare PM next dates, stock, users, costs, audit and file/reading totals; show unresolved coverage as a blocking exception.
 
-**Evidence.** None.
-**Gap.** No Limble entity/task importer, original-file/meter extraction or audit mapping.
+**Evidence.** `tests/gasket/limble-movein.mjs` — List of Assets XLSX and CSV through preview, native hierarchy, checkpointed apply and undo, retained originals, and installation isolation.
+**Gap.** Asset register only. PMs, parts, tasks, vendors, users, audit exports, attachment and meter extraction, and complete cutover reconciliation remain missing.
 
 #### MIG-006 — Tractian complete maintenance migration
 

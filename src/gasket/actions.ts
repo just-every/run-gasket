@@ -89,6 +89,7 @@ import { sign } from './signatures'
 import { createSchedule, evaluateMeter, generateDue } from './schedules'
 import { configureSite, endAccess, giveAccess, setRole, setTechnicianWork } from './site'
 import { previewGeneric, applyGeneric, genericAction } from './movein/generic'
+import { applyLimble, limbleAction, previewLimble } from './movein/limble'
 import { retireField, saveField, saveStatus, setFieldValue, setWaiting } from './work-fields'
 import { addEvidence, assign, cancel, createCorrective, decidePlan, downtimeEnd, downtimeStart, giveBack, issue, doorOf, recordFinding, recordReadings, recordResults, recordTime } from './work'
 
@@ -271,4 +272,7 @@ export const actions: Record<string, Handler> = {
   'spreadsheet.preview': (env, actor, input) => previewGeneric(env, actor, input),
   'spreadsheet.apply': (env, actor, input) => applyGeneric(env, actor, input),
   'spreadsheet.job': (env, actor, input) => genericAction(env, actor, input),
+  'limble.preview': previewLimble,
+  'limble.apply': applyLimble,
+  'limble.job': limbleAction,
 }

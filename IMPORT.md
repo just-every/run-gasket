@@ -2,6 +2,8 @@
 
 Gasket's first move-in kit reads MaintainX's own CSV exports, by the column names MaintainX documents. It runs on Base's import kit: a dry run that writes nothing, apply bound to the reviewed dry run, a durable journal with the original files retained, re-applying that adds nothing, and an undo that removes exactly one move-in.
 
+For the Limble asset list, see [Move in from Limble](docs/move-in-limble.md).
+
 ## Export from MaintainX
 
 From **Reporting → Export Data**, export as **CSV (Excel)** with all columns:

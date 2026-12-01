@@ -74,6 +74,7 @@ import { moveInPage, previewPage } from './ui/movein'
 import { genericPreviewPage, reconciliationPage } from './ui/generic-movein'
 import { HEADERS, type SheetKind } from './movein/generic-mapping'
 import { spreadsheetTemplate } from './movein/spreadsheet'
+import { limbleOriginal, limblePage, limblePreviewPage } from './ui/limble-movein'
 import { partPage, partsPage } from './ui/parts'
 import { countPage } from './ui/counts'
 import { automationPage } from './ui/automation'
@@ -240,6 +241,9 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
 
 async function pageResponse(env: Bindings, actor: Actor, request: Request, url: URL): Promise<Response> {
   const path = url.pathname
+  if (request.method === 'POST' && path === '/app/move-in/limble/preview') {
+    return limblePreviewPage(env, actor, await Input.from(request), url)
+  }
   const receiptId = path.match(/^\/app\/save-receipts\/([a-f0-9-]{36})$/i)?.[1]
   if (receiptId && request.method === 'GET') {
     const receipt = await readSave(env, actor, receiptId)
@@ -389,6 +393,8 @@ const pages: Record<string, Page> = {
   board: guarded(actor => can(actor, 'board.read'), (env, actor, url) => boardPage(env, actor, url)),
   proposals: (env, actor, url) => proposalsPage(env, actor, url),
   moveIn: guarded(actor => can(actor, 'import.run'), (env, actor, url) => moveInPage(env, actor, url)),
+  limbleMoveIn: limblePage,
+  limbleOriginal: (env, actor, _url, id) => limbleOriginal(env, actor, id),
   site: guarded(actor => can(actor, 'site.manage'), (env, actor, url) => sitePage(env, actor, url)),
   access: guarded(actor => can(actor, 'site.manage'), (env, actor, url) => accessPage(env, actor, url)),
   audit: guarded(actor => can(actor, 'audit.read'), (env, actor, url) => auditPage(env, actor, url)),
