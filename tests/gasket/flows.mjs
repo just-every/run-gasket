@@ -6,6 +6,7 @@ import { privateFileLinksJourney } from './private-file-links.mjs'
 import { siteAccessJourney } from './site-access.mjs'
 import { reportSchedulesJourney } from './report-schedules.mjs'
 import { genericMigrationJourney } from './generic-migration.mjs'
+import { upkeepImportJourney } from './upkeep-import.mjs'
 import { apiJourney } from './api.mjs'
 import { safetyJourney } from './safety.mjs'
 import { qualificationPlanningJourney, calendarPlanningJourney } from './planning.mjs'
@@ -59,6 +60,7 @@ const independent = new Map([
   [languageJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
   [requiredMigrationJourney,'inventory-1'],
+  [upkeepImportJourney,'inventory-3'],
   [safetyJourney,'inventory-3'],
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
@@ -2584,6 +2586,7 @@ try {
 
   await check('Weekly report delivery and recipient authorization', reportSchedulesJourney)
   await check('2,000-row spreadsheet migration and source reconciliation', requiredMigrationJourney)
+  await check('MIG-003 UpKeep asset CSV move-in', upkeepImportJourney)
   await check('REPORT-010 work PDF and bulk ZIP', workPdfJourney)
   let laborContext
   await check('Reviewed person time and protected labor costs', async () => { laborContext = await laborJourney(h,cookie,ids) })

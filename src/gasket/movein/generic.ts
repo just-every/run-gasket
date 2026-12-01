@@ -68,7 +68,11 @@ async function build(env:Bindings,actor:Actor,input:Input){
   }
   const upkeepOrder=upkeep?orderUpkeepAssets(records,tables[0].rows[0]):null
   const upkeepParents=new Map<string,{id:string;level:Level}>()
-  const upkeepTags=upkeep?new Map((await all(env,'SELECT id,tag FROM gk_assets')).map(asset=>[String(asset.tag).toLowerCase(),asset.id])):null
+  const upkeepTags=new Map<string,string>()
+  if(upkeep)for(const asset of await all(env,'SELECT id,tag FROM gk_assets')){
+    const tag=String(asset.tag).toLowerCase()
+    upkeepTags.set(tag,upkeepTags.has(tag)?'':asset.id)
+  }
   const context:MappingContext={actor,order:dateFormat,assets:await all(env,'SELECT id,tag,name FROM gk_assets WHERE retired_at IS NULL'),members:await all(env,`SELECT m.id,m.email,m.name FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.status='active' AND o.status='active' AND (m.role IN ('owner','lead','maintainer') OR o.role='owner')`),teams:await all(env,'SELECT id,name FROM gk_teams'),teamMembers:await all(env,'SELECT team_id,member_id FROM gk_team_members'),workFields:await all(env,'SELECT * FROM gk_work_fields WHERE retired_at IS NULL'),importedAssets:new Map(),...sourceMappings as any}
   const catalog=await codeList(env),existingParts=await all(env,'SELECT id,number FROM gk_parts'),seen=new Set<string>(),tags=new Set<string>(),numbers=new Set<string>()
   const rejected:{location:string;reason:string}[]=[],accepted:{sourceId:string;kind:string;targetId:string;native:Record<string,Json>;customValues:Record<string,Json>}[]=[]
@@ -90,12 +94,14 @@ async function build(env:Bindings,actor:Actor,input:Input){
         insist(!extraCells.has(row),'Row has values beyond the CSV header')
         const value=mapUpkeepAsset(get,actor.today,upkeepParents.get(get('Parent Asset ID')))
         const targetId=genericId(UPKEEP_ASSETS,sourceId), tag=value.tag.toLowerCase()
-        insist(!tags.has(tag)&&(!upkeepTags!.has(tag)||upkeepTags!.get(tag)===targetId),'Asset tag already used')
+        insist(!tags.has(tag)&&(!upkeepTags.has(tag)||upkeepTags.get(tag)===targetId),'Asset tag already used')
         const criticality=matchCode(catalog,'criticality','normal');insist(criticality,'No active Normal criticality')
         const native={...value,criticality:criticality.key},customValues=table.custom!.values(cells,value.category)
         tags.add(tag)
         upkeepParents.set(sourceId,{id:targetId,level:value.level})
         accepted.push({sourceId,kind:UPKEEP_ASSETS,targetId,native,customValues})
+        const status=get('Status')
+        if(status&&!/^(operational|online)$/i.test(status))attention.push({location:`CSV row ${row}`,reason:`UpKeep status “${status}” is in the notes. Review the asset’s operating state in Gasket.`})
         return {effects:[{targetKind:UPKEEP_ASSETS,targetId,value:{native,customValues,sourceId,source:cells}}]}
       }
       const key=`${source.kind}:${sourceId}`;insist(!seen.has(key),'Duplicate Source ID');seen.add(key)
