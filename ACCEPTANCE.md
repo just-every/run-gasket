@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 54 | 36 | 144 |
+| Core | 54 | 55 | 35 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 61 | 36 | 151 |
+| Full target | 54 | 62 | 35 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1735,7 +1735,7 @@ Core · target · **partial**
 
 #### MIG-003 — UpKeep complete maintenance migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Move in UpKeep asset, location, part, PM, meter and work CSV/Excel exports plus work-order PDF/ZIP detail and authorized API/file extraction. Preserve completed history, checklists, time/cost, source user attribution, DVIR/Edge reading context where present and original file binaries; File IDs/PDFs alone are not treated as originals. Map opening stock separately from historical consumption and keep imported PMs paused pending cutover.
 
@@ -1743,8 +1743,8 @@ Core · target · **missing**
 1. Import documented-format UpKeep work/history and entity files with PDF/ZIP detail, API/file mapping and meter/Edge history across date ranges.
 2. Compare original file digests, work status/dates, users, costs, PM rules and current stock; reject unresolved source/file IDs and reimport without duplication.
 
-**Evidence.** None.
-**Gap.** No UpKeep importer, history/file extractor, PM mapping or cutover reconciliation.
+**Evidence.** `src/gasket/movein/upkeep-assets.ts`; `src/gasket/movein/upkeep-native.ts`; `tests/gasket/upkeep-import.mjs`; `tests/gasket/flows.mjs`
+**Gap.** The reviewed UpKeep asset CSV imports register identity, parent links and lifecycle dates with source-only field reporting, rejected-row correction, replay and dependency-blocked undo. Location, part, PM, meter and work exports, detail and original attachments, and complete cutover reconciliation remain open.
 
 #### MIG-004 — Fiix complete maintenance migration
 

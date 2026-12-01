@@ -1,4 +1,6 @@
-# Moving in from MaintainX
+# Moving in to Gasket
+
+## MaintainX
 
 Gasket's first move-in kit reads MaintainX's own CSV exports, by the column names MaintainX documents. It runs on Base's import kit: a dry run that writes nothing, apply bound to the reviewed dry run, a durable journal with the original files retained, re-applying that adds nothing, and an undo that removes exactly one move-in.
 
@@ -59,3 +61,13 @@ Preview writes nothing. It shows accepted native values, rejected rows and retai
 - Locations require a named enabled authenticated portal. Public portals are refused. PMs use the ordinary calendar and crew validators and an explicit `Active` value of yes or no. Importing a schedule does not generate work. Historical consumption is retained as source text: it never issues stock, creates work, or sends a notification.
 
 Original spreadsheets remain in the import kit's private journal. The import, templates and reconciliation require current move-in permission at every door. No delivery provider is used.
+
+## UpKeep asset register
+
+In UpKeep, go to **Import/Export → Asset → Export Current Assets** and download the CSV. Include parent assets and leave the column names intact. In Gasket, sign in as an owner or maintenance lead and open **More → Move in → Move in from UpKeep**. Upload the CSV, review the accepted and rejected rows, then choose **Apply accepted rows**. The **Spreadsheet journal** shows progress and lets you reconcile the original values or undo an unchanged import. Applying the same file again returns its existing job. [UpKeep asset fields](https://help.onupkeep.com/en/articles/4723801-how-to-import-or-update-assets)
+
+The asset ID identifies each record. The barcode becomes its tag, with `UK-` plus the asset ID as the fallback. Parents are matched by Asset ID or by an unambiguous Parent Asset Name when no parent ID is supplied. Gasket requires a location and reports duplicate IDs, conflicting tags and invalid dates or parent links by CSV record number. Purchase, service and warranty dates use month-first or ISO format.
+
+Preview lists the file's SHA-256 and the populated columns kept only in private reconciliation. These can include source assignments, part associations, prices, depreciation, and check-in and check-out instructions. Status stays in asset notes for a lead to review. The importer retains the exact CSV and reviewed row issues in the journal. Custom columns can be mapped to existing Gasket asset fields.
+
+To correct rejected rows, fix the CSV and preview it again. Unchanged imported IDs are reported and left in place. Changed rows for already imported IDs are rejected and can be reviewed on the existing assets. This asset export covers the register. Work orders, PMs, meters, parts and original attachments require separate migration.

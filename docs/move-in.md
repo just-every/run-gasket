@@ -41,3 +41,5 @@ Asset hierarchy (each parent is kept as a note), teams, vendors, depreciation, a
 After moving in, count your shelves, write your checklists and schedules in Gasket, and keep MaintainX read-only until a lead has run one full preventive cycle in Gasket.
 
 The column-by-column mapping is in [the MaintainX mapping](../IMPORT.md).
+
+For UpKeep, download **Import/Export → Asset → Export Current Assets** and upload the CSV under **Move in from UpKeep** in Gasket. [UpKeep asset import instructions](../IMPORT.md#upkeep-asset-register)

@@ -7,7 +7,7 @@ Gasket is free, open source maintenance management (CMMS) for US maintenance tea
 - [CONTRACT.md](CONTRACT.md): the product contract, what is built today and what is next.
 - [ACCEPTANCE.md](ACCEPTANCE.md): the test that proves each clause.
 - [API.md](API.md): the JSON API people's screens and agents share.
-- [IMPORT.md](IMPORT.md): moving in from MaintainX.
+- [IMPORT.md](IMPORT.md): moving in from MaintainX, UpKeep or a spreadsheet.
 - Source code: [just-every/run-gasket](https://github.com/just-every/run-gasket).
 - Website: [run-gasket.com](https://run-gasket.com).
 

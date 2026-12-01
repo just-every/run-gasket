@@ -49,6 +49,7 @@ const ERRORS: Record<string, string> = {
   proposal_stale: 'the records changed after this proposal was prepared. Ask for a new one.',
   reviewed_fingerprint_changed: 'the files changed since the dry run. Run the dry run again.',
   undo_blocked: 'later Gasket records depend on this move-in. Reverse them first.',
+  native_edit_conflict: 'an imported record was edited or has later dependencies. Inspect its reconciliation before retrying.',
   record_is_immutable: 'this record is kept as history and cannot be changed.',
   forbidden: 'your role does not allow this.',
   access_ended: 'this person no longer has access.',

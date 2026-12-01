@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "b2a638fee29d1bd5da7c47633dab83856c5f13aa69cc60106d94b0f8a6a9151c",
+      "sha256": "3e07f7da5527e451f8a612e33ca5fdb83513a675eca962e5fc1bda164d87b342",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f9e53326f3cc9f114ec600549c630747dcfb400193d1a2e23c8d53d7d19ca439",
+      "sha256": "259d22ce213efbe8f40ce0a0c5d05078b5aa4237456cd4f9b52e44b9714fd740",
       "executable": false
     },
     "DEMO.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "4e0c63ffeed00e29ad19daee80a2a006d45b32afe7a5825827c3f9934028cec1",
+      "sha256": "4ef3522a3742d2dede1b1da125859c3e4233fa7d15b2a3bbb1926d98d6b4d993",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -276,7 +276,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "455c0fc144932b63b518cbc41d1531b8af81cf5a9bd62094911d38ade96db94e",
+      "sha256": "8d811c12c2aa561db3c6ece55226d7e9b1c16e109491241a9a801dd90ff388b6",
       "executable": false
     },
     "docs/parts-and-assets.md": {
@@ -312,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "c3adaeea111fd47f90925011cc9dbbf9f14fa6cda1a96f4091984134cf364c14",
+      "sha256": "fcfc86bb095c28d71418d71298dbb0aa83bc2c8dff3d9c2848ba9423c4948332",
       "executable": false
     },
     "LICENSE": {
@@ -1072,7 +1072,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "bde8297119769af72d9fafc078a7415869e6dd141156a3c58e350b23a0f94174",
+      "sha256": "ba24273e99ababcef2c6099e6d67a6244bd95b70431aa296230b3d5a46ee03c3",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1800,15 +1800,15 @@
       "executable": false
     },
     "src/gasket/movein/generic-native.ts": {
-      "sha256": "c2a91a2482c74c6e44bb6e9566bddbb36c4f02488475ba404cccb51fdfb9ac9a",
+      "sha256": "e14bc3fcb346e6aa0ded788b21ad649e103fcc603bbc12a458a14ef146ea6aad",
       "executable": false
     },
     "src/gasket/movein/generic-target.ts": {
-      "sha256": "4fb0f4526e2285ae76924d9cc1ecdeb28dccf6cba11126f29b72fcf744021963",
+      "sha256": "976b0b7a1a8e7afe3a33d557f7da7bd2506dafe8c3b06a851f7d17ab0517fad0",
       "executable": false
     },
     "src/gasket/movein/generic.ts": {
-      "sha256": "995c5762109152605f246ff8bd9c8d4a773a9faf8f66946c55952aacc1cdabf4",
+      "sha256": "943af1c4dcac0c6d765d573a323de17bce901ecdff215e868a7fc94d7a256e39",
       "executable": false
     },
     "src/gasket/movein/limble.ts": {
@@ -1833,6 +1833,14 @@
     },
     "src/gasket/movein/target.ts": {
       "sha256": "ee8b5d98c39e7766c91887e1e2fb23a450b4abc6910e7050cec422a6ab39a3a3",
+      "executable": false
+    },
+    "src/gasket/movein/upkeep-assets.ts": {
+      "sha256": "cd3f5011344e85ce2155ab92ae791748b7d601be39424d301bd87d1039d00a18",
+      "executable": false
+    },
+    "src/gasket/movein/upkeep-native.ts": {
+      "sha256": "ce4df2a9bef370c2d3a6b062162976252b78a87db6dda027e76b85a3fe0604e4",
       "executable": false
     },
     "src/gasket/nested.ts": {
@@ -2176,7 +2184,7 @@
       "executable": false
     },
     "src/gasket/ui/assets.ts": {
-      "sha256": "b3ebfffa91b6a922a697ffc90fc8383baabc618c64ff244c95c85d3f9da5acc0",
+      "sha256": "326701b06c074ee7e97a7ffe09848b882bf8751cb3cce3a2e2d5ed658dcda76a",
       "executable": false
     },
     "src/gasket/ui/automation.ts": {
@@ -2256,11 +2264,11 @@
       "executable": false
     },
     "src/gasket/ui/generic-movein.ts": {
-      "sha256": "bd500550f69a86bd97ea1a00cee38655d9cdb3a2c5e7ca1e9afffe06b60d1d9c",
+      "sha256": "6d93a7f22b322c3797b8afdf0a202687e2d8813964f61416ec5ae2864653d880",
       "executable": false
     },
     "src/gasket/ui/html.ts": {
-      "sha256": "557fc0d134e0489308e985057786b96d2e53f668e225f0a342907915faa79740",
+      "sha256": "59655fd1f75a586469bfd5969c6e98f403d2b5fdef75529534f34739de9dd5ab",
       "executable": false
     },
     "src/gasket/ui/icons.ts": {
@@ -2296,7 +2304,7 @@
       "executable": false
     },
     "src/gasket/ui/movein.ts": {
-      "sha256": "c6f056af74b6c9ad493cd2474ac0f6ded45cf7928087c0b3415d81a19c125ab2",
+      "sha256": "2ce0365476483c39e62050243c94cb4473eb5f5f0476f48f0d9feade7dc2577c",
       "executable": false
     },
     "src/gasket/ui/nested.ts": {
@@ -2396,7 +2404,7 @@
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "8587b2b06e068f075eb5110cbc5618aacad3cb583e0546a0938f39966ec791fa",
+      "sha256": "a0509356be19972a5fed3569ffacc39b4a6e9c98004e37289d3a4ca3dfe30939",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -4883,8 +4891,12 @@
       "sha256": "909bf0e4ec2473314b56b80d218839867d28c72d6ee05d806b7f4a9f56c608ec",
       "executable": false
     },
+    "tests/gasket/fixtures/upkeep-assets.csv": {
+      "sha256": "df9709015b622aff915af55fe81270ca89c96e10f409f1e88e5ec74178fd8190",
+      "executable": false
+    },
     "tests/gasket/flows.mjs": {
-      "sha256": "b31944a9e81773ba913a30d98964fa32a753ce96da3175e6130b2245ca1cb1cd",
+      "sha256": "204b952a144d1c438a2c14ab9e1707f06ba4128a4c87ebadebe66487194410cf",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -5097,6 +5109,10 @@
     },
     "tests/gasket/spend.mjs": {
       "sha256": "2e9d75522cb3f28e9d512f6416d019be4d1e84719691b22b9716b5ab60e447fd",
+      "executable": false
+    },
+    "tests/gasket/upkeep-import.mjs": {
+      "sha256": "4d7e717a15c9a4092ecdb17051e075705df111ebc7ba988ec0f2149aaa9a9b8c",
       "executable": false
     },
     "tests/gasket/vendor-follow-up-browser.mjs": {
