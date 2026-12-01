@@ -1757,7 +1757,7 @@ Core · target · **partial**
 2. Reconcile identities, work steps, PM recurrence, hours, costs and attachment digests; list missing source entitlements and prevent incomplete cutover.
 
 **Evidence.** `src/gasket/movein/fiix-assets.ts`; `tests/gasket/fiix-import.mjs`
-**Gap.** The reviewed asset-list CSV imports equipment identity and location with row-level rejections, replay and undo. Hierarchy, other records, files and historical reconciliation remain open.
+**Gap.** The v5 equipment CSV imports identity, location and explicit parent codes with field-level attention, row rejections, original CSV custody, checkpoints, replay and dependency-blocked undo. Hierarchy absent from the page CSV, broader v5/v6 entity and report mapping, database/file imports and full cutover reconciliation remain open.
 
 #### MIG-005 — Limble complete maintenance migration
 

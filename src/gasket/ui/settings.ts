@@ -65,7 +65,7 @@ export async function auditRecords(env: Bindings) {
     all(env, 'SELECT w.id, w.number, COALESCE(a.name, w.location) AS name FROM gk_work_orders w LEFT JOIN gk_assets a ON a.id = w.asset_id'), all(env, 'SELECT id, tag, name FROM gk_assets'),
     all(env, 'SELECT id, number, name FROM gk_parts'), all(env, 'SELECT id, name FROM gk_members'), all(env, 'SELECT id, name FROM gk_checklists'),
     all(env, 'SELECT id, title FROM gk_schedules'), all(env, 'SELECT id, kind FROM gk_all_proposals'),
-    all(env, 'SELECT m.id, m.name, a.id AS asset, a.tag FROM gk_meters m JOIN gk_assets a ON a.id = m.asset_id'), all(env, 'SELECT id FROM ik_jobs'), all(env, 'SELECT id, name FROM gk_teams'), all(env, 'SELECT id, name FROM gk_suppliers'), all(env, 'SELECT id, number FROM gk_requisitions'), all(env, 'SELECT id, code, name FROM gk_cost_centers'), all(env, 'SELECT id, name FROM gk_sites')])
+    all(env, 'SELECT m.id, m.name, a.id AS asset, a.tag FROM gk_meters m JOIN gk_assets a ON a.id = m.asset_id'), all(env, 'SELECT id, namespace FROM ik_jobs'), all(env, 'SELECT id, name FROM gk_teams'), all(env, 'SELECT id, name FROM gk_suppliers'), all(env, 'SELECT id, number FROM gk_requisitions'), all(env, 'SELECT id, code, name FROM gk_cost_centers'), all(env, 'SELECT id, name FROM gk_sites')])
   const link = (href: string, label: string) => h`<a href="${href}">${label}</a>`
   return new Map<string, Html>([
     ['site', link('/app/site', 'The site')],
@@ -84,7 +84,7 @@ export async function auditRecords(env: Bindings) {
     ...schedules.map(row => [row.id, link('/app/schedules', `Schedule: ${row.title}`)] as const),
     ...proposals.map(row => [row.id, link('/app/proposals', `Proposal: ${PROPOSAL[row.kind] ?? 'agent proposal'}`)] as const),
     ...meters.map(row => [row.id, link(`/app/assets/${row.asset}`, `${row.name} meter on ${row.tag}`)] as const),
-    ...imports.map(row => [row.id, link('/app/move-in', 'MaintainX move-in')] as const),
+    ...imports.map(row => [row.id, row.namespace === 'fiix' ? link(`/app/move-in/fiix/${row.id}`, 'Fiix move-in') : link('/app/move-in', 'MaintainX move-in')] as const),
   ])
 }
 
@@ -97,7 +97,8 @@ export async function auditPage(env: Bindings, actor: Actor, url: URL) {
     <div class="gk-actions"><button type="submit" class="gk-secondary">Search</button><a class="gk-button gk-secondary" href="/app/audit.csv${filters.size ? `?${filters}` : ''}">Download CSV</a></div></form>`
   const older = next ? h`<p><a class="gk-more-rows" href="/app/audit?${new URLSearchParams([...filters, ['before', String(next)]])}">Older changes</a></p>` : ''
   return page(env, 'Audit trail', actor, h`<h1>Audit trail</h1><p class="gk-lede">Every change, newest first, with who made it and on what authority. The download holds every matching change.</p>${search}${table(['When', 'Who', 'Action', 'Record'], rows.map(row => [showInstant(row.at, actor.zone), h`${row.actor_name ?? '—'}<span class="gk-sub gk-audit-authority">${row.authority}</span>`,
-    ACTIONS[row.action] ?? 'Changed a record', records.get(row.subject) ?? h`<span class="gk-muted">A deleted record</span>`]), 'Audit trail', { wrap: [1, 2, 3] })}${older}`, { url })
+    row.action === 'import.apply' && JSON.parse(row.detail).kit === 'fiix' ? 'Moved in from Fiix' : ACTIONS[row.action] ?? 'Changed a record',
+    records.get(row.subject) ?? h`<span class="gk-muted">A deleted record</span>`]), 'Audit trail', { wrap: [1, 2, 3] })}${older}`, { url })
 }
 
 export async function morePage(env: Bindings, actor: Actor, url: URL) {

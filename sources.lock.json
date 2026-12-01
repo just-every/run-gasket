@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5f29b68f521db51f16799ae6adcdcd22937ed6e215651e40d4d3409c0037fc4e",
+      "sha256": "931edf78bc193513ffe280a6e9b9a57be742acad8a4f94d488532ea2afd1a9e1",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9be1ce03f2ee993814db4ede7187fa52ac840743e6890a7c7b3d417636b882f9",
+      "sha256": "39f656442fb1186ef9d1fb5915884b05fc07ef788fcd6b6432bfaf215907401c",
       "executable": false
     },
     "DEMO.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "8939a370b1b4a646554684bbf05e7f83cf6706a2a1df34e73d581314fb1e7af1",
+      "sha256": "fd970105d1372c62a87739d91a2716c85b1c0e7420327c56977e7420a8bb1e4f",
       "executable": false
     },
     "LICENSE": {
@@ -1676,7 +1676,7 @@
       "executable": false
     },
     "src/gasket/doors.ts": {
-      "sha256": "ca7b3097c3c3790b42774cbdabd29c32e65ca76498eaa002eaa453c343433727",
+      "sha256": "d1451ab899476c769797547d441307859e188fb2985dd892ff2701a109447b6e",
       "executable": false
     },
     "src/gasket/exceptions.ts": {
@@ -1700,7 +1700,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "6ae21bf24e7f0e1ea61c6e4cfe2e7d91bfec63381ad9731d54ede47c8bba618d",
+      "sha256": "7827dc2d3756a3283d6ce4c2894d291d410055ada3cd7287f12b1f75484a3ad9",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -1772,7 +1772,7 @@
       "executable": false
     },
     "src/gasket/movein/csv.ts": {
-      "sha256": "6db57e21d5e35269e23a917739fdd0ba871343ab5d941de236a3b3343782b3d2",
+      "sha256": "f39a622717bed9d5d29f6d4788cc3ae696bea5059c84a464884bd198d3c4a02f",
       "executable": false
     },
     "src/gasket/movein/custom-target.ts": {
@@ -1780,7 +1780,11 @@
       "executable": false
     },
     "src/gasket/movein/fiix-assets.ts": {
-      "sha256": "20016df79db265142b618ee9d0d9845e39e7467e44c72f0c18f02b4c9e89808d",
+      "sha256": "e906a1af46b5f4068bd140a9d72e2d81fd604799e709bd2b35304d4e4c1be16e",
+      "executable": false
+    },
+    "src/gasket/movein/fiix-hierarchy.ts": {
+      "sha256": "34316d411ec9a6c5473d1e237d30909af8c5009b6fc116e3ab31931918d9f530",
       "executable": false
     },
     "src/gasket/movein/generic-extra-native.ts": {
@@ -1824,7 +1828,7 @@
       "executable": false
     },
     "src/gasket/movein/target.ts": {
-      "sha256": "969512004d92b08ee94da4893ac66d8925f2785a9f4334c26aa956eb00a3ebd2",
+      "sha256": "ee8b5d98c39e7766c91887e1e2fb23a450b4abc6910e7050cec422a6ab39a3a3",
       "executable": false
     },
     "src/gasket/nested.ts": {
@@ -2248,7 +2252,7 @@
       "executable": false
     },
     "src/gasket/ui/fiix-movein.ts": {
-      "sha256": "240f08e1060bbbe14ef7b670f57a9ee977dfd2e65d3adc227d5956dfb4ffc71d",
+      "sha256": "b9cf1b6575366e76355790e21e316948262edf0e8d02d9e552eba6471eaa4379",
       "executable": false
     },
     "src/gasket/ui/generic-movein.ts": {
@@ -2256,7 +2260,7 @@
       "executable": false
     },
     "src/gasket/ui/html.ts": {
-      "sha256": "557fc0d134e0489308e985057786b96d2e53f668e225f0a342907915faa79740",
+      "sha256": "83d5d33ad3e1607b9617be31cf9534ffb66e87de0ebfb085db7214b601704555",
       "executable": false
     },
     "src/gasket/ui/icons.ts": {
@@ -2384,7 +2388,7 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "c73ad828b1a5d2786c9c689ff79a19eb35dfa4fae5c2a9b3849688def21408d6",
+      "sha256": "bcee6bc116e32a76719f96c8530c42c180da4c5555ca0e66ba81e659e3cf5757",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
@@ -4864,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/fiix-import.mjs": {
-      "sha256": "99691de02c59e94f6f093600c98b612317ec8d41a76eb5c9964f012233f54dbf",
+      "sha256": "cb67e144e737e812dd6118b0a641b2881a812b59ebdcb248e5ad363f7e4f6175",
       "executable": false
     },
     "tests/gasket/fixtures.mjs": {
