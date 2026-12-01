@@ -2,7 +2,7 @@
 import { operatorAuth, type Bindings } from '../auth.server'
 import { localDevelopment, operatorMail } from '../mail.server.mjs'
 import type { Actor } from './actor'
-import { ACTIVE_REPAIR_WORK, repairAuthority, repairByWork } from './contractor-repairs'
+import { repairAuthority, repairByWork } from './contractor-repairs'
 import { commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { isLocalTime, localNow, zonedInstant } from './dates'
 import type { Input } from './input'
@@ -12,8 +12,9 @@ import { esc } from './ui/html'
 
 export const contractorPath = (id: string) => `/contractor-repairs/${id}`
 export const localContractorDelivery = (env: Bindings) => localDevelopment(env) || env.RER_DEMO === '1'
+// A closed internal order can still have external evidence and billing outstanding.
 export const allowContractorGrant = (repair: Row) => ['approved', 'returned'].includes(repair.state)
-  && ['open','in_progress','returned','submitted'].includes(repair.work_status)
+  && repair.work_status !== 'cancelled'
   && repair.access_ends > now()
 const encoder = new TextEncoder()
 const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
@@ -56,7 +57,7 @@ export async function grantContractorAccess(env: Bindings, actor: Actor, input: 
   await commit(env, [authority,
     guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_contractor_repairs r JOIN gk_work_orders w ON w.id=r.work_order_id
       JOIN gk_assets a ON a.id=w.asset_id JOIN gk_suppliers s ON s.id=r.supplier_id
-      WHERE r.id=? AND r.revision=? AND r.state IN ('approved','returned') AND w.status IN ${ACTIVE_REPAIR_WORK}
+      WHERE r.id=? AND r.revision=? AND r.state IN ('approved','returned') AND w.status<>'cancelled'
       AND a.retired_at IS NULL AND s.active=1 AND lower(s.email)=r.recipient)
       AND (SELECT id FROM gk_contractor_repair_grants WHERE repair_id=?) IS ?`, repair.id, repair.revision, repair.id, repair.grant_id),
     guard(env, 'contractor_recipient_is_member', 'NOT EXISTS(SELECT 1 FROM gk_members WHERE lower(email)=?)', repair.recipient),
@@ -66,14 +67,15 @@ export async function grantContractorAccess(env: Bindings, actor: Actor, input: 
     repair.id, id, expires, actor.id, instant, local ? 'local' : 'pending'),
   ], { actor: actor.id, action: 'contractor.grant', subject: work, detail: { repair: repair.id, grant: id, expires } })
   if (local) return { id: repair.id, grant: id, delivery: 'local', expires }
-  let delivery = 'failed'
+  let delivery: 'pending' | 'sent' | 'failed' = 'pending'
   try {
     const link = await accessLink(env, repair.id, id, expires)
     const text = `Use this one-time link for the approved external repair (quote ${repair.quote_reference}). Open it in the browser you will use to submit your work.\n\n${link}`
     const result = await sender!.send({ deliveryId: id, from: from!, to: [repair.recipient], subject: 'Gasket external repair access',
       text, html: `<p>${esc(text.split('\n')[0])}</p><p><a href="${esc(link)}">Open repair</a></p>`, headers: {} })
     if (result.status === 'accepted') delivery = 'sent'
-  } catch { /* A failed or unconfirmed delivery leaves the grant unusable. */ }
+    if (result.status === 'rejected' || result.status === 'rate_limited') delivery = 'failed'
+  } catch { /* The provider may have received the message, so keep delivery unconfirmed. */ }
   await commit(env, [
     guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_contractor_repair_grants WHERE repair_id=? AND id=?)', repair.id, id),
     stmt(env, 'UPDATE gk_contractor_repair_grants SET delivery=? WHERE repair_id=? AND id=?', delivery, repair.id, id),
@@ -85,7 +87,7 @@ const available = `FROM gk_contractor_repair_grants g JOIN gk_contractor_repairs
   JOIN gk_work_orders w ON w.id=r.work_order_id JOIN gk_assets a ON a.id=w.asset_id JOIN gk_suppliers s ON s.id=r.supplier_id
   WHERE r.id=? AND g.delivery IN ('sent','local') AND r.access_starts<=? AND g.expires_at>?
     AND r.access_ends>? AND r.qualification_until>? AND r.insurance_until>?
-    AND r.state IN ('approved','returned','submitted') AND w.status IN ${ACTIVE_REPAIR_WORK}
+    AND r.state IN ('approved','returned','submitted') AND w.status<>'cancelled'
     AND a.retired_at IS NULL AND s.active=1 AND lower(s.email)=r.recipient
     AND EXISTS(SELECT 1 FROM gk_sites WHERE id='primary' AND state='active')
     AND NOT EXISTS(SELECT 1 FROM gk_members m WHERE lower(m.email)=r.recipient)`

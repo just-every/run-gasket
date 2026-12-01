@@ -1,10 +1,78 @@
 // BUY-007: pump rebuild through the Work, Purchasing, email and contractor doors.
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { chromium } from '@playwright/test'
 import { harness } from './harness.mjs'
+import { installation } from './installation.mjs'
 import { png } from './fixtures.mjs'
 import { zone } from './clock.mjs'
 import { zonedInstant } from '../../src/gasket/dates.ts'
+
+async function submitIncompleteInBrowser(link, packet) {
+  const browser = await chromium.launch({
+    headless: true, executablePath: process.env.GASKET_CHROMIUM || undefined, args: ['--no-sandbox'],
+  })
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    const entry = await page.goto(link.href).catch(() => assert.fail('Could not navigate to the contractor invitation'))
+    assert.equal(entry.status(), 200)
+    const open = page.waitForResponse(response => response.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Open repair' }).click()
+    assert.equal((await open).status(), 303, 'the browser can redeem the emailed invitation')
+    const session = (await context.cookies()).find(cookie => cookie.name === 'gasket-contractor-repair')
+    assert.ok(session?.httpOnly && session.secure, 'the scoped browser session is secure')
+    await page.getByLabel('Minutes worked').fill(packet.minutes)
+    await page.getByLabel('Materials used').fill(packet.materials)
+    await page.getByLabel('Invoice reference').fill(packet.reference)
+    await page.getByLabel('Invoice total (USD)').fill(packet.amount)
+    const submit = page.waitForResponse(response => response.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Submit for review' }).click()
+    assert.equal((await submit).status(), 303, 'the browser can submit the repair')
+    await page.getByRole('status').filter({ hasText: 'Submission saved for supervisor review' }).waitFor()
+    return `${session.name}=${session.value}`
+  } finally { await browser.close() }
+}
+
+async function archivedRepairRows(client, filename) {
+  const archive = join(client.root, 'exports', filename)
+  await client.rer('export', '--output', archive)
+  const bytes = await readFile(archive, 'utf8')
+  const [manifest, ...records] = bytes.trim().split('\n').map(line => JSON.parse(line))
+  const tables = ['gk_contractor_repairs', 'gk_contractor_repair_submissions', 'gk_contractor_invoices']
+  assert.ok(!manifest.tables.some(table => table.name === 'gk_contractor_repair_grants'))
+  const rows = Object.fromEntries(tables.map(table => [table, []]))
+  for (const item of records.flatMap(record => record.items ?? [])) {
+    if (item.kind === 'row' && Object.hasOwn(rows, item.table)) rows[item.table].push(item.row)
+  }
+  for (const entries of Object.values(rows)) entries.sort((a, b) => a.id.localeCompare(b.id))
+  return { archive, rows }
+}
+
+async function restoreRepairs(h, instant, unusedLink, sessionPath, foreignSession, { asset, work, evidence, history }) {
+  const target = await installation()
+  try {
+    await h.stop()
+    const source = await archivedRepairRows(h.installation, 'repairs.rer')
+    assert.deepEqual(Object.values(source.rows).map(rows => rows.length), [3, 3, 1])
+    await target.rer('import', '--input', source.archive, '--yes')
+    const restored = await harness({ vars: h.vars, installation: target, clockInstant: instant })
+    try {
+      assert.equal((await restored.raw(unusedLink.pathname + unusedLink.search)).status, 403, 'a live source link is never restored')
+      assert.equal((await restored.raw(sessionPath, { cookie: foreignSession })).status, 403, 'a live source session is never restored')
+      const signed = await restored.signIn(h.vars.OWNER_EMAIL)
+      assert.deepEqual((await restored.api(`assets/${asset}/history`, signed)).events, history)
+      const download = await restored.raw(`/app/contractor-evidence/${evidence}`, { cookie: signed })
+      assert.equal(download.status, 200)
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()), png)
+      const page = await restored.raw(`/app/work/${work}`, { cookie: signed })
+      assert.match(await page.text(), /Earlier submission[\s\S]+1,290/)
+    } finally { await restored.close() }
+    assert.deepEqual((await archivedRepairRows(target, 'restored.rer')).rows, source.rows, 'every exported repair field reconciles after restore')
+  } finally { await target.remove() }
+}
 
 export async function contractorRepairJourney() {
   const start = zonedInstant(zone, '2026-12-03T12:00')
@@ -60,16 +128,20 @@ export async function contractorRepairJourney() {
     const failed = await h.api('contractor.grant', lead, grant)
     assert.equal(failed.delivery, 'failed')
     assert.match(await html(workPage, lead), /Email failed/)
-    h.setMailOutcome('accepted')
     assert.equal((await h.api('contractor.grant', lead, grant, 409)).error, 'stale')
-    await h.submit('contractor.grant', owner, { ...grant, priorGrant: failed.grant }, workPage)
+    h.setMailOutcome('uncertain')
+    const unconfirmed = await h.api('contractor.grant', lead, { ...grant, priorGrant: failed.grant })
+    assert.equal(unconfirmed.delivery, 'pending')
+    assert.match(await html(workPage, lead), /Email delivery unconfirmed/)
+    h.setMailOutcome('accepted')
+    await h.submit('contractor.grant', owner, { ...grant, priorGrant: unconfirmed.grant }, workPage)
     assert.match(await html(workPage, lead), /Link sent/)
     const latestLink = quote => {
       const mail = h.mails.findLast(message => message.to.includes(supplierEmail) && message.text.includes(quote))
       return new URL(mail.text.match(/https:\/\/\S+/)[0])
     }
     const link = latestLink('PUMP-Q-304')
-    assert.equal((await h.api('contractor.grant', lead, { ...grant, workOrder: other })).delivery, 'sent')
+    assert.equal((await h.api('contractor.grant', lead, { ...grant, workOrder: other, grantExpires: '2026-12-03T14:00' })).delivery, 'sent')
     const base = link.pathname.replace(/\/enter$/, '')
     const entry = link.pathname + link.search
     const form = new URLSearchParams({ proof: link.searchParams.get('proof') })
@@ -77,10 +149,8 @@ export async function contractorRepairJourney() {
     await h.setClockInstant(start + 6 * 60_000)
     assert.equal((await h.raw(entry)).status, 200)
     assert.equal((await h.raw(base)).status, 403, 'a link preview does not create a contractor session')
-    const opened = await h.raw(link.pathname, { form })
-    assert.equal(opened.status, 303)
-    assert.equal(opened.headers.get('location'), base)
-    const contractor = opened.headers.getSetCookie()[0].split(';')[0]
+    const packet = { minutes: '180', materials: '2 sealed bearings, 1 mechanical seal', reference: 'PUMP-INV-501', amount: '1250.00' }
+    const contractor = await submitIncompleteInBrowser(link, packet)
     assert.equal((await h.raw(link.pathname, { form })).status, 403, 'the one-time link is spent')
     const portal = await html(base, contractor)
     assert.match(portal, /alignment and pressure test/)
@@ -91,15 +161,14 @@ export async function contractorRepairJourney() {
     assert.equal((await h.raw(otherLink.pathname, { form })).status, 403, 'this job’s one-time link cannot open the other job')
     assert.equal((await h.raw(otherPath, { cookie: contractor })).status, 403)
     assert.equal((await h.raw(otherPath, { cookie: contractor, body: { revision: 1 } })).status, 403)
+    assert.equal((await h.raw(base, { cookie: contractor, headers: { 'x-gasket-site': 'another-company' } })).status, 403)
     assert.equal((await h.raw(`/api/gasket/work/${work}`, { cookie: contractor })).status, 401)
     assert.equal((await h.raw(`/api/gasket/assets/${asset}/history`, { cookie: contractor })).status, 401)
     assert.equal((await h.raw('/api/gasket/contractor.review', { cookie: contractor, body: { workOrder: work, revision: 1, decision: 'accept' } })).status, 401)
 
     const review = (revision, decision, reason, cookie = supervisor, status = 200) =>
       h.api('contractor.review', cookie, { workOrder: work, revision, decision, ...(reason ? { reason } : {}) }, status)
-    const packet = { minutes: '180', materials: '2 sealed bearings, 1 mechanical seal', reference: 'PUMP-INV-501', amount: '1250.00' }
     const submit = (cookie, data) => h.raw(base, { cookie, form: new URLSearchParams(data) })
-    assert.equal((await submit(contractor, { ...packet, revision: '1' })).status, 303)
     assert.equal((await review(2, 'accept', undefined, owner, 403)).error, 'own_work', 'the grant issuer cannot accept')
     assert.equal((await review(2, 'accept', undefined, supervisor, 409)).error, 'contractor_evidence_incomplete')
     assert.equal((await h.api('labor.invoice', owner, { workOrder: work, contractor: 'Lake Pump Service', note: 'Bypass', ...packet }, 409)).error, 'external_repair_requires_acceptance')
@@ -107,6 +176,12 @@ export async function contractorRepairJourney() {
     assert.equal((await history()).events.filter(event => event.kind === 'contractor_invoice').length, 0)
     await h.submit('contractor.review', supervisor, { workOrder: work, revision: '2', decision: 'return', reason: 'Include alignment and pressure test results.' }, workPage)
     assert.match(await html(base, contractor), /Include alignment and pressure test results/)
+    const maintainerId = (await h.api('me', maintainer)).id
+    await h.api('workorder.assign', lead, { workOrder: work, assignee: maintainerId })
+    await h.api('workorder.submit', maintainer, { workOrder: work, version: (await h.api(`work/${work}`, maintainer)).version })
+    await h.api('workorder.review', supervisor, { workOrder: work, version: (await h.api(`work/${work}`, supervisor)).version, decision: 'approve' })
+    assert.equal((await h.api(`work/${work}`, lead)).status, 'closed')
+    assert.match(await html(base, contractor), /Include alignment and pressure test results/, 'internal closure leaves scoped external corrections available')
     await h.setClockInstant(start + 15 * 60_000)
     assert.equal((await h.raw(base, { cookie: contractor })).status, 403, 'an active session ends at the grant expiry')
     assert.equal((await submit(contractor, { ...packet, revision: '3' })).status, 403)
@@ -152,6 +227,18 @@ export async function contractorRepairJourney() {
     assert.ok(assetPage.includes('Matched contractor invoice PUMP-INV-501'), 'the asset History table shows the matched invoice')
     assert.match(await html('/app/purchasing', lead), /Invoice matched and posted/)
     assert.equal((await h.raw(base, { cookie: active })).status, 403)
+    const otherSession = await h.raw(otherLink.pathname, { form: new URLSearchParams({ proof: otherLink.searchParams.get('proof') }) })
+    assert.equal(otherSession.status, 303)
+    const foreignSession = otherSession.headers.getSetCookie()[0].split(';')[0]
+    assert.equal((await h.raw(otherPath, { cookie: foreignSession })).status, 200)
+    const extra = await createWork('Check the backup pump')
+    await approve({ ...approved, workOrder: extra, quote: 'EXTRA-Q', scope: 'Check the backup pump' })
+    await h.api('contractor.grant', lead, { ...grant, workOrder: extra, grantExpires: '2026-12-03T14:00' })
+    const unusedLink = latestLink('EXTRA-Q')
+    assert.equal((await h.raw(unusedLink.pathname + unusedLink.search)).status, 200)
+    await restoreRepairs(h, start + 15 * 60_000, unusedLink, otherPath, foreignSession, {
+      asset, work, evidence, history: (await h.api(`assets/${asset}/history`, owner)).events,
+    })
   } finally { await h.close() }
 }
 

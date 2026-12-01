@@ -211,11 +211,13 @@ async function contractorResponse(env: Bindings, request: Request, url: URL, rep
   const base = contractorPath(repair)
   const render = async (response: Response | Promise<Response>) => {
     const original = await response, headers = new Headers(original.headers)
-    headers.set('referrer-policy', 'no-referrer')
+    // Omit the invitation path and proof while preserving Origin on browser form posts.
+    headers.set('referrer-policy', 'strict-origin')
     return new Response(request.method === 'HEAD' ? null : original.body, { status: original.status, headers })
   }
   try {
     if (!['GET', 'HEAD', 'POST'].includes(request.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, POST' } })
+    if ((request.headers.get('x-gasket-site') ?? 'primary') !== 'primary') throw new GasketError('contractor_access_denied', 403)
     const posting = request.method === 'POST'
     if (posting && (request.headers.get('origin') !== env.AUTH_ORIGIN || evidence)) throw new GasketError('forbidden', 403)
     if (action === 'enter') {
@@ -314,7 +316,9 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
       if (result instanceof Response) { await finishSave(env, id, 'saved'); return result }
       const destination = returnTo.replace('{id}', encodeURIComponent(result?.id ?? ''))
       const grantNotice = result?.delivery === 'sent' ? 'Contractor access emailed.' : result?.delivery === 'local'
-        ? 'Local contractor link ready.' : 'Email delivery failed. Create a replacement link to try again.'
+        ? 'Local contractor link ready.' : result?.delivery === 'pending'
+        ? 'Email delivery is unconfirmed. Create a replacement link to try again.'
+        : 'Email delivery failed. Create a replacement link to try again.'
       const notice = name === 'contractor.grant' ? grantNotice : name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
       await finishSave(env, id, 'saved', destination)
       if (enhanced) return json({ saved: true, destination, notice, receipt })

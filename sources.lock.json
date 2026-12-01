@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c045688597ddc9b2fd12fea88388e039644f202f9b949ed9daf9e198aa24cfa1",
+      "sha256": "fd8f375a8fa1cbefcfa51bc221147c5d57c158b46b4019754e28c5f527710d66",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d1763d23cecc975f827dd4ea7733fc73eac4eeb819232b83f794398d06feadf1",
+      "sha256": "7965028ba4dbb860395702f41efe6cdc8647ffd741dcb4849ab82bb0ce07b6b2",
       "executable": false
     },
     "DEMO.md": {
@@ -1256,7 +1256,7 @@
       "executable": false
     },
     "scripts/installer/archive-policy.mjs": {
-      "sha256": "092cb6a22219bb2220de7e76e535c003bc1c88a28a3091455186f1a7b57f906b",
+      "sha256": "81abe959981e202cd58bdccb635e2861a14fc1495d0c4aa2a86c637f0191428e",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -1620,7 +1620,7 @@
       "executable": false
     },
     "src/gasket/contractor-access.ts": {
-      "sha256": "86158ebae68e9e784ad14aa920075b3500f1c56e2c487eb7413c5b5f7f49fc2b",
+      "sha256": "2a16a53390c5881d37a1142a39bea5203d99b1f574fc8d05db4ed389054e5316",
       "executable": false
     },
     "src/gasket/contractor-repairs.ts": {
@@ -1712,7 +1712,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "07098399fb479900b0c097ed3787b4cc68ac16f62667231e05c12a0ac16d2a69",
+      "sha256": "78e4e586bf80e25552d0cc37e0d4a1fd032cafb71f83bcdaa287331667933849",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -4868,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/contractor-repairs.mjs": {
-      "sha256": "40f3a2ea3ba342e3bdf007ffd8a9e6da414478800a9e914679651710495e1fcb",
+      "sha256": "693159ee3926a6b7ce89f5397a0adb2f7c12a5c48c96542fc1e95b67fd6c01a2",
       "executable": false
     },
     "tests/gasket/custom-fields.mjs": {
