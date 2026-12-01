@@ -73,8 +73,8 @@ health.
 
 In **Settings → Request portals**, create an authenticated portal with no
 required custom fields. Publish an asset target for each asset operators may
-report by email. Set the following optional Worker bindings through the
-self-owned deployment's private inputs:
+report by email. Supply the following optional Worker bindings in the
+self-owned deployment's environment or its private mode-0600 `--env-file`.
 
 | Binding | Value |
 | --- | --- |
@@ -105,13 +105,18 @@ a spool file with an HTTP client's binary mode, such as `curl --data-binary
 
 Operators send a new message from their work address with a subject such as
 `Asset: PUMP-22`, a plain-text description, and optional JPEG or PNG photos.
-Use the exact asset tag. The relay must preserve the original `Message-ID` when
-retrying. A `201` with a request number confirms intake and a `200` returns the
-same number for a replay. Retry temporary `5xx` failures with the same message.
+The signed-in portal lists the exact asset tags, and an asset's fault form
+fills the email subject for that asset. Preserve the original `Message-ID`
+when retrying. A `201` with a request number confirms intake. A replay from
+the same sender returns `200` with the same number while their access is
+active. Retry temporary `5xx` failures with the same message.
 For a permanent rejection, relay the reason and reference to the sender; after
 correcting it, the operator sends a new message. Owners and leads can see recent
 rejections under **Requests → Rejected fault emails**. The application accepts
 up to five photos, with 1.5 MB per photo, 3 MB combined and 4.5 MB on the wire.
+
+Installation archives retain requests, photos and relay outcomes. To enable
+email intake on a restored installation, supply its own relay bindings.
 
 ## Model runs
 

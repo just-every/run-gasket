@@ -1,10 +1,12 @@
 // Operator intake through the built Worker's HTTP doors; no direct DB writes.
 import assert from 'node:assert/strict'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 import { harness, file } from './harness.mjs'
+import { installation } from './installation.mjs'
 import { png } from './fixtures.mjs'
 import { draftPrivacy } from './request-draft-privacy.mjs'
 import { photoPrivacy, installationLimit, erasePrivateRequest } from './request-privacy.mjs'
@@ -51,10 +53,13 @@ export async function requestEmailJourney() {
   }
   try {
     await h.api('request.portal',cookie.owner,{portal:emailPortal,name:'Faults by email'})
-    await h.api('request.target',cookie.owner,{portal:emailPortal,kind:'asset',asset,name:'Assembly pump by email',publishConsent:true})
+    const target = (await h.api('request.target',cookie.owner,{portal:emailPortal,kind:'asset',asset,name:'Assembly pump by email',publishConsent:true})).id
     const portalPage = await (await h.raw(`/request/${emailPortal}`,{cookie:cookie.tech})).text()
     assert.ok(portalPage.includes(`href="mailto:${address}"`))
     assert.match(portalPage,/Asset: YOUR-TAG/)
+    assert.match(portalPage,/Assembly pump by email · PUMP-22/)
+    const scopedPortal = await (await h.raw(`/request/${emailPortal}?target=${target}`,{cookie:cookie.tech})).text()
+    assert.ok(scopedPortal.includes(`href="mailto:${address}?subject=Asset%3A%20PUMP-22"`))
 
     const messageId = randomUUID(), message = wire({id:messageId})
     assert.deepEqual(await deliver(message,{authenticated:false}),{status:401,body:{error:'relay_unauthorized'}})
@@ -85,6 +90,15 @@ export async function requestEmailJourney() {
     const page = await (await h.raw(`/app/requests/${entry.id}`,{cookie:cookie.lead})).text()
     assert.match(page,/Reported by email · Verified sender/)
     assert.ok(page.includes(`href="${path}"`))
+    const report = await h.api('request-report?group=email',cookie.lead)
+    assert.deepEqual(report.rows.map(row=>[row.id,row.group]),[[entry.id,'email']])
+    assert.equal((await h.api('request-report?group=signed-in',cookie.lead)).summary.total,0)
+    const reportCsv = await h.raw('/app/request-report.csv?group=email',{cookie:cookie.lead})
+    assert.equal(reportCsv.status,200)
+    assert.match(await reportCsv.text(),/,email,new,/)
+
+    const member = (await h.api('members',cookie.owner)).find(row=>row.email===sender)
+    assert.ok(member)
 
     const outsider = 'outsider@example.test'
     const unauthorized = await deliver(wire({from:outsider}),{verified:outsider})
@@ -112,7 +126,38 @@ export async function requestEmailJourney() {
     }
     assert.ok(!rejections.includes(outsider) && !rejections.includes('UNKNOWN-22'))
     assert.equal((await h.raw('/app/requests',{cookie:cookie.tech})).status,403)
-    console.log('REQ-006 relayed MIME, verified sender, exact asset mapping, concurrent replay, photo link and visible private rejections passed')
+
+    await h.api('access.end',cookie.owner,{member:member.id})
+    const revoked = await deliver(message)
+    assert.equal(revoked.status,403,'ended access also blocks replay of an accepted email')
+    assert.equal(revoked.body.error,'sender_not_authorized')
+    assert.equal(revoked.body.number,undefined)
+    assert.deepEqual(await deliver(message),revoked)
+    assert.equal((await h.api('requests',cookie.lead)).length,1)
+
+    await h.stop()
+    const archive = join(h.installation.root,'exports','request-email.rer')
+    await h.installation.rer('export','--output',archive)
+    const empty = await installation()
+    try {
+      await empty.rer('import','--input',archive,'--yes')
+      const restored = await harness({installation:empty})
+      try {
+        const owner = await restored.signIn(h.vars.OWNER_EMAIL)
+        assert.equal((await restored.raw('/setup',{cookie:owner,form:new URLSearchParams({confirm:'yes'})})).status,303)
+        const saved = await restored.api(`requests/${entry.id}`,owner)
+        assert.equal(saved.reported_by_email,1)
+        assert.equal(saved.contact,sender)
+        assert.deepEqual(saved.files,detail.files)
+        const restoredPhoto = await restored.raw(path,{cookie:owner})
+        assert.equal(restoredPhoto.status,200)
+        assert.deepEqual(Buffer.from(await restoredPhoto.arrayBuffer()),png)
+        const restoredQueue = await (await restored.raw('/app/requests',{cookie:owner})).text()
+        for(const refusal of [unauthorized,spoofed,unmapped,invalid,revoked]) assert.ok(restoredQueue.includes(refusal.body.reference))
+        assert.deepEqual(await (await restored.raw('/hooks/gasket/request-email',{method:'POST',form:message})).json(),{error:'email_intake_disabled'})
+      } finally {await restored.close()}
+    } finally {await empty.remove()}
+    console.log('REQ-006 relayed MIME, verified sender, exact asset mapping, concurrent replay, photo link, private rejections and archive restore passed')
   } finally {await h.close()}
 }
 

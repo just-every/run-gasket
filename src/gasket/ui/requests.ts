@@ -26,15 +26,20 @@ export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id
   if(!actor && p.mode==='authenticated') return new Response(null,{status:303,headers:{location:`/signin?returnTo=${encodeURIComponent(url.pathname+url.search)}`,'cache-control':'no-store'}})
   const targetId=url.searchParams.get('target') || ''
   const target=targetId?(await intake(env,actor,id,targetId)).target:null
-  const targets=actor?await all(env,`SELECT t.id,t.name FROM gk_request_targets t LEFT JOIN gk_assets a ON a.id=t.asset_id WHERE portal_id=? AND t.retired_at IS NULL AND a.retired_at IS NULL ORDER BY t.name`,id):[]
-  const email=actor && !p.fields.some((field:RequestField)=>field.required) ? requestEmailAddress(env,id) : undefined
+  const targets=actor?await all<{id:string;name:string;asset_tag:string|null}>(env,`SELECT t.id,t.name,a.tag AS asset_tag FROM gk_request_targets t LEFT JOIN gk_assets a ON a.id=t.asset_id WHERE portal_id=? AND t.retired_at IS NULL AND a.retired_at IS NULL ORDER BY t.name`,id):[]
+  const emailTargets=targets.filter(option=>option.asset_tag && !/[\r\n]/.test(option.asset_tag))
+  const scopedTag=target ? emailTargets.find(option=>option.id===target.id)?.asset_tag : null
+  const supportsEmail=target ? Boolean(scopedTag) : emailTargets.length>0
+  const email=actor && !actor.service && supportsEmail && !p.fields.some((field:RequestField)=>field.required) ? requestEmailAddress(env,id) : undefined
+  const subject=`Asset: ${scopedTag ?? t('emailAssetTag')}`
+  const mailto=email && `mailto:${email.split('@').map(encodeURIComponent).join('@')}${scopedTag ? `?subject=${encodeURIComponent(subject)}` : ''}`
   const submissionKey=newId()
   const body=h`<p><img src="/brand/mark.svg" width="40" height="40" alt="Gasket"></p><h1>${p.name}</h1>
     <nav aria-label="${t('language')}">${actor?h`<a href="/app/settings/language">${t('languageSettings')}</a>`:h`<a href="${languageLink(url,'en-US')}" lang="en-US">English (US)</a> · <a href="${languageLink(url,'es-US')}" lang="es-US">Español (EE. UU.)</a>`}</nav><p class="gk-lede">${t('report')}</p><p>${t('emergency')}</p>
     ${target?h`<h2>${target.name}</h2>`:h`<p>${t('published')}</p>`}
-    ${email?h`<p>You can also email <a href="mailto:${email}">${email}</a> from your work address. Use <strong>Asset: YOUR-TAG</strong> as the subject, describe the fault in plain text, and attach a JPEG or PNG photo.</p>`:''}
+    ${mailto?h`<p><a href="${mailto}">${email}</a> · ${t('reportByEmail',{subject})}</p>`:''}
     ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}" data-messages="${JSON.stringify(language.messages)}">
-      ${hidden('submissionKey',submissionKey)}<noscript><p>${t('noScript')} <a href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeAgain')}</p></noscript><p><a data-request-receipt href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeRepeat')}</p>${target?hidden('target',target.id):actor?select(t('asset'),'target',targets.map(t=>({value:t.id,label:t.name})),'',{blank:t('choose')}):field(t('code'),'target',{hint:t('codeHint')})}
+      ${hidden('submissionKey',submissionKey)}<noscript><p>${t('noScript')} <a href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeAgain')}</p></noscript><p><a data-request-receipt href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeRepeat')}</p>${target?hidden('target',target.id):actor?select(t('asset'),'target',targets.map(option=>({value:option.id,label:email && option.asset_tag ? `${option.name} · ${option.asset_tag}` : option.name})),'',{blank:t('choose')}):field(t('code'),'target',{hint:t('codeHint')})}
       ${area(t('description'),'description')}${select(t('urgency'),'urgency',[{value:'normal',label:t('normal')},{value:'high',label:t('high')},{value:'emergency',label:t('urgent')}],'normal')}
       ${field(t('contact'),'contact',{hint:t('contactHint')})}
       ${raw(fileField(t('photo'),'photo',{accept:'image/png,image/jpeg',hint:t('photoHint')}).html.replace('type="file"','type="file" capture="environment"'))}

@@ -6,7 +6,13 @@ import { cell } from './audit'
 import { addDays, isDate, today } from './dates'
 import { triager } from './requests'
 
-export const REQUEST_POLICY = 'Submission cohort uses inclusive site-local dates. Acknowledgment is the first assess, ask-details, approval, decline, abandonment or duplicate decision on that request. Resolution is independent approval closing linked corrective work; decline is a separate outcome. Means divide elapsed milliseconds by measured requests, never by all requests. All-request denominators retain untriaged, unanswered, declined and unresolved reports. Repeat faults are explicit duplicate links, not inferred similarity. Requester groups are signed-in intake or public unverified intake, never inferred from contact details. Abandonment is an explicit reasoned lead decision retaining the report; unanswered needs-details reports remain visible and are never inferred abandoned. Erased request timelines and requester identity are unavailable, never reconstructed; erased rows have their own requester group and are not inferred rejections. Current installation site only.'
+export const REQUEST_POLICY = 'Submission cohort uses inclusive site-local dates. Acknowledgment is the first assess, ask-details, approval, decline, abandonment or duplicate decision on that request. Resolution is independent approval closing linked corrective work; decline is a separate outcome. Means divide elapsed milliseconds by measured requests, never by all requests. All-request denominators retain untriaged, unanswered, declined and unresolved reports. Repeat faults are explicit duplicate links, not inferred similarity. Requester groups come from the retained intake source: signed-in intake, relay-verified email or public unverified intake. Abandonment is an explicit reasoned lead decision retaining the report; unanswered needs-details reports remain visible and are never inferred abandoned. Erased request timelines and requester identity are unavailable, never reconstructed; erased rows have their own requester group and are not inferred rejections. Current installation site only.'
+export const requesterGroups = [
+  {value:'signed-in',label:'Signed-in intake'},
+  {value:'email',label:'Relay-verified email'},
+  {value:'public',label:'Public unverified intake'},
+  {value:'erased',label:'Erased identity'},
+]
 const decisions = new Set(['assess','ask_details','approve','decline','abandon','duplicate'])
 export async function requestReport(env: Bindings, actor: Actor, url: URL) {
   triager(actor)
@@ -14,19 +20,22 @@ export async function requestReport(env: Bindings, actor: Actor, url: URL) {
   insist(isDate(from)&&isDate(to)&&from<=to,'invalid_date_range')
   const site=(await one(env,'SELECT name FROM gk_site WHERE singleton=1'))?.name ?? 'Current site'
   const filters={from,to,site:url.searchParams.get('site')||'',asset:url.searchParams.get('asset')||'',group:url.searchParams.get('group')||'',status:url.searchParams.get('status')||''}
-  insist(!filters.group || ['signed-in','public','erased'].includes(filters.group),'invalid_request_group')
+  insist(!filters.group || requesterGroups.some(group=>group.value===filters.group),'invalid_request_group')
   // No list cap: every retained request in the cohort contributes once.
-  const sources=await all(env,`SELECT r.id,r.number,r.asset_id,r.target_id,r.requester_id,r.created_at,r.status,r.duplicate_of,r.work_order_id,r.erased_at,
+  const sources=await all(env,`SELECT r.id,r.number,r.asset_id,r.target_id,r.created_at,r.status,r.duplicate_of,r.work_order_id,r.erased_at,
+    CASE WHEN r.erased_at IS NOT NULL THEN 'erased'
+         WHEN EXISTS(SELECT 1 FROM gk_request_email_deliveries e WHERE e.request_id=r.id) THEN 'email'
+         WHEN r.requester_id IS NOT NULL THEN 'signed-in' ELSE 'public' END AS requester_group,
     t.name AS target,a.tag AS asset_tag,w.status AS work_status,w.closed_at,w.number AS work_number
     FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id
     LEFT JOIN gk_work_orders w ON w.id=r.work_order_id ORDER BY r.created_at,r.number`)
   const events=await all(env,'SELECT request_id,seq,kind,text,at FROM gk_request_events ORDER BY seq')
-  const rows=sources.filter(r=>{const day=today(actor.zone,r.created_at),group=r.erased_at?'erased':r.requester_id?'signed-in':'public';return day>=from&&day<=to&&(!filters.site||filters.site===site)&&(!filters.asset||r.asset_id===filters.asset)&&(!filters.group||group===filters.group)&&(!filters.status||r.status===filters.status)}).map(r=>{
+  const rows=sources.filter(r=>{const day=today(actor.zone,r.created_at);return day>=from&&day<=to&&(!filters.site||filters.site===site)&&(!filters.asset||r.asset_id===filters.asset)&&(!filters.group||r.requester_group===filters.group)&&(!filters.status||r.status===filters.status)}).map(r=>{
     const timeline=events.filter(e=>e.request_id===r.id),ack=timeline.find(e=>decisions.has(e.kind))
     const converted=timeline.find(e=>e.kind==='work_created'),approval=timeline.find(e=>e.kind==='approve')??events.find(e=>e.request_id===r.duplicate_of&&e.kind==='approve'),decline=timeline.find(e=>e.kind==='decline')
     const abandonment=timeline.find(e=>e.kind==='abandon')
     const resolvedAt=r.work_status==='closed'?r.closed_at:null
-    return {id:r.id,number:r.number,site,asset:r.asset_id,assetTag:r.asset_tag,target:r.target,group:r.erased_at?'erased':r.requester_id?'signed-in':'public',status:r.status,createdAt:r.created_at,
+    return {id:r.id,number:r.number,site,asset:r.asset_id,assetTag:r.asset_tag,target:r.target,group:r.requester_group as string,status:r.status,createdAt:r.created_at,
       acknowledgedAt:ack?.at??null,acknowledgmentMs:ack?Math.max(0,ack.at-r.created_at):null,resolvedAt,resolutionMs:resolvedAt===null?null:Math.max(0,resolvedAt-r.created_at),
       duplicateOf:r.duplicate_of,work:r.work_order_id,workNumber:r.work_number,convertedAt:converted?.at??null,conversionReason:approval?.text??null,rejectionReason:decline?.text??null,abandonmentReason:abandonment?.text??null,
       erased:!!r.erased_at,sourceDoor:`/api/gasket/requests/${r.id}`,recordDoor:`/app/requests/${r.id}`,

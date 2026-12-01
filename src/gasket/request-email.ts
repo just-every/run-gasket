@@ -18,7 +18,7 @@ const rejectionReasons = {
   invalid_photo: { status: 422, text: 'Attach only valid JPEG or PNG photos, up to five and at most 1.5 MB per photo and 3 MB total.' },
 } as const
 type Rejection = keyof typeof rejectionReasons
-type Delivery = { reference: string; rejection: Rejection | null; number: number | null; erased_at: number | null }
+type Delivery = { reference: string; rejection: Rejection | null; number: number | null; erased_at: number | null; requester_id: string | null }
 
 export function requestEmailAddress(env: Bindings, portalId = env.GASKET_INBOUND_PORTAL) {
   const address = env.GASKET_INBOUND_ADDRESS?.toLowerCase()
@@ -26,29 +26,34 @@ export function requestEmailAddress(env: Bindings, portalId = env.GASKET_INBOUND
 }
 
 const response = (body: unknown, status: number) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } })
-function deliveryResponse(delivery: Delivery, status = 200) {
+function deliveryResponse(delivery: Delivery, memberId?: string, status = 200) {
   if (delivery.rejection) {
     const { status, text } = rejectionReasons[delivery.rejection]
     return response({ error: delivery.rejection, reference: delivery.reference, message: text }, status)
+  }
+  if (!memberId || (delivery.erased_at === null && delivery.requester_id !== memberId)) {
+    return response({ error: 'sender_not_authorized' }, 403)
   }
   if (delivery.erased_at !== null) return response({ error: 'request_erased' }, 410)
   return response({ number: delivery.number }, status)
 }
 
-const findDelivery = (env: Bindings, key: string) => one<Delivery>(env, `SELECT e.reference,e.rejection,r.number,r.erased_at
+const findDelivery = (env: Bindings, key: string) => one<Delivery>(env, `SELECT e.reference,e.rejection,r.number,r.erased_at,r.requester_id
   FROM gk_request_email_deliveries e LEFT JOIN gk_requests r ON r.id=e.request_id WHERE e.delivery_key=?`, key)
 
-async function rejectDelivery(env: Bindings, key: string, code: Rejection) {
+async function rejectDelivery(env: Bindings, key: string, code: Rejection, memberId?: string) {
+  const prior = await findDelivery(env, key)
+  if (prior) return deliveryResponse(prior, memberId)
   const reference = newId()
   try {
     await commit(env, [stmt(env, 'INSERT INTO gk_request_email_deliveries(delivery_key,reference,rejection,received_at) VALUES(?,?,?,?)', key, reference, code, now())],
       { actor: 'mail-relay', action: 'request.email_rejected', subject: reference, detail: { code } })
   } catch (error) {
     const raced = await findDelivery(env, key)
-    if (raced) return deliveryResponse(raced)
+    if (raced) return deliveryResponse(raced, memberId)
     throw error
   }
-  return deliveryResponse({ reference, rejection: code, number: null, erased_at: null })
+  return deliveryResponse({ reference, rejection: code, number: null, erased_at: null, requester_id: null })
 }
 
 export async function requestEmailResponse(request: Request, env: Bindings) {
@@ -79,15 +84,19 @@ export async function requestEmailResponse(request: Request, env: Bindings) {
   const from = mail?.from.toLowerCase() ?? ''
   const identity = mail?.messageId ? ['message-id', mail.messageId] : ['raw', await sha256Hex(raw)]
   const key = await sha256Hex(JSON.stringify(['request-email', sender, from, ...identity]))
-  const prior = await findDelivery(env, key)
-  if (prior) return deliveryResponse(prior)
   if (!mail) return rejectDelivery(env, key, parseRejection)
 
+  // An unauthorized delivery needs its own outcome so it can never disclose
+  // or replace a receipt from when the sender had access.
+  const rejectSender = async () => rejectDelivery(env, await sha256Hex(`request-email-unauthorized:${key}`), 'sender_not_authorized')
+  const senderFilter = `o.email=? AND ${humanMemberSql('m')}`
+  if (sender.length > 200 || !mailbox.test(sender) || from !== sender) return rejectSender()
+  const member = await one<{ id: string }>(env, `SELECT m.id FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE ${senderFilter}`, sender)
+  if (!member) return rejectSender()
+  const prior = await findDelivery(env, key)
+  if (prior) return deliveryResponse(prior, member.id)
+
   try {
-    const senderFilter = `o.email=? AND ${humanMemberSql('m')}`
-    insist(sender.length <= 200 && mailbox.test(sender) && from === sender, 'sender_not_authorized')
-    const member = await one<{ id: string }>(env, `SELECT m.id FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE ${senderFilter}`, sender)
-    insist(member, 'sender_not_authorized')
     const assetTag = /^Asset:[ \t]*(.+)$/i.exec(mail.subject)?.[1].trim()
     const description = mail.text?.trim()
     insist(mail.messageId && !mail.inReplyTo && !mail.references.length && assetTag && assetTag.length <= 60 && description && description.length <= 2000, 'invalid_message')
@@ -112,16 +121,17 @@ export async function requestEmailResponse(request: Request, env: Bindings) {
       stmt(env, 'INSERT INTO gk_request_email_deliveries(delivery_key,reference,request_id,received_at) VALUES(?,?,?,?)', key, newId(), id, now()),
     ], { actor: member.id, action: 'request.submit', subject: id, detail: { source: 'email', portal: portalId, target: target.id, contactVerified: true, files: files.map(f => ({ id: f.id, sha256: f.sha256 })) } })
   } catch (error) {
+    if (error instanceof GasketError && error.code === 'sender_not_authorized') return rejectSender()
     const raced = await findDelivery(env, key)
-    if (raced) return deliveryResponse(raced)
+    if (raced) return deliveryResponse(raced, member.id)
     if (error instanceof GasketError) {
       if (error.code === 'portal_changed') return response({ error: error.code }, 503)
       const code = error.code === 'invalid_filename' ? 'invalid_photo' : error.code
-      if (Object.hasOwn(rejectionReasons, code)) return rejectDelivery(env, key, code as Rejection)
+      if (Object.hasOwn(rejectionReasons, code)) return rejectDelivery(env, key, code as Rejection, member.id)
     }
     throw error
   }
-  return deliveryResponse((await findDelivery(env, key))!, 201)
+  return deliveryResponse((await findDelivery(env, key))!, member.id, 201)
 }
 
 export async function rejectedRequestEmails(env: Bindings, actor: Actor) {
