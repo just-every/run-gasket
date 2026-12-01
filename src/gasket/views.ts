@@ -73,7 +73,7 @@ import { proposalList } from './proposals'
 import { scheduleList } from './schedules'
 import { schedulerView } from './scheduler'
 import { members, site } from './site'
-import { requireWorkRead, workList, workOrder, workPageRows, workOrderDetail } from './work'
+import { requireWorkRead, workList, workOrder, workOrderForWorkspace, workPageRows } from './work'
 
 type View = (env: Bindings, actor: Actor, id: string, url: URL) => Promise<unknown>
 
@@ -145,7 +145,10 @@ export const views: Record<string, View> = {
   schedules: (env, actor) => scheduleList(env, actor),
   workPage: (env, actor, _id, url) => workPageRows(env, actor, url),
   work: (env, actor, _id, url) => workList(env, actor, url),
-  workOrder: (env, actor, id) => workOrderDetail(env, actor, id),
+  workOrder: async (env, actor, id) => {
+    const result = await workOrderForWorkspace(env, actor, id)
+    return result.kind === 'work' ? result.work : { id, labor: result.labor }
+  },
   workComments: async (env, actor, id) => {
     await requireWorkRead(env, actor, await workOrder(env, id))
     return thread(env, actor, 'work', id)

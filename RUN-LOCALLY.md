@@ -143,7 +143,8 @@ configured mail delivery or the installation's identity provider.
 In the maintainer session, confirm the assigned order appears under **Work**
 and that the maintainer can record and submit it. A maintainer can see the register and their assigned or collaborating work.
 They can also open work they raised that is still unassigned and an order
-they handed off to another assignee. Site policy can
+they handed off to another assignee. For other work, a maintainer can still
+open and reconcile their own recorded time. Site policy can
 allow corrective and emergency work creation. Review, People and access,
 register changes and register CSV downloads require other roles. Check an
 ordinary direct request as well as the menus, for example

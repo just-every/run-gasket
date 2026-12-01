@@ -8,7 +8,7 @@ import { requestSources } from './request-sources'
 // Every change bumps the work order's version, which a review names exactly.
 import type { Bindings } from '../auth.server'
 import { can, requireCapability, type Actor } from './actor'
-import { NEXT_NUMBER, all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
+import { GasketError, NEXT_NUMBER, all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { addDays, isDate, isLocalTime, localNow, minutesBetween } from './dates'
 import { correctionOrigin, correctionStatements, obligation } from './corrections'
 import { thread } from './comments'
@@ -440,6 +440,19 @@ export async function workOrderDetail(env: Bindings, actor: Actor, id: string): 
   const calibration = order.calibration_task ? { grace_days: order.grace_days, overdue_after: addDays(order.due_date, order.grace_days ?? 0), certificate: evidence.filter(file => file.certificate).at(-1) ?? null } : null
   const timeEntries = await all(env, 'SELECT t.id, t.worked_on, t.minutes, t.note, t.recorded_at, m.name AS recorded_by FROM gk_time_entries t LEFT JOIN gk_members m ON m.id = t.recorded_by WHERE t.work_order_id = ? ORDER BY t.recorded_at, t.id', id)
   return { ...rest, timeEntries, requestSources:await requestSources(env,actor,id), trigger, tools, signatures, documents: await workDocuments(env, id), calibration, chase, crew, collaborating: crew.collaborating, items, meters, readings, parts, reservations: reserved, bom, downtime, findings, evidence, reviews, decisions, control, merged, origin, comments, costs, labor: await laborView(env, actor, id), fields, mine: order.assignee_id === actor.id, missing: submitBlockers({ items, findings, downtime, unacknowledged: Boolean(origin && !order.acknowledged_at), fields, evidenceRequired: Boolean(order.requires_evidence) && !evidence.length, tools, certificateRequired: Boolean(calibration && !calibration.certificate), resign: resignBlockers(signatures, order.version) }) }
+}
+
+/** A technician can reconcile personal time even when their work access has ended. */
+export async function workOrderForWorkspace(env: Bindings, actor: Actor, id: string) {
+  try {
+    return { kind: 'work' as const, work: await workOrderDetail(env, actor, id) }
+  } catch (error) {
+    if (!(error instanceof GasketError) || error.code !== 'not_your_work') throw error
+    const personalTime = await one(env, `SELECT 1 FROM gk_labor_entries WHERE work_order_id = ? AND person_id = ?
+      UNION ALL SELECT 1 FROM gk_labor_timers WHERE work_order_id = ? AND person_id = ? LIMIT 1`, id, actor.id, id, actor.id)
+    if (!personalTime) throw error
+    return { kind: 'labor' as const, labor: await laborView(env, actor, id) }
+  }
 }
 
 /**

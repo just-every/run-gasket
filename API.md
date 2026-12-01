@@ -49,8 +49,10 @@ Roles: **owner**, **lead**, **maintainer**, **supervisor** and **agent**. Role a
 Work detail, its comments and original work evidence recheck the person's
 access even when reached directly. A maintainer can open assigned or actively
 collaborating work, work they raised that is still unassigned, and work they
-handed over as its previous assignee. The work queue stays focused on current
-assignments and collaborations.
+handed over as its previous assignee. A maintainer with personal time entries
+or a timer on other work receives only `{id, labor}` from the detail API.
+The work page shows their time and review status. The work queue stays
+focused on current assignments and collaborations.
 
 The Work screen shows exact tab totals, the visible range, Next page and First page. Its normal six-row view is a bounded page; `all=1` selects 100 rows per page. Today, Overdue, In progress and Done today retain their existing assignment boundary. Counts include every match, independently of the current page. Sort ties resolve by work number and identity.
 

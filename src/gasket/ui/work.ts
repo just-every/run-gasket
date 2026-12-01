@@ -21,7 +21,7 @@ import { usd } from '../bad-actors'
 import { assignable, site } from '../site'
 import { TABS, pendingProposals, recentActivity, workToday, todayPageRows, type Tab } from '../today'
 import { woDigits } from '../quantity'
-import { workList, workPageRows, workOrderDetail } from '../work'
+import { workList, workPageRows, workOrderForWorkspace } from '../work'
 import { teamList } from '../crew'
 import { kitList, substituteList } from '../reservations'
 import { chaseCard } from './chasing'
@@ -163,7 +163,12 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
 }
 
 export async function workOrderPage(env: Bindings, actor: Actor, id: string, url: URL) {
-  const w = await workOrderDetail(env, actor, id)
+  const result = await workOrderForWorkspace(env, actor, id)
+  if (result.kind === 'labor') {
+    const back = `/app/work/${id}`
+    return page(env, 'Your labor time', actor, h`${backLink('/app', 'Work')}<h1>Your labor time</h1>${laborCard(result.labor, actor, { id, back, recording: false })}`, { url })
+  }
+  const w = result.work
   w.missing.push(...(await safetyState(env,actor,w)).missing)
   const back = `/app/work/${w.id}`
   // PLAN-006: opening the page reads its thread; the card still marks what was unread.

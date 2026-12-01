@@ -192,7 +192,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "04e8fdc5bb72b4000125ab25cf4add545b00c64830a5b229a3d36e5dd4656fbc",
+      "sha256": "739031f4c8ab198d9500e97505f0a99068ced4c2840bf1bb44401fbf9626c63e",
       "executable": false
     },
     "base-copies.json": {
@@ -1100,7 +1100,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "1eacfc409b6179510d3dbbc56f38575261369645644935478628965d7f8c40d8",
+      "sha256": "fff2ebcd393a514f7d35fd2d8e40672704531874a7b2ee1d6e7a0a7322bc4f07",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -2408,7 +2408,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "95ce2342b82ba27f38bf013ee5b9ffabb717e84601821b81af4e9e15760e159c",
+      "sha256": "49d6dcb00e000a5a80009eda8a10fb9a49d2d512a5138fd7bcc19ed41ba014c1",
       "executable": false
     },
     "src/gasket/valuation.ts": {
@@ -2428,7 +2428,7 @@
       "executable": false
     },
     "src/gasket/views.ts": {
-      "sha256": "d01cd71f17db256c4d2b294ea733e696b88cfbd418168da1f1f44e0d81678c5f",
+      "sha256": "2c53c1ff4c94a13bb709ba48383eef67ce887ad1db0a10bb4666bd57d21dee14",
       "executable": false
     },
     "src/gasket/webhook-signing.ts": {
@@ -2452,7 +2452,7 @@
       "executable": false
     },
     "src/gasket/work.ts": {
-      "sha256": "05f8873c880e1c73378617516845c63617c551b9fdc736362a67afe40eb5a7f6",
+      "sha256": "f15c9eb74f702d610783e5c2355b46801c64c9ec77bde1a4105fd66c2d87d461",
       "executable": false
     },
     "src/gasket/zip.ts": {
@@ -4912,7 +4912,7 @@
       "executable": false
     },
     "tests/gasket/labor-costs.mjs": {
-      "sha256": "093372df488cba35a7623e22410e86ca6db3bb86a5070483ad2194cda22bfcb8",
+      "sha256": "2072ffa304921225b5d0e7f6c63f72b3d5bcb0bad97b87203852532cdf54f292",
       "executable": false
     },
     "tests/gasket/languages.mjs": {
