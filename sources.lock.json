@@ -1058,7 +1058,7 @@
       "executable": false
     },
     "public/offline-work-sw.js": {
-      "sha256": "14a4d4397771f7b61034f32ede41117a53c2b3d4177c7bd904c234e1e65ef26e",
+      "sha256": "9e63190f6792e59362376006340c693eebf02a76afaf191ecb5478d743bb8eee",
       "executable": false
     },
     "public/offline-work.html": {
@@ -5066,7 +5066,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "96f24b6561f35c60b417e296e94d11cba37f67e4bce1df1e9c2ae1caee3c9645",
+      "sha256": "a3879a81f8603a872112b3109e95f5ea542d518312c023fa64e39f45de43a093",
       "executable": false
     },
     "tests/email-link.mjs": {
@@ -5190,7 +5190,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "b8620bc63e8b9718e0707f270bdf6745971929b2c01a855ce97ea331baa1c5a7",
+      "sha256": "527763971cd9143c0c8a2893ad6fe153f4808c08be7ece58f80c9f13ae928dcb",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -5254,7 +5254,7 @@
       "executable": false
     },
     "tests/gasket/offline-work.mjs": {
-      "sha256": "ae9fd910f097019a3ae749219dcf72ea80d79300a3408a5e611c079b51167983",
+      "sha256": "0be4050a12a6891f19b99af20e2113ecde1768485db46ff3582caaf2908be22b",
       "executable": false
     },
     "tests/gasket/opcua.mjs": {
@@ -5386,7 +5386,7 @@
       "executable": false
     },
     "tests/gasket/requests.mjs": {
-      "sha256": "565578ad11129f0340f4cdce80bdcb8200b3bf38431ebaa073f219b89c576933",
+      "sha256": "600bde66b81530c3bd6a78810ad7ebb9593d3bd123428da59ee712263c89eb64",
       "executable": false
     },
     "tests/gasket/rule-sources.mjs": {

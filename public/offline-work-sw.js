@@ -1,4 +1,4 @@
-const cacheName = 'gasket-offline-shell-v1';
+const cacheName = 'gasket-offline-shell-v2';
 const shell = ['/offline-work.html', '/offline-work.js', '/rer-theme.css', '/gasket.css'];
 
 self.addEventListener('install', event => {

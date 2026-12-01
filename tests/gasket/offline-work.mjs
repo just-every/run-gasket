@@ -59,7 +59,7 @@ function upload(page, pack, note) {
   return page.evaluate(async ({ id, note }) => {
     const response = await fetch('/api/gasket/offline/sync', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ download: id, outcome: ['pass', ''], value: ['', ''], note: [note, ''] }),
+      body: JSON.stringify({ download: id, outcome: ['pass', '', ''], value: ['', '', ''], note: [note, '', ''] }),
     })
     return { status: response.status, body: await response.json() }
   }, { id: pack.id, note })
@@ -77,9 +77,11 @@ export async function offlineWorkJourney() {
     const peerEmail = 'offline-peer@example.test'
     const maintainer = (await h.api('access.give', owner, { name: 'Field maintainer', email, role: 'maintainer' })).id
     const peer = (await h.api('access.give', owner, { name: 'Field peer', email: peerEmail, role: 'maintainer' })).id
-    const checklist = (await h.api('checklist.create', owner, { name: 'Guard inspection', items: ['Inspect the guard', 'Describe the guard | text | when step 1 is pass'] })).id
+    const { id: asset } = await h.api('asset.create', owner, { tag: 'GUARD-1', name: 'Guard', location: 'Plant' })
+    await h.api('meter.create', owner, { asset, name: 'Guard clearance', unit: 'mm', kind: 'gauge' })
+    const checklist = (await h.api('checklist.create', owner, { name: 'Guard inspection', items: ['Inspect the guard', 'Describe the guard | text | when step 1 is pass', 'Measure clearance | number mm 1..10 | when step 1 is pass | meter Guard clearance'] })).id
     const template = (await h.api('template.save', owner, { name: 'Guard template', title: 'Guard work', instructions: 'Isolate the drive before inspection.', checklist })).id
-    const create = async (title, assignee) => (await h.api('workorder.create', owner, { template, title, location: 'Plant', assignee, due: (await h.api('me', owner)).today })).id
+    const create = async (title, assignee) => (await h.api('workorder.create', owner, { template, title, asset, assignee, due: (await h.api('me', owner)).today })).id
     const shared = await create('Shared tablet inspection', maintainer)
     const safe = await create('Active tablet inspection', maintainer)
     const lost = await create('Lost tablet inspection', peer)
@@ -128,7 +130,7 @@ export async function offlineWorkJourney() {
     await settings.goto(`${h.origin}/offline-work.html`)
     await settings.getByText('No work is downloaded to this browser.').waitFor()
     assert.equal(await settings.getByText('Private unsynced shared-tablet note').count(), 0)
-    await h.api('workorder.results', lostSession, { workOrder: lost, outcome: ['pass', ''], value: ['', ''], note: ['Previously accepted work', ''] })
+    await h.api('workorder.results', lostSession, { workOrder: lost, outcome: ['pass', '', ''], value: ['', '', ''], note: ['Previously accepted work', '', ''] })
     const lostDevice = await enroll(settings, h, 'Lost tablet')
     const lostPack = await download(settings, h, lost)
     const peerSettings = await h.raw('/app/settings/devices', { cookie: lostSession })
@@ -138,7 +140,16 @@ export async function offlineWorkJourney() {
 
     await Promise.all([a.setOffline(true), b.setOffline(true)])
     await edit(settings, 'Queued on the lost browser')
+    await two.getByRole('group', { name: 'Inspect the guard' }).getByLabel('Result').selectOption('pass')
+    const capturedAt = Date.now() - 1000
+    await two.clock.setFixedTime(capturedAt)
+    await two.getByRole('group', { name: 'Measure clearance' }).getByLabel('Reading (mm)').fill('3.25')
     await edit(two, 'Accepted from the active browser')
+    let sent
+    await two.route('**/api/gasket/offline/sync', async route => {
+      sent = route.request().postDataJSON()
+      await route.continue()
+    }, { times: 1 })
     const revoked = await h.submit('offline.device.revoke', owner, { device: lostDevice }, '/app/settings/devices')
     assert.equal(revoked.searchParams.has('error'), false)
     assert.equal((await h.raw('/app/settings/devices', { cookie: lostSession })).status, 303)
@@ -156,7 +167,15 @@ export async function offlineWorkJourney() {
     const accepted = await detail(safe)
     assert.equal(accepted.items[0].result.note, 'Accepted from the active browser')
     assert.equal(accepted.version, activePack.version + 1)
-    assert.deepEqual(await upload(two, activePack, 'Accepted from the active browser'), { status: 200, body: { id: safe, version: accepted.version } })
+    assert.equal(sent.capturedAt[2], String(capturedAt))
+    const replay = await two.request.post(`${h.origin}/api/gasket/offline/sync`, {
+      headers: { origin: h.origin }, data: sent,
+    })
+    assert.equal(replay.status(), 200)
+    assert.deepEqual(await replay.json(), { id: safe, version: accepted.version })
+    assert.deepEqual((await detail(safe)).readings.map(row => [row.value, row.taken_on]), [
+      ['3.25', new Date(capturedAt).toISOString().slice(0, 16)],
+    ])
     assert.equal((await detail(safe)).version, accepted.version, 'a retry does not write again')
     assert.equal((await upload(two, activePack, 'Different payload')).status, 409)
     const { rows } = await h.api('audit?action=workorder.results', owner)
