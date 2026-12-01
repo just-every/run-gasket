@@ -67,6 +67,7 @@ export async function assetPage(env: Bindings, actor: Actor, id: string, url: UR
     ${manage ? form('meter.create', back, h`${hidden('asset', asset.id)}<div class="gk-grid">${field('Meter name', 'name', { hint: 'For example Run hours or Oil condition.' })}${field('Unit', 'unit', { hint: 'hrs, °F, psi, mi… use "condition" for good/fair/poor.' })}${select('Kind', 'kind', [{ value: 'counter', label: 'Counter (never goes down)' }, { value: 'gauge', label: 'Gauge (a measured value)' }, { value: 'condition', label: 'Condition (good, fair or poor)' }], 'counter')}${field('Feed readings stale after (hours)', 'feedWindowHours', { type: 'number', value: 24, required: false, hint: 'How late a feed reading may arrive. A daily export might need 36.' })}</div>`, 'Add meter', { secondary: true }) : ''}
     ${manage && asset.meters.length ? form('meter.window', back, h`<div class="gk-grid">${select('Meter', 'meter', asset.meters.map((meter: any) => ({ value: meter.id, label: meter.name })))}${field('Feed readings stale after (hours)', 'feedWindowHours', { type: 'number', hint: 'Readings already kept keep their quality.' })}</div>`, 'Set feed window', { secondary: true }) : ''}`, { id: 'meters' })
   const readings = meterReadings(asset, manage, back)
+  const vibration = vibrationWatchesCard(asset, manage, back)
   const place = hierarchyCard(asset, manage, manage ? await parentChoices(env, asset, asset.level) : [], back)
   const status = assetStates(asset, manage, back)
   const work = card('Work orders', orders.length ? table(['Work order', 'Due', 'Status'], orders.map(order => [h`<a href="/app/work/${order.id}"><span class="gk-nowrap">${woNumber(order.number)}</span> · ${order.title}</a>${order.checklist ? h`<span class="gk-sub">${order.checklist}, revision ${order.revision}</span>` : ''}`, showDate(order.due_date), tag(STATUS[order.status])]), 'Work orders', { wrap: [0] }) : h`<p class="gk-muted">No work orders yet.</p>`, { id: 'work' })
@@ -79,13 +80,67 @@ export async function assetPage(env: Bindings, actor: Actor, id: string, url: UR
   const edit = manage ? card('Change details', h`${form('asset.update', back, h`${hidden('asset', asset.id)}${hidden('revision', asset.revision)}${identityFields(await codeList(env, 'criticality'), asset)}${await customInputs(env, 'asset', asset.category, asset.customFields)}`, 'Save changes', { secondary: true })}
     ${form('asset.retire', '/app/assets', h`${hidden('asset', asset.id)}${field('Reason to retire', 'reason', { hint: 'Retiring keeps all history. Close or cancel its open work first.' })}${disposalFields}`, 'Retire asset', { secondary: true })}`, { id: 'edit' }) : ''
   const earlier = asset.versions.length ? details(asset.versions.map((version: any) => [`Revision ${version.revision} (${showInstant(version.changed_at, actor.zone)})`, Object.entries(version.value).map(([key, value]) => `${key}: ${value ?? '—'}`).join(' · ')])) : ''
-  const body = h`${backLink('/app/assets', 'Assets')}${band}<div class="gk-columns"><div class="gk-col-main">${await customCard(env, actor, 'asset', asset.id, asset.category, back)}${work}${lifecycleCard(asset, manage, can(actor, 'history.export'), back)}${documentsCard(asset, actor.zone, manage, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${bomCard(asset.bom, actor.zone, manage ? bomForm(asset.bom, asset.id, back, await partList(env, actor)) : '')}${history}${commentsCard(asset.comments, actor, { field: 'asset', id: asset.id }, back, await mentionable(env, actor))}</div><div class="gk-col-side">${place}${status}${meters}${readings}${sightings}${corrective}${edit}${earlier}</div></div>`
+  const body = h`${backLink('/app/assets', 'Assets')}${band}<div class="gk-columns"><div class="gk-col-main">${await customCard(env, actor, 'asset', asset.id, asset.category, back)}${work}${lifecycleCard(asset, manage, can(actor, 'history.export'), back)}${documentsCard(asset, actor.zone, manage, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${bomCard(asset.bom, actor.zone, manage ? bomForm(asset.bom, asset.id, back, await partList(env, actor)) : '')}${history}${commentsCard(asset.comments, actor, { field: 'asset', id: asset.id }, back, await mentionable(env, actor))}</div><div class="gk-col-side">${place}${status}${meters}${vibration}${readings}${sightings}${corrective}${edit}${earlier}</div></div>`
   return page(env, asset.name, actor, body, { url })
 }
 
 const QUALITY: Record<string, string> = { good: 'Good', suspect: 'Suspect', stale: 'Stale (late)' }
 const CHANGE: Record<string, string> = { reset: 'Reset', replacement: 'Replacement', rollover: 'Rollover', correction: 'Correction' }
 const shown = (meter: any, value: string) => meter.kind === 'condition' ? value.charAt(0).toUpperCase() + value.slice(1) : amount(value, meter.unit)
+
+type AssetVibrationWatch = {
+  meter: string
+  name: string
+  unit: string
+  source: string
+  warning: string
+  alarm: string
+  maxGapMinutes: number
+  enabled: number
+  manualRevision: string | null
+  manualSection: string | null
+}
+
+function vibrationWatchesCard(asset: {
+  id: string
+  meters: { id: string; kind: string; name: string; unit: string }[]
+  vibrationWatches: AssetVibrationWatch[]
+  documents: { documents: { kind: string; title: string; expiry: string | null; current_revision: number; revisions: { id: string; revision: number }[] }[] }
+}, manage: boolean, back: string) {
+  const gauges = asset.meters.filter(meter => meter.kind === 'gauge')
+  if (!manage || !gauges.length) return ''
+  const manuals = asset.documents.documents.filter(doc => doc.kind === 'manual' && doc.expiry !== 'expired')
+    .flatMap(doc => doc.revisions.filter(revision => revision.revision === doc.current_revision)
+      .map(revision => ({ value: revision.id, label: `${doc.title} · rev ${revision.revision}` })))
+  const available = gauges.filter(gauge => !asset.vibrationWatches.some(watch => watch.meter === gauge.id))
+  const editWatch = (watch?: AssetVibrationWatch) => {
+    const pinned = watch?.manualRevision ?? ''
+    const choices = pinned && !manuals.some(manual => manual.value === pinned)
+      ? [...manuals, { value: pinned, label: 'Pinned revision needs updating' }] : manuals
+    return form('meter.vibration', `${back}#vibration`, h`
+      ${watch ? hidden('meter', watch.meter) : select('Vibration gauge', 'meter', available.map(gauge => ({
+        value: gauge.id, label: `${gauge.name} (${gauge.unit})`,
+      })), '', { blank: 'Choose a gauge' })}
+      ${field('Feed name', 'source', { value: watch?.source, hint: 'Use the exact source name sent by the vibration feed.' })}
+      <div class="gk-grid">${field('Early warning value', 'warning', { value: watch?.warning, attrs: 'inputmode="decimal"', hint: 'Use the gauge unit and a value below the alarm.' })}
+      ${field('Alarm value', 'alarm', { value: watch?.alarm, attrs: 'inputmode="decimal"' })}
+      ${field('Maximum sample gap (minutes)', 'maxGapMinutes', { value: watch?.maxGapMinutes, type: 'number', attrs: 'min="1" max="1440"', hint: 'Allow for normal feed timing. Three fresh rising samples can trigger a draft.' })}</div>
+      ${choices.length ? h`<div class="gk-grid">${select('OEM manual', 'manualRevision', choices, pinned, { required: false, blank: 'No manual reference' })}
+        ${field('Manual page or section', 'manualSection', { value: watch?.manualSection ?? '', required: false, hint: 'Required when a manual is selected. Cite the source for the configured values.' })}</div>` : ''}
+      <p class="gk-sub">Saving makes you the accountable lead. A different maintenance lead or owner approves a draft you prepare.</p>`,
+    watch && !watch.enabled ? 'Enable vibration watch' : 'Save vibration watch', { secondary: true })
+  }
+  return card('Vibration watches', h`
+    ${asset.vibrationWatches.some(watch => watch.enabled) ? h`<p><a href="/app/reliability?asset=${asset.id}#vibration">Open live vibration warnings</a></p>` : ''}
+    ${asset.vibrationWatches.length ? h`
+      <ul class="gk-plain-list">${asset.vibrationWatches.map(watch => h`<li><strong>${watch.name}</strong>
+        ${watch.enabled ? '' : tag('Disabled')}
+        <span class="gk-sub">${watch.source} · Warning ${amount(watch.warning, watch.unit)} · Alarm ${amount(watch.alarm, watch.unit)} · Samples within ${watch.maxGapMinutes} min</span>
+        ${watch.manualRevision ? h`<span class="gk-sub"><a href="/app/documents/${watch.manualRevision}">OEM manual · ${watch.manualSection}</a></span>` : ''}
+        <details class="gk-details"><summary>${watch.enabled ? 'Edit watch' : 'Review and enable watch'}</summary>${editWatch(watch)}</details>
+        ${watch.enabled ? form('meter.vibration', `${back}#vibration`, h`${hidden('meter', watch.meter)}${hidden('disabled', 'yes')}`, `Disable ${watch.name} watch`, { secondary: true }) : ''}</li>`)}</ul>` : ''}
+    ${available.length ? editWatch() : ''}`, { id: 'vibration' })
+}
 
 /** ASSET-005: every reading with its source and receipt times, where it came from and its quality; counter changes and corrections, each with its reason. */
 function meterReadings(asset: any, manage: boolean, back: string) {
@@ -94,7 +149,7 @@ function meterReadings(asset: any, manage: boolean, back: string) {
   if (!rows.length && !changes.length && !manage) return ''
   const counters = asset.meters.filter((meter: any) => meter.kind === 'counter')
   const list = rows.length ? table(['Reading', 'Taken · received', 'From', 'Quality'], rows.map(({ meter, row }: any) => [
-    h`${meter.name}: ${shown(meter, row.value)}${row.correction ? h`<span class="gk-sub">Recorded as ${shown(meter, row.recorded_value)}; corrected: ${row.correction.reason}</span>` : ''}${meter.kind === 'counter' && row.normalized !== row.value ? h`<span class="gk-sub">Total ${amount(row.normalized, meter.unit)}</span>` : ''}`,
+    h`<span id="reading-${row.id}">${meter.name}: ${shown(meter, row.value)}</span>${row.correction ? h`<span class="gk-sub">Recorded as ${shown(meter, row.recorded_value)}; corrected: ${row.correction.reason}</span>` : ''}${meter.kind === 'counter' && row.normalized !== row.value ? h`<span class="gk-sub">Total ${amount(row.normalized, meter.unit)}</span>` : ''}`,
     h`${showLocal(row.taken_on)}<span class="gk-sub">Received ${showLocal(row.received_on)}</span>`,
     row.provenance === 'feed' ? `Feed: ${row.source}` : row.provenance === 'import' ? 'Moved in' : row.entered_by ?? 'Manual',
     row.correction ? tag('Corrected') : tag(QUALITY[row.quality])]), 'Meter readings', { wrap: [0, 2] }) : h`<p class="gk-muted">No readings yet.</p>`

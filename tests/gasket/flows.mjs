@@ -21,6 +21,8 @@ import { workPdfJourney } from './work-pdf.mjs'
 import { costingJourney } from './work-costing.mjs'
 import { laborJourney } from './labor-costs.mjs'
 import { outcomeJourney } from './outcomes.mjs'
+import { vibrationWarningJourney } from './vibration-warnings.mjs'
+import { agentOutcomePolicyJourney } from './agent-outcome-policy.mjs'
 import { agentRunJourney } from './agent-runs.mjs'
 import { intervalJourney } from './intervals.mjs'
 import { limbleMoveInJourney } from './limble-movein.mjs'
@@ -73,6 +75,7 @@ const independent = new Map([
   [fiixImportJourney, 'inventory-1'],
   [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [offlineWorkJourney, 'workspace'],
+  [vibrationWarningJourney, 'workspace'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
 const shard = process.env.GASKET_FLOWS_SHARD ?? 'all'
@@ -2579,6 +2582,7 @@ try {
 
   await check('BUY-006 vendor delivery follow-up', vendorFollowUpJourney)
 
+  await check('AGENT-001 early vibration warnings', vibrationWarningJourney)
   await check('AGENT-004 measured reliability outcomes', outcomeJourney)
 
   await check('AGENT-009 granted, budgeted and revocable model runs', agentRunJourney)

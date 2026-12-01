@@ -140,10 +140,14 @@ export async function assetDetail(env: Bindings, actor: Actor, id: string) {
   insist(asset, 'asset_not_found', 404)
   const meters = await Promise.all((await all(env, 'SELECT m.id, m.name, m.unit, m.kind, m.feed_window_hours, m.revision FROM gk_meters m WHERE m.asset_id = ? ORDER BY m.name', id))
     .map(async meter => ({ ...meter, ...await meterView(env, actor, meter.id) })))
+  const vibrationWatches = await all(env, `SELECT w.meter_id AS meter, m.name, m.unit, w.source, w.warning_value AS warning,
+    w.alarm_value AS alarm, w.max_gap_minutes AS maxGapMinutes, w.enabled, w.manual_revision_id AS manualRevision, w.manual_section AS manualSection
+    FROM gk_vibration_watches w JOIN gk_meters m ON m.id=w.meter_id
+    WHERE m.asset_id=? ORDER BY m.name, m.id`, id)
   const versions = await all(env, 'SELECT revision, value_json, changed_by, changed_at FROM gk_asset_versions WHERE asset_id = ? ORDER BY revision DESC', id)
   const sightings = await all(env, 'SELECT outcome, seen_location, note, recorded_by, recorded_at FROM gk_sightings WHERE asset_id = ? ORDER BY recorded_at DESC', id)
   const schedules = await all(env, 'SELECT id, title, every_days, every_months, month_day, every_units, meter_id, next_due_date, next_due_meter, active FROM gk_schedules WHERE asset_id = ? ORDER BY title', id)
   const states = await stateHistory(env, id)
   const bom = await bomOf(env, { id: asset.id, serial: asset.serial, model: asset.model }, await partList(env, actor))
-  return { ...asset, customFields: await customValues(env, 'asset', id, asset.category), bom, lifecycle: await lifecycleOf(env, actor, id), documents: await documentsOf(env, actor, id), states, conflicts: await stateConflicts(env, asset, states), hierarchy: await hierarchyOf(env, asset), comments: await thread(env, actor, 'asset', id), meters, versions: versions.map(row => ({ ...row, value: JSON.parse(row.value_json), value_json: undefined })), sightings, schedules }
+  return { ...asset, customFields: await customValues(env, 'asset', id, asset.category), bom, lifecycle: await lifecycleOf(env, actor, id), documents: await documentsOf(env, actor, id), states, conflicts: await stateConflicts(env, asset, states), hierarchy: await hierarchyOf(env, asset), comments: await thread(env, actor, 'asset', id), meters, vibrationWatches, versions: versions.map(row => ({ ...row, value: JSON.parse(row.value_json), value_json: undefined })), sightings, schedules }
 }

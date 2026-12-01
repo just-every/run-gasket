@@ -62,7 +62,7 @@ import { raiseBlocker, resolveBlocker, respond, setChaseRule } from './chasing'
 import { decideException, editSchedule, requestDeferral, requestSkip } from './exceptions'
 import { acknowledge, setRule } from './corrections'
 import { Input } from './input'
-import { adjustMeter, feedReading, setFeedWindow } from './meters'
+import { adjustMeter, configureVibrationWatch, feedReading, setFeedWindow } from './meters'
 import { moveCode, retireCode, setCode } from './codes'
 import { declareState } from './states'
 import { classifyStop } from './reliability'
@@ -77,7 +77,7 @@ import { applyFiix, fiixAction, previewFiix } from './movein/fiix-assets'
 import { countPart, createPart, disposeWorkQuarantine, receivePart } from './parts'
 import { setVendorPrice } from './valuation'
 import { decideCountLine, planCount, setCountApproval, submitCount } from './counts'
-import { decide, prepare } from './proposals'
+import { decide, prepare, stageVibrationWarning } from './proposals'
 import { exceptStep, review, submit } from './review'
 import { createRoute, issueRoute, missStop, signRun } from './routes'
 import { saveSupplier, saveCatalogItem, saveCostCenter } from './suppliers'
@@ -169,9 +169,19 @@ export const actions: Record<string, Handler> = {
   'asset.state': (env, actor, input) => declareState(env, actor, input),
   'meter.create': (env, actor, input) => addMeter(env, actor, input),
   // PM-002: a kept reading evaluates its meter's schedules at once.
-  'meter.feed': async (env, actor, input) => { const kept = await feedReading(env, actor, input); return { ...kept, created: await evaluateMeter(env, actor, kept.meter) } },
-  'meter.adjust': (env, actor, input) => adjustMeter(env, actor, input),
+  'meter.feed': async (env, actor, input) => {
+    const { source, ...kept } = await feedReading(env, actor, input)
+    const created = await evaluateMeter(env, actor, kept.meter)
+    const vibration = await stageVibrationWarning(env, actor, kept.meter, source)
+    return { ...kept, created, ...(vibration ? { vibration } : {}) }
+  },
+  'meter.adjust': async (env, actor, input) => {
+    const { meter, source, ...adjustment } = await adjustMeter(env, actor, input)
+    const vibration = source ? await stageVibrationWarning(env, actor, meter, source) : null
+    return { ...adjustment, ...(vibration ? { vibration } : {}) }
+  },
   'meter.window': (env, actor, input) => setFeedWindow(env, actor, input),
+  'meter.vibration': configureVibrationWatch,
   'code.set': (env, actor, input) => setCode(env, actor, input),
   'code.move': (env, actor, input) => moveCode(env, actor, input),
   'code.retire': (env, actor, input) => retireCode(env, actor, input),

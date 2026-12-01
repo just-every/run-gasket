@@ -3,13 +3,25 @@ import { intervalEvidenceCard } from './interval-evidence'
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
 import { all } from '../core'
-import { showDate, showInstant } from '../dates'
+import { showDate, showInstant, showLocal } from '../dates'
 import { proposalList } from '../proposals'
-import { card, field, form, h, hidden, tag } from './html'
+import type { VibrationEvidence } from '../reliability'
+import { amount, card, field, form, h, hidden, tag, woNumber } from './html'
 import { page } from './shell'
 
 const KIND: Record<string, string> = { merge: 'Duplicate part merge', interval: 'PM interval change', reassign: 'Reassignment', schedule: 'Preventive schedule', corrective: 'Corrective work order', count: 'Parts count' }
 const LABELS: Record<string, string> = { source: 'Duplicate part', canonical: 'Keep as canonical part', reason: 'Merge reason', outcome: 'Outcome comparison', schedule: 'Schedule', from: 'Evidence from', to: 'Evidence through', peers: 'Peer assets', rollbackPlan: 'Rollback plan', rollbackOf: 'Original approval', workOrder: 'Work order', asset: 'Asset', checklist: 'Checklist', title: 'Title', everyDays: 'Every (days)', meter: 'Meter', everyUnits: 'Every (units)', firstDue: 'First due', firstDueMeter: 'First due at', assignee: 'Maintainer', description: 'Details', due: 'Due', part: 'Part', counted: 'Counted', note: 'Note' }
+
+function vibrationEvidenceSection(evidence: VibrationEvidence) {
+  return h`<h3>Vibration evidence</h3>
+    <p>${evidence.meterName} · ${evidence.source} · Accountable lead: ${evidence.lead.name}</p>
+    <p>Warning ${amount(evidence.warning, evidence.unit)} · Alarm ${amount(evidence.alarm, evidence.unit)} · Maximum gap ${evidence.maxGapMinutes} min</p>
+    ${evidence.manual ? h`<p>OEM reference <a href="/app/documents/${evidence.manual.id}">${evidence.manual.title}, rev ${evidence.manual.revision}</a> · ${evidence.manual.section} · ${evidence.manual.source}</p>` : ''}
+    <ul class="gk-plain-list">${evidence.readings.map(reading => h`<li><a href="/app/assets/${evidence.asset}#reading-${reading.id}">${showLocal(reading.takenOn)} · ${amount(reading.value, evidence.unit)}</a>${reading.correction ? ' · Corrected' : ''}</li>`)}</ul>
+    <h3>Comparable repairs</h3>
+    ${evidence.repairs.length ? h`<ul class="gk-plain-list">${evidence.repairs.map(repair => h`<li><a href="/app/work/${repair.work.id}">${woNumber(repair.work.number)} · ${repair.work.title}</a><span class="gk-sub">${repair.failureMode} · ${showLocal(repair.endedOn)}</span></li>`)}</ul>` : h`<p>No pair of completed repairs with a shared failure mode was found on this asset in the prior year.</p>`}
+    <p class="gk-sub">The readings support a rising trend. The cause still needs inspection.</p>`
+}
 
 export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
   const rows = await proposalList(env, actor)
@@ -30,6 +42,7 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
   const items = rows.map(row => card(KIND[row.kind], h`<p>${row.reasoning}</p>
     <p class="gk-eyebrow">What it will change</p><dl class="gk-pairs">${Object.entries(row.payload as Record<string, string>).map(([key, value]) => h`<div><dt>${LABELS[key] ?? key}</dt><dd>${show(key, value)}</dd></div>`)}</dl>
     ${row.kind === 'interval' ? intervalEvidenceCard(row, actor) : ''}
+    ${row.basis.vibration ? vibrationEvidenceSection(row.basis.vibration) : ''}
     ${row.kind === 'count' && row.basis.quantityDelta !== undefined ? h`<p class="gk-eyebrow">Retained count impact</p>
       <p><a href="/api/gasket/parts/${row.basis.part}/insights">${row.basis.number}: read stock evidence</a></p>
       <p>Recorded: ${row.basis.observed} ${row.basis.unit}, USD ${(row.basis.valueCents / 100).toFixed(2)}. Physically counted: ${row.basis.counted} ${row.basis.unit}.</p>
@@ -45,7 +58,7 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
       ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'approve')}${hidden('hash', row.payload_hash)}`, 'Approve and run', { secondary: row !== first })}
       ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'reject')}${field('Reason to reject', 'note')}`, 'Reject', { secondary: true })}</div>` : ''}
     ${result(row)}`,
-  { extra: tag(row.status === 'pending' ? 'Pending' : row.status === 'approved' ? 'Approved' : row.status === 'applied' ? 'Applied' : 'Rejected') }))
+  { id: `proposal-${row.id}`, extra: tag(row.status === 'pending' ? 'Pending' : row.status === 'approved' ? 'Approved' : row.status === 'applied' ? 'Applied' : 'Rejected') }))
   return page(env, 'Proposals', actor, h`<h1>Proposals</h1><p class="gk-lede">Company policy may allow an authorized corrective proposal to run. Held proposals need a different maintenance lead or owner to approve or reject the exact proposal. Changed source records refuse application.</p>
     ${rows.length ? items : h`<div class="gk-empty"><h2>No proposals yet</h2><p>An agent with its own access prepares proposals through Gasket's API.</p></div>`}`, { url })
 }
