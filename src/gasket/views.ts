@@ -30,6 +30,7 @@ import { followUpView } from './agent-follow-up'
 import { replenishmentView, previewReplenishment } from './replenishment'
 import { vendorFollowUp } from './vendor-follow-up'
 import { purchaseReceiving, receiptDetail } from './receiving'
+import { purchaseBills } from './supplier-bills'
 // Read models served at GET /api/gasket/... Every view applies the same role
 // checks as the page that renders it.
 import { spendPolicySettings } from './purchase-policy'
@@ -117,6 +118,7 @@ export const views: Record<string, View> = {
   replenishment: (env,actor) => replenishmentView(env,actor),
   replenishmentPreview: (env,actor) => previewReplenishment(env,actor),
   purchaseReceiving: (env,actor,id) => purchaseReceiving(env,actor,id),
+  purchaseBills: (env,actor,id) => purchaseBills(env,actor,id),
   receipt: (env,actor,id) => receiptDetail(env,actor,id),
   metrics: (env,actor,_id,url) => metrics(env,actor,url),
   spendPolicy: (env,actor) => spendPolicySettings(env,actor),

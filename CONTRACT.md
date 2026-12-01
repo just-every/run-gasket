@@ -1840,7 +1840,7 @@ Core and typed refusals, not the full aggregate jobs or undeclared families.
 | 11 | Two bearings transfer from Mesa to Dayton. | PART-006, ADMIN-002 |
 | 12 | Calendar, meter and route schedules create work overnight and chase overdue work to completion. | PM-001, PM-002, ASSET-008, PM-006, AGENT-005 |
 | 13 | A scan reports a leak with evidence and becomes linked corrective work. | REQ-002, REQ-003, FIELD-009 |
-| 14 | The bill goes to QuickBooks once it matches the delivery. | BUY-004, BUY-005, INT-003 |
+| 14 | Buyers match the bill to the approved order and delivery and download it for accounting. | BUY-004, BUY-005 |
 | 15 | The agent reads invoice lines and retains the recorded purchasing decision. | AGENT-008, BUY-003, BUY-005 |
 | 16 | Signed work preserves procedure, original evidence, parts and labor cost, and independent review. | FIELD-004, FIELD-005, FIELD-006, REPORT-001, FIELD-007 |
 | 17 | Backlog hours and assets down are visible before first shift. | GAS-10, REPORT-004 |
@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 65 | 30 | 135 |
-| All | 54 | 67 | 30 | 151 |
+| Target and push further | 40 | 66 | 29 | 135 |
+| All | 54 | 68 | 29 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1956,7 +1956,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `BUY-002` | Quotes and numbered purchase orders | target | done | `tests/gasket/purchase-orders.mjs` — "purchaseOrdersJourney" |  |
 | `BUY-003` | Spend approval and purchasing separation | target | done | `tests/gasket/spend.mjs` — "spendJourney" |  |
 | `BUY-004` | Partial receiving, inspection and returns | target | done | `tests/gasket/receiving.mjs` — "receivingJourney" |  |
-| `BUY-005` | Bills, match exceptions and financial handoff | target | missing |  | No delivery bills, three-way matching, credits or ledger reconciliation. |
+| `BUY-005` | Bills, match exceptions and financial handoff | target | partial | `tests/gasket/supplier-bills.mjs` — "supplierBillsJourney" | One bill per delivery, three-way matching, independent discrepancy approval, return-linked credits and approved accounting CSV exist. Configurable match tolerances, QuickBooks Online sync, provider-confirmed ledger reconciliation and payment status remain open. |
 | `BUY-006` | Vendor delivery follow-up and replenishment control | target | done | `tests/gasket/vendor-follow-up.mjs` — "vendorFollowUpJourney"; `tests/gasket/replenishment.mjs` — "replenishmentJourney" |  |
 | `BUY-007` | Contractor and external repair work | target | missing |  | No external repair lifecycle, contractor qualification, service acceptance or invoice capture. |
 | `BUY-008` | Purchasing visibility and vendor performance | target | partial | `src/gasket/purchase-report.ts`; `src/gasket/vendor-follow-up.ts`; `src/gasket/receiving.ts`; `tests/gasket/spend.mjs`; `tests/gasket/vendor-follow-up.mjs`; `tests/gasket/receiving.mjs` | Source-linked purchasing commitments, releases/emergencies, open/late delivery lines and receipt/quarantine quantities exist; consolidated monthly purchasing downloads, actual bills/financial IDs, vendor quality/lead-time aggregation, approval/exception age and complete site/asset/cost-center reconciliation remain absent. |

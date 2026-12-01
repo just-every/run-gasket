@@ -774,6 +774,18 @@
       "name": "0119_request_conversation.sql",
       "sha256": "c293e5e7b8570dcca831976b64e9c0f5bd68f44aadf1b2c2d2948035b5714d48",
       "sql": "-- A conversation photo belongs to its message. Intake photos keep a null event.\nALTER TABLE gk_request_files ADD COLUMN event_seq INTEGER REFERENCES gk_request_events(seq);\nCREATE INDEX gk_request_files_request ON gk_request_files(request_id);\nCREATE INDEX gk_request_events_request ON gk_request_events(request_id, kind, seq);\nCREATE INDEX gk_requests_requester ON gk_requests(requester_id, number);\nCREATE INDEX gk_requests_work ON gk_requests(work_order_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0120_supplier_bills.sql",
+      "sha256": "143d1717818877523bfcbeeeb5d24ff7df621cdab893d33b30a4d9d6a0b9425d",
+      "sql": "-- BUY-005: immutable invoices and discrepancy approvals. Credits use the\n-- immutable supplier return event as their identity and the bill for valuation.\nALTER TABLE gk_receipt_events ADD COLUMN inspection_identity TEXT;\nCREATE UNIQUE INDEX gk_receipt_inspection_identity ON gk_receipt_events(receipt_line_id,inspection_identity);\n\nCREATE TABLE gk_supplier_bills (\n id TEXT PRIMARY KEY,\n receipt_id TEXT NOT NULL UNIQUE REFERENCES gk_receipts(id),\n supplier_id TEXT NOT NULL REFERENCES gk_suppliers(id),\n invoice_number TEXT NOT NULL COLLATE NOCASE,\n invoice_date TEXT NOT NULL,\n fingerprint TEXT NOT NULL,\n snapshot TEXT NOT NULL CHECK(json_valid(snapshot)),\n has_discrepancies INTEGER NOT NULL CHECK(has_discrepancies IN (0,1)),\n created_by TEXT NOT NULL REFERENCES gk_members(id),\n created_at INTEGER NOT NULL,\n UNIQUE(supplier_id,invoice_number)\n);\nCREATE TABLE gk_supplier_bill_approvals (\n bill_id TEXT PRIMARY KEY REFERENCES gk_supplier_bills(id),\n approved_by TEXT NOT NULL REFERENCES gk_members(id),\n approved_at INTEGER NOT NULL,\n reason TEXT NOT NULL CHECK(length(trim(reason))>0)\n);\nCREATE TRIGGER gk_supplier_bill_update BEFORE UPDATE ON gk_supplier_bills BEGIN SELECT RAISE(ABORT,'gasket_immutable'); END;\nCREATE TRIGGER gk_supplier_bill_delete BEFORE DELETE ON gk_supplier_bills BEGIN SELECT RAISE(ABORT,'gasket_immutable'); END;\nCREATE TRIGGER gk_supplier_bill_approval_update BEFORE UPDATE ON gk_supplier_bill_approvals BEGIN SELECT RAISE(ABORT,'gasket_immutable'); END;\nCREATE TRIGGER gk_supplier_bill_approval_delete BEFORE DELETE ON gk_supplier_bill_approvals BEGIN SELECT RAISE(ABORT,'gasket_immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0121_supplier_return_date.sql",
+      "sha256": "046ae75156115bb19c6b28eeaa4fee77b5c60589a2a5d4a096122f5ac7f0cd46",
+      "sql": "-- Preserve the accounting date even when the installation changes time zones.\nALTER TABLE gk_receipt_events ADD COLUMN returned_on TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

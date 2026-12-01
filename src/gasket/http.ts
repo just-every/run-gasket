@@ -36,6 +36,7 @@ import { partMergePage } from './ui/part-merge'
 import { partPhoto } from './part-photos'
 import { replenishmentPage } from './ui/replenishment'
 import { receiptEvidence } from './receiving'
+import { supplierBillCsv } from './supplier-bills'
 import { vendorFollowUpPage } from './ui/vendor-follow-up'
 // Gasket's public doors: /app pages, /app/do/ACTION form posts, /api/gasket
 // JSON and evidence downloads. Every request resolves the signed-in member
@@ -375,6 +376,7 @@ const pages: Record<string, Page> = {
   vendorFollowUp: (env,actor,url) => vendorFollowUpPage(env,actor,url),
   replenishment: (env,actor,url) => replenishmentPage(env,actor,url),
   receiptEvidence: (env,actor,_url,id) => receiptEvidence(env,actor,id),
+  supplierBillCsv: (env,actor,_url,id) => supplierBillCsv(env,actor,id),
   metrics: (env,actor,url) => metricsPage(env,actor,url),
   spendPolicy: (env,actor,url) => spendPolicyPage(env,actor,url),
   purchaseOrders: (env, actor, url) => purchaseOrdersPage(env, actor, url),

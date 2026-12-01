@@ -2,20 +2,20 @@
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
 import { usd } from '../bad-actors'
+import { newId } from '../core'
 import { showInstant } from '../dates'
 import { partList } from '../parts'
-import { purchaseReceiving } from '../receiving'
+import type { purchaseReceiving } from '../receiving'
 import { area, card, field, fileField, form, h, hidden, select, table } from './html'
 
-export async function receivingPanel(env: Bindings, actor: Actor, order: any) {
-  const data = await purchaseReceiving(env, actor, order.id)
+export async function receivingPanel(env: Bindings, actor: Actor, data: Awaited<ReturnType<typeof purchaseReceiving>>) {
   const manage = can(actor, 'register.manage')
   const parts = manage ? await partList(env, actor) : []
-  const destination = `/app/purchase-orders/${order.id}`
-  return h`${card('Receiving and backorders', h`<p>Receipts match an authorized PO revision. Quarantined goods are held apart from usable stock. Supplier returns stay in the receipt history; they do not claim a credit, bill or payment.</p>
+  const destination = `/app/purchase-orders/${data.orderId}`
+  return h`${card('Receiving and backorders', h`<p>Receipts match an authorized PO revision. Quarantined goods are held apart from usable stock. Supplier returns stay in the receipt history.</p>
     ${data.revisions.map((revision: any) => h`<details class="gk-details"${revision.receivable ? h` open` : ''}><summary>Revision ${revision.revision} · ${revision.receivable ? 'Authorized receiving' : 'Receiving unavailable'}</summary>
       ${table(['Line', 'Ordered', 'Received', 'Usable', 'Quarantine', 'Returned', 'Outstanding'], revision.lines.map((line: any) => [line.description, `${line.ordered} ${line.unit}`, line.received, line.usable, line.quarantine, line.returned, line.outstanding]), 'PO line receiving balances', { wrap: [0] })}
-      ${manage && revision.receivable ? form('receipt.receive', destination, h`${hidden('order', order.id)}${hidden('revisionId', revision.id)}${field('Delivery receipt identity', 'externalId', { hint: 'Use the supplier delivery number. Replaying the same receipt leaves stock unchanged; a changed payload is refused.' })}
+      ${manage && revision.receivable ? form('receipt.receive', destination, h`${hidden('order', data.orderId)}${hidden('revisionId', revision.id)}${field('Delivery receipt identity', 'externalId', { hint: 'Use the supplier delivery number. Replaying the same receipt leaves stock unchanged; a changed payload is refused.' })}
         ${revision.lines.map((line: any) => h`<fieldset><legend>Line ${line.line + 1} · ${line.description}</legend>${hidden('line', line.line)}
           ${select('Stock part', 'part', parts.filter(part => part.unit === line.unit).map(part => ({ value: part.id, label: `${part.number} · ${part.name} (${part.unit})` })), '', { required: false, blank: line.kind === 'part' ? 'Choose matching stock part' : 'No stock part (service or repair)' })}
           <div class="gk-grid">${field('Delivered quantity', 'quantity', { required: false, attrs: 'inputmode="decimal"', hint: `Outstanding: ${line.outstanding} ${line.unit}. Leave blank to omit this line.` })}${field('Quarantined quantity', 'quarantine', { required: false, value: '0', attrs: 'inputmode="decimal"' })}</div>
@@ -29,6 +29,6 @@ export async function receivingPanel(env: Bindings, actor: Actor, order: any) {
     ${receipt.lines.map((line: any) => h`<details class="gk-details" open><summary>Line ${line.line_index + 1} · ${line.bin || 'No bin'} · ${line.lot || 'No lot'} · ${line.serial || 'No serial'}</summary>
       <dl><dt>Expiry date</dt><dd>${line.expires_on || 'Not recorded'}</dd><dt>Delivered</dt><dd>${line.quantity}</dd><dt>Usable</dt><dd>${line.usable}</dd><dt>Quarantine</dt><dd>${line.quarantine}</dd><dt>Returned to supplier</dt><dd>${line.returned}</dd><dt>Landed delivery value</dt><dd>${usd(line.value_cents)}</dd></dl>
       ${line.events?.length ? table(['Event', 'From', 'Quantity', 'Reason', 'Who', 'When'], line.events.map((event: any) => [event.kind, event.source, event.quantity, event.reason, event.actor_name, showInstant(event.at, actor.zone)]), 'Inspection and supplier-return history', { wrap: [3, 4] }) : ''}
-      ${manage ? form('receipt.inspect', destination, h`${hidden('receiptLine', line.id)}${select('Inspection action', 'kind', [{ value: 'release', label: 'Release quarantine to usable stock' }, { value: 'return', label: 'Return goods to supplier' }])}${select('Source stock', 'source', [{ value: 'quarantine', label: 'Quarantine' }, { value: 'usable', label: 'Usable' }])}${field('Quantity', 'quantity', { attrs: 'inputmode="decimal"' })}${area('Inspection or return reason', 'reason')}`, 'Record inspection', { secondary: true }) : ''}</details>`)}
-  `))}`
+      ${manage ? form('receipt.inspect', destination, h`${hidden('receiptLine', line.id)}${hidden('identity', newId())}${select('Inspection action', 'kind', [{ value: 'release', label: 'Release quarantine to usable stock' }, { value: 'return', label: 'Return goods to supplier' }])}${select('Source stock', 'source', [{ value: 'quarantine', label: 'Quarantine' }, { value: 'usable', label: 'Usable' }])}${field('Quantity', 'quantity', { attrs: 'inputmode="decimal"' })}${area('Inspection or return reason', 'reason')}`, 'Record inspection', { secondary: true }) : ''}</details>`)}
+  `, { id: `receipt-${receipt.id}` }))}`
 }
