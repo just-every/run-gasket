@@ -12,7 +12,7 @@ import { upkeepImportJourney } from './upkeep-import.mjs'
 import { upkeepMigrationJourney } from './upkeep-migration.mjs'
 import { apiJourney } from './api.mjs'
 import { safetyJourney } from './safety.mjs'
-import { qualificationPlanningJourney, calendarPlanningJourney } from './planning.mjs'
+import { qualificationPlanningJourney, calendarPlanningJourney, shutdownPlanningJourney } from './planning.mjs'
 import { ruleSourcesJourney } from './rule-sources.mjs'
 import { rulesJourney } from './rules.mjs'
 import { customFieldsJourney } from './custom-fields.mjs'
@@ -69,7 +69,7 @@ const independent = new Map([
   [upkeepImportJourney,'inventory-3'],
   [upkeepMigrationJourney, 'inventory-3'],
   [safetyJourney,'inventory-3'],
-  [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
+  [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'], [shutdownPlanningJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
@@ -124,6 +124,7 @@ try {
   await check('Isolation evidence and portable compliance pack',safetyJourney)
   await check('Qualification expiry and resource booking constraints',qualificationPlanningJourney)
   await check('Calendar capacity, absence and PM due preservation',calendarPlanningJourney)
+  await check('Shutdown dependencies, booking history and assignee notices',shutdownPlanningJourney)
   await check('Custom fields through the register and import doors', customFieldsJourney)
   await check('Limble asset move-in and company isolation', limbleMoveInJourney)
   await check('Site rules through authoring and execution doors', rulesJourney)

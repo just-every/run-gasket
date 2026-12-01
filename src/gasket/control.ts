@@ -10,6 +10,7 @@ import { GasketError, all, commit, guard, insist, newId, now, one, stmt } from '
 import { assigneeFits, handoffStatements } from './crew'
 import { isDate } from './dates'
 import type { Input } from './input'
+import { workDependencies } from './planning'
 import { releaseWithWork } from './reservations'
 import { woDigits } from './quantity'
 import { advanceStatements } from './schedules'
@@ -21,7 +22,7 @@ const label = (number: number) => `WO-${woDigits(number)}`
 const unchanged = (env: Bindings, id: string, version: number) => guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders WHERE id = ? AND version = ? AND status IN ${OPEN})`, id, version)
 
 /** Why this work order cannot take the change, or what else the change touches. */
-async function consequences(env: Bindings, order: Record<string, any>, action: typeof BULK[number], today: string, due: string | null) {
+async function consequences(env: Bindings, order: Record<string, any>, action: typeof BULK[number], today: string, due: string | null, assignee: string | null) {
   const notes: string[] = []
   if (action === 'cancel') {
     const held = await one<{ held: number }>(env, 'SELECT COALESCE(SUM(quantity_milli), 0) AS held FROM gk_stock_moves WHERE work_order_id = ?', order.id)
@@ -35,6 +36,23 @@ async function consequences(env: Bindings, order: Record<string, any>, action: t
       : `Preventive schedule "${schedule!.title}" keeps its cadence; its next due date stays ${schedule!.next_due_date ?? 'at its meter value'}`)
   }
   for (const row of await all(env, `SELECT number FROM gk_work_orders WHERE follow_up_of = ? AND status IN ${OPEN}`, order.id)) notes.push(`Follow-up ${label(row.number)} stays open`)
+  for (const dependency of await workDependencies(env, order.id)) {
+    const kind = dependency.kind === 'predecessor' ? 'Predecessor' : 'Parts receipt'
+    notes.push(`${kind} ${dependency.label} is ${dependency.ready ? 'ready' : 'blocking booking'}`)
+  }
+  for (const row of await all(env, `SELECT w.number FROM gk_planning_dependencies d JOIN gk_work_orders w ON w.id=d.work_order_id
+      WHERE d.predecessor_id=? AND w.status IN ${OPEN} ORDER BY w.number`, order.id)) {
+    notes.push(action === 'cancel' ? `${label(row.number)} stays blocked until this predecessor is replaced or completed`
+      : `${label(row.number)} still requires this predecessor to close`)
+  }
+  const shutdown = await one(env, `SELECT s.label,slot.starts FROM gk_work_shutdowns l
+    JOIN gk_shutdown_windows s ON s.id=l.shutdown_id LEFT JOIN gk_planning_slots slot ON slot.work_order_id=l.work_order_id
+    WHERE l.work_order_id=?`, order.id)
+  if (shutdown) {
+    if (action === 'cancel' && shutdown.starts) notes.push(`The booking in ${shutdown.label} stops holding time and resources`)
+    else if (action === 'assign' && order.assignee_id !== assignee && shutdown.starts) notes.push(`The booking in ${shutdown.label} is released and needs a new slot`)
+    else if (action !== 'cancel') notes.push(`Work stays linked to ${shutdown.label}`)
+  }
   if (action === 'reschedule' && due! < today) notes.push('The new due date has already passed, so the work order is overdue')
   return { refused: null, notes }
 }
@@ -66,7 +84,7 @@ export async function bulk(env: Bindings, actor: Actor, input: Input) {
     rows.push(row)
     if (!OPEN_STATES.includes(order.status)) { row.outcome = 'work_order_not_open'; continue }
     if (Number(versions[index]) !== order.version) { row.outcome = 'stale'; continue }
-    const effect = await consequences(env, order, action, actor.today, due)
+    const effect = await consequences(env, order, action, actor.today, due, assignee)
     row.notes = effect.notes
     if (effect.refused) { row.outcome = effect.refused; continue }
     if (action === 'assign' && order.assignee_id === assignee) { row.outcome = 'unchanged'; continue }

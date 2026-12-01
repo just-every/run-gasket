@@ -15,12 +15,21 @@ import type { Bindings } from '../auth.server'
 import { can, requireCapability, type Actor } from './actor'
 import { all, commit, insist, newId, now, one, stmt, type Row } from './core'
 import { NOTICE_UNREAD, noticeLink } from './comments'
-import { addDays, daysBetween, isDate } from './dates'
+import { addDays, daysBetween, isDate, showLocal } from './dates'
 import type { Input } from './input'
 
 export const DEFAULT_RULE = { number: 0, remind_before_days: 1, response_within_days: 1, lead_after_days: 2, supervisor_after_days: 5 }
 const KINDS = ['parts', 'access', 'skill', 'production']
 const OPEN = "('open', 'in_progress', 'returned')"
+
+/** One in-app notice per booked assignee, linked to one of their affected jobs. */
+export function shutdownMoveNotices(env: Bindings, move: string, window: Row, next: { starts: string; ends: string }) {
+  const text = `${window.label} moved from ${showLocal(window.starts)} – ${showLocal(window.ends)} to ${showLocal(next.starts)} – ${showLocal(next.ends)}. Your affected bookings need new slots.`
+  return stmt(env, `INSERT INTO gk_notices(id,recipient_id,work_order_id,kind,occasion,text,created_at)
+    SELECT lower(hex(randomblob(16))),h.member_id,MIN(h.work_order_id),'shutdown_moved',?,?,?
+    FROM gk_shutdown_slot_history h JOIN gk_work_orders w ON w.id=h.work_order_id
+    WHERE h.move_id=? AND w.status IN ('open','in_progress','returned','submitted') GROUP BY h.member_id`, `shutdown:${move}`, text, now(), move)
+}
 
 export const chaseRule = async (env: Bindings) => await one(env, 'SELECT * FROM gk_chase_rules ORDER BY number DESC LIMIT 1') ?? DEFAULT_RULE
 

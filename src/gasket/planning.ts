@@ -8,6 +8,9 @@ import { assigneeFits } from './crew'
 import { fits } from './bom'
 import { RESERVED } from './reservations'
 import { canonicalSql } from './part-identity'
+import { shutdownMoveNotices } from './chasing'
+import { fromMilli, woDigits } from './quantity'
+import { RECEIPT_BALANCE } from './receipt-stock'
 import type { Input } from './input'
 
 const OPEN = "('open','in_progress','returned')"
@@ -16,9 +19,9 @@ const lock = (env: Bindings, seen: number) => guard(env, 'stale', 'EXISTS(SELECT
 const bump = (env: Bindings) => stmt(env, 'UPDATE gk_planning_state SET revision=revision+1 WHERE singleton=1')
 const active = (env: Bindings, member: string) => one(env, "SELECT id FROM gk_members WHERE id=? AND status='active' AND role IN ('owner','lead','maintainer')", member)
 const overlap = (a: Row, b: Row) => a.starts < b.ends && a.ends > b.starts
-const span = (input: Input) => {
+const span = (input: Input, sameDay = true) => {
   const starts = input.text('starts'), ends = input.text('ends')
-  insist(isLocalTime(starts) && isLocalTime(ends) && starts < ends && starts.slice(0,10) === ends.slice(0,10), 'invalid_planning_window')
+  insist(isLocalTime(starts) && isLocalTime(ends) && starts < ends && (!sameDay || starts.slice(0,10) === ends.slice(0,10)), 'invalid_planning_window')
   return { starts, ends }
 }
 
@@ -103,6 +106,121 @@ export async function saveRequirements(env: Bindings, actor: Actor, input: Input
   return {id:work}
 }
 
+export async function publishShutdown(env: Bindings, actor: Actor, input: Input) {
+  requireCapability(actor,'work.assign')
+  const seen = input.integer('revision',{min:1})!, label = input.text('label',{max:120})
+  const period = span(input,false), id = newId()
+  await commit(env,[lock(env,seen),
+    stmt(env,'INSERT INTO gk_shutdown_windows(id,label,starts,ends,published_by,published_at) VALUES(?,?,?,?,?,?)',
+      id,label,period.starts,period.ends,actor.id,now()),bump(env)],
+    {actor:actor.id,action:'planning.shutdown.publish',subject:id,detail:{label,...period}})
+  return {id}
+}
+
+export async function moveShutdown(env: Bindings, actor: Actor, input: Input) {
+  requireCapability(actor,'work.assign')
+  const seen = input.integer('revision',{min:1})!, id = input.text('shutdown')
+  const period = span(input,false), reason = input.text('reason',{max:500})
+  const window = await one(env,'SELECT * FROM gk_shutdown_windows WHERE id=?',id)
+  insist(window,'shutdown_not_found',404)
+  insist(seen === await revision(env),'stale',409)
+  if (period.starts === window.starts && period.ends === window.ends) return {id}
+  const move = newId()
+  // Use the slots present in the batch, so a simultaneous work transition or handoff cannot leave a phantom booking or notice.
+  await commit(env,[lock(env,seen),
+    stmt(env,`INSERT INTO gk_shutdown_moves(id,shutdown_id,previous_starts,previous_ends,starts,ends,reason,moved_by,moved_at)
+      VALUES(?,?,?,?,?,?,?,?,?)`,move,id,window.starts,window.ends,period.starts,period.ends,reason,actor.id,now()),
+    stmt(env,`INSERT INTO gk_shutdown_slot_history(move_id,work_order_id,member_id,starts,ends,tools)
+      SELECT ?,s.work_order_id,s.member_id,s.starts,s.ends,
+        (SELECT json_group_array(b.tool_id) FROM gk_planning_bookings b WHERE b.work_order_id=s.work_order_id)
+      FROM gk_planning_slots s WHERE s.shutdown_id=?`,move,id),
+    shutdownMoveNotices(env,move,window,period),
+    stmt(env,'DELETE FROM gk_planning_slots WHERE work_order_id IN (SELECT work_order_id FROM gk_shutdown_slot_history WHERE move_id=?)',move),
+    stmt(env,'UPDATE gk_shutdown_windows SET starts=?,ends=? WHERE id=?',period.starts,period.ends,id),bump(env)],
+    {actor:actor.id,action:'planning.shutdown.move',subject:id,detail:{move,previous:{starts:window.starts,ends:window.ends},...period,reason}})
+  return {id,move}
+}
+
+const receiptLines = `SELECT r.id AS revision_id,r.revision,p.number,CAST(line.key AS INTEGER) AS line_index,
+    json_extract(line.value,'$.description') AS description
+  FROM gk_purchase_orders p JOIN gk_purchase_revisions r ON r.order_id=p.id
+  JOIN gk_purchase_approvals a ON a.revision_id=r.id
+  JOIN json_each(r.snapshot,'$.lines') line ON json_extract(line.value,'$.kind')='part'
+  WHERE (r.revision=p.current_revision OR EXISTS(SELECT 1 FROM gk_purchase_sends s WHERE s.revision_id=r.id
+    AND s.state IN ('accepted','development','uncertain','unconfirmed')))`
+
+export async function changePlanningDependency(env: Bindings, actor: Actor, input: Input) {
+  requireCapability(actor,'work.assign')
+  const work = input.text('workOrder'), seen = input.integer('revision',{min:1})!
+  const remove = input.text('remove',{optional:true}), predecessor = input.text('predecessor',{optional:true})
+  const receipt = input.text('receipt',{optional:true}), id = remove || newId()
+  insist([remove,predecessor,receipt].filter(Boolean).length === 1,'invalid_planning_dependency')
+  insist(seen === await revision(env),'stale',409)
+  const statements = [lock(env,seen),
+    guard(env,'work_order_not_open',`EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND status IN ${OPEN})`,work)]
+  if (remove) {
+    statements.push(guard(env,'planning_dependency_not_found','EXISTS(SELECT 1 FROM gk_planning_dependencies WHERE id=? AND work_order_id=?)',id,work),
+      stmt(env,'DELETE FROM gk_planning_dependencies WHERE id=? AND work_order_id=?',id,work))
+  } else {
+    statements.push(guard(env,'unschedule_before_adding_dependency','NOT EXISTS(SELECT 1 FROM gk_planning_slots WHERE work_order_id=?)',work))
+    let purchaseRevision: string | null = null, lineIndex: number | null = null
+    if (predecessor) {
+      insist(await one(env,"SELECT 1 FROM gk_work_orders WHERE id=? AND status NOT IN ('cancelled','merged')",predecessor),'predecessor_not_found',404)
+      insist(!await one(env,`WITH RECURSIVE chain(id) AS (
+        SELECT ? UNION SELECT d.predecessor_id FROM gk_planning_dependencies d JOIN chain c ON d.work_order_id=c.id WHERE d.predecessor_id IS NOT NULL
+      ) SELECT 1 FROM chain WHERE id=?`,predecessor,work),'planning_dependency_cycle',409)
+    } else {
+      const line = await one(env,`${receiptLines} AND (r.id || ':' || line.key)=?`,receipt)
+      insist(line,'receipt_dependency_not_found',404)
+      purchaseRevision = line.revision_id
+      lineIndex = line.line_index
+    }
+    statements.push(guard(env,'planning_dependency_exists',`NOT EXISTS(SELECT 1 FROM gk_planning_dependencies
+      WHERE work_order_id=? AND predecessor_id IS ? AND purchase_revision_id IS ? AND line_index IS ?)`,work,predecessor || null,purchaseRevision,lineIndex),
+      stmt(env,'INSERT INTO gk_planning_dependencies(id,work_order_id,predecessor_id,purchase_revision_id,line_index) VALUES(?,?,?,?,?)',
+        id,work,predecessor || null,purchaseRevision,lineIndex))
+  }
+  await commit(env,[...statements,bump(env)],{actor:actor.id,action:remove?'planning.dependency.remove':'planning.dependency.add',
+    subject:work,detail:{dependency:id,predecessor:predecessor || null,receipt:receipt || null}})
+  return {id}
+}
+
+type Dependency = { id: string; work_order_id: string; kind: 'predecessor' | 'receipt'; label: string; ready: boolean }
+type ShutdownMove = {
+  id: string; shutdown_id: string; previous_starts: string; previous_ends: string; starts: string; ends: string
+  reason: string; moved_by: string; moved_by_name: string; moved_at: number
+}
+type ShutdownBooking = {
+  move_id: string; work_order_id: string; member_id: string; starts: string; ends: string; tools: string
+  number: number; title: string; member: string
+}
+
+export async function workDependencies(env: Bindings, work?: string): Promise<Dependency[]> {
+  const rows = await all(env,`SELECT d.*,w.number,w.title,w.status,p.number AS purchase_number,r.revision,
+    json_extract(line.value,'$.description') AS description,json_extract(line.value,'$.unit') AS unit,
+    json_extract(line.value,'$.quantityMilli') AS required_milli,
+    (SELECT COALESCE(SUM(balance.usable_milli),0) FROM (${RECEIPT_BALANCE}
+      JOIN gk_receipts delivery ON delivery.id=l.receipt_id
+      WHERE delivery.revision_id=d.purchase_revision_id AND l.line_index=d.line_index GROUP BY l.id) balance) AS usable_milli
+    FROM gk_planning_dependencies d
+    LEFT JOIN gk_work_orders w ON w.id=d.predecessor_id
+    LEFT JOIN gk_purchase_revisions r ON r.id=d.purchase_revision_id
+    LEFT JOIN gk_purchase_orders p ON p.id=r.order_id
+    LEFT JOIN json_each(r.snapshot,'$.lines') line ON line.key=d.line_index
+    ${work ? 'WHERE d.work_order_id=?' : `WHERE d.work_order_id IN (SELECT id FROM gk_work_orders WHERE status IN ${OPEN})`}
+    ORDER BY d.id`,...(work ? [work] : []))
+  return rows.map(row => ({
+    id:row.id, work_order_id:row.work_order_id, kind:row.predecessor_id?'predecessor':'receipt',
+    label:row.predecessor_id?`${row.title} (WO-${woDigits(row.number)})`
+      :`PO-${row.purchase_number} rev ${row.revision} · ${row.description} (${fromMilli(row.usable_milli)} of ${fromMilli(row.required_milli)} ${row.unit} usable)`,
+    ready:row.predecessor_id?row.status==='closed':row.usable_milli>=row.required_milli,
+  }))
+}
+
+const dependencyConflicts = (dependencies: Dependency[]) => dependencies.filter(d=>!d.ready).map(d=>
+  d.kind==='predecessor'?`Predecessor must close: ${d.label}`:`Parts receipt outstanding: ${d.label}`)
+const fitsShutdown = (period: Row, window: Row | null) => window && period.starts >= window.starts && period.ends <= window.ends
+
 async function constraints(env: Bindings, work: Row, period: Row, member: string, toolIds: string[]) {
   const conflicts: string[]=[]
   if(!await active(env,member)) conflicts.push('member_not_assignable')
@@ -156,20 +274,30 @@ export async function planSlot(env: Bindings, actor: Actor, input: Input) {
     return {id}
   }
   insist(seen === await revision(env),'stale',409)
-  const period=span(input), tools=[...new Set(input.list('tool'))]
+  const period=span(input), tools=[...new Set(input.list('tool'))], requestedShutdown=input.text('shutdown',{optional:true})
+  const linked=await one(env,'SELECT shutdown_id FROM gk_work_shutdowns WHERE work_order_id=?',id)
+  const shutdown=requestedShutdown==='none'?null:requestedShutdown||linked?.shutdown_id||null
   insist(tools.length<=20,'too_many_tools')
   insist(work.assignee_id,'work_unassigned',409)
   await assigneeFits(env,work.assignee_id,work.team_id)
   const auditSeq=(await one(env,'SELECT COALESCE(MAX(seq),0) AS n FROM gk_audit')).n
-  const conflicts=await constraints(env,work,period,work.assignee_id,tools)
-  if(preview) return {id,...period,conflicts,schedulable:!conflicts.length,revision:seen,pmDue:work.due_date,estimatedMinutes:minutesBetween(period.starts,period.ends)}
+  const conflicts=dependencyConflicts(await workDependencies(env,id))
+  if (shutdown && !fitsShutdown(period,await one(env,'SELECT starts,ends FROM gk_shutdown_windows WHERE id=?',shutdown))) {
+    conflicts.push('outside_shutdown_window')
+  }
+  conflicts.push(...await constraints(env,work,period,work.assignee_id,tools))
+  if(preview) return {id,...period,shutdown,conflicts,schedulable:!conflicts.length,revision:seen,pmDue:work.due_date,estimatedMinutes:minutesBetween(period.starts,period.ends)}
   insist(!conflicts.length,'planning_conflicts',409,{conflicts})
   await commit(env,[lock(env,seen),guard(env,'stale','(SELECT COALESCE(MAX(seq),0) FROM gk_audit)=?',auditSeq),guard(env,'stale',`EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND version=? AND status IN ${OPEN})`,id,work.version),
     guard(env,'stale',"EXISTS(SELECT 1 FROM gk_members WHERE id=? AND status='active' AND role IN ('owner','lead','maintainer')) AND (? IS NULL OR EXISTS(SELECT 1 FROM gk_team_members WHERE team_id=? AND member_id=?))",work.assignee_id,work.team_id,work.team_id,work.assignee_id),
+    shutdown ? stmt(env,`INSERT INTO gk_work_shutdowns(work_order_id,shutdown_id) VALUES(?,?)
+      ON CONFLICT(work_order_id) DO UPDATE SET shutdown_id=excluded.shutdown_id`,id,shutdown)
+      : stmt(env,'DELETE FROM gk_work_shutdowns WHERE work_order_id=?',id),
     stmt(env,'DELETE FROM gk_planning_bookings WHERE work_order_id=?',id),
-    stmt(env,'INSERT INTO gk_planning_slots(work_order_id,member_id,starts,ends) VALUES(?,?,?,?) ON CONFLICT(work_order_id) DO UPDATE SET member_id=excluded.member_id,starts=excluded.starts,ends=excluded.ends',id,work.assignee_id,period.starts,period.ends),
+    stmt(env,`INSERT INTO gk_planning_slots(work_order_id,member_id,starts,ends,shutdown_id) VALUES(?,?,?,?,?)
+      ON CONFLICT(work_order_id) DO UPDATE SET member_id=excluded.member_id,starts=excluded.starts,ends=excluded.ends,shutdown_id=excluded.shutdown_id`,id,work.assignee_id,period.starts,period.ends,shutdown),
     ...tools.map(tool=>stmt(env,'INSERT INTO gk_planning_bookings(work_order_id,tool_id) VALUES(?,?)',id,tool)),bump(env)],
-    {actor:actor.id,action:'planning.schedule',subject:id,detail:{...period,member:work.assignee_id,tools,pmDueUnchanged:work.due_date}})
+    {actor:actor.id,action:'planning.schedule',subject:id,detail:{...period,member:work.assignee_id,tools,pmDueUnchanged:work.due_date,...(shutdown||linked?{shutdown}:{})}})
   return {id}
 }
 
@@ -189,6 +317,7 @@ export async function planningView(env: Bindings, actor: Actor, url: URL) {
   requireCapability(actor,'work.assign')
   const from=url.searchParams.get('from')||actor.today, days=url.searchParams.get('view')==='day'?1:7
   insist(isDate(from),'invalid_from')
+  const seen=await revision(env)
   const end=addDays(from,days), start=`${from}T00:00`, finish=`${end}T00:00`
   const people=await all(env,"SELECT id,name FROM gk_members WHERE status='active' AND role IN ('owner','lead','maintainer') ORDER BY name")
   const windows=await all(env,'SELECT * FROM gk_planning_windows WHERE starts<? AND ends>? ORDER BY starts',finish,start)
@@ -199,14 +328,31 @@ export async function planningView(env: Bindings, actor: Actor, url: URL) {
     ...(actor.role==='owner'?{reference:q.reference,record_id:q.record_id,recorded_by:q.recorded_by,remind_days:q.remind_days}:{})
   }))
   const retired=actor.role==='owner'?(await all(env,'SELECT r.*,m.name AS retired_by_name FROM gk_retired_resources r JOIN gk_members m ON m.id=r.retired_by ORDER BY r.retired_at,r.rowid')).map(r=>({...r,snapshot:JSON.parse(r.snapshot)})):[]
-  const work=await all(env,`SELECT w.id,w.asset_id,w.number,w.title,w.assignee_id,w.team_id,w.trade,w.due_date,w.status,w.estimate_minutes,s.starts,s.ends,r.qualifications FROM gk_work_orders w LEFT JOIN gk_planning_slots s ON s.work_order_id=w.id LEFT JOIN gk_work_requirements r ON r.work_order_id=w.id WHERE w.status IN ${OPEN} ORDER BY w.due_date,w.number`)
+  const work=await all(env,`SELECT w.id,w.asset_id,w.number,w.title,w.assignee_id,w.team_id,w.trade,w.due_date,w.status,
+    w.estimate_minutes,s.starts,s.ends,l.shutdown_id,r.qualifications FROM gk_work_orders w
+    LEFT JOIN gk_planning_slots s ON s.work_order_id=w.id
+    LEFT JOIN gk_work_shutdowns l ON l.work_order_id=w.id
+    LEFT JOIN gk_work_requirements r ON r.work_order_id=w.id WHERE w.status IN ${OPEN} ORDER BY w.due_date,w.number`)
   const bookings=await all(env,'SELECT * FROM gk_planning_bookings')
+  const dependencies=await workDependencies(env)
   const rows: Row[]=[]
   for(const w of work) {
     const toolIds=bookings.filter(b=>b.work_order_id===w.id).map(b=>b.tool_id)
+    const own=dependencies.filter(d=>d.work_order_id===w.id)
     rows.push({...w,qualifications:JSON.parse(w.qualifications??'[]'),toolIds,plannedMinutes:w.starts?minutesBetween(w.starts,w.ends):0,
-      conflicts:w.starts?await constraints(env,w,w,w.assignee_id,toolIds):[],overdue:w.due_date<actor.today})
+      dependencies:own,conflicts:[...dependencyConflicts(own),...(w.starts?await constraints(env,w,w,w.assignee_id,toolIds):[])],overdue:w.due_date<actor.today})
   }
+  const selected=work.find(w=>w.id===url.searchParams.get('workOrder'))
+  const shutdowns=await all(env,`SELECT id,label,starts,ends FROM gk_shutdown_windows s WHERE id=? OR (starts<? AND ends>?)
+    OR EXISTS(SELECT 1 FROM gk_shutdown_moves m WHERE m.shutdown_id=s.id AND m.previous_starts<? AND m.previous_ends>?)
+    ORDER BY starts,label`,selected?.shutdown_id??null,finish,start,finish,start)
+  const shutdownMoves=await all<ShutdownMove>(env,`SELECT m.*,u.name AS moved_by_name FROM gk_shutdown_moves m JOIN gk_members u ON u.id=m.moved_by
+    WHERE m.shutdown_id IN (SELECT value FROM json_each(?)) ORDER BY moved_at DESC,m.rowid DESC`,JSON.stringify(shutdowns.map(s=>s.id)))
+  const shutdownHistory=await all<ShutdownBooking>(env,`SELECT h.*,w.number,w.title,u.name AS member FROM gk_shutdown_slot_history h
+    JOIN gk_members u ON u.id=h.member_id JOIN gk_work_orders w ON w.id=h.work_order_id
+    WHERE h.move_id IN (SELECT value FROM json_each(?)) ORDER BY w.number`,JSON.stringify(shutdownMoves.map(m=>m.id)))
+  const predecessors=selected&&!selected.starts?await all(env,"SELECT id,number,title FROM gk_work_orders WHERE id<>? AND status NOT IN ('cancelled','merged') ORDER BY number DESC",selected.id):[]
+  const receipts=selected&&!selected.starts?await all(env,`${receiptLines} ORDER BY p.number DESC,r.revision DESC,line.key`):[]
   const totals=people.map(person=>{
     const own=windows.filter(w=>w.member_id===person.id),limits=capacity(own,start,finish)
     const assigned=rows.filter(w=>w.assignee_id===person.id&&w.starts&&w.starts<finish&&w.ends>start).reduce((n,w)=>n+minutesBetween(w.starts<start?start:w.starts,w.ends>finish?finish:w.ends),0)
@@ -218,5 +364,7 @@ export async function planningView(env: Bindings, actor: Actor, url: URL) {
   const teams=await all(env,'SELECT id,name FROM gk_teams ORDER BY name'), members=await all(env,'SELECT team_id,member_id FROM gk_team_members')
   const utilization=totals.map(p=>({...p,legacyRecordedMinutes:legacy.find(t=>t.member===p.id)?.minutes??0,productiveMinutes:productive.filter(t=>t.member===p.id).reduce((n,t)=>n+t.minutes,0),assignedRatio:p.capacityMinutes?p.assignedMinutes/p.capacityMinutes:null}))
   const aggregate=(group: typeof utilization)=>({availableMinutes:group.reduce((n,p)=>n+p.availableMinutes,0),unavailableMinutes:group.reduce((n,p)=>n+p.unavailableMinutes,0),capacityMinutes:group.reduce((n,p)=>n+p.capacityMinutes,0),assignedMinutes:group.reduce((n,p)=>n+p.assignedMinutes,0),productiveMinutes:group.reduce((n,p)=>n+p.productiveMinutes,0)})
-  return {revision:await revision(env),from,end,days,people,windows,tools,qualifications,retired,work:rows,utilization,site:aggregate(utilization),teams:teams.map(t=>({...t,...aggregate(utilization.filter(p=>members.some(m=>m.team_id===t.id&&m.member_id===p.id))),assignedMinutes:rows.filter(w=>w.team_id===t.id&&w.starts&&w.starts<finish&&w.ends>start).reduce((n,w)=>n+minutesBetween(w.starts<start?start:w.starts,w.ends>finish?finish:w.ends),0),productiveMinutes:productive.filter(p=>p.team_id===t.id).reduce((n,p)=>n+p.minutes,0)}))}
+  return {revision:seen,from,end,days,people,windows,tools,qualifications,retired,work:rows,shutdowns,predecessors,receipts,
+    shutdownMoves:shutdownMoves.map(m=>({...m,bookings:shutdownHistory.filter(h=>h.move_id===m.id).map(h=>({...h,tools:JSON.parse(h.tools) as string[]}))})),
+    utilization,site:aggregate(utilization),teams:teams.map(t=>({...t,...aggregate(utilization.filter(p=>members.some(m=>m.team_id===t.id&&m.member_id===p.id))),assignedMinutes:rows.filter(w=>w.team_id===t.id&&w.starts&&w.starts<finish&&w.ends>start).reduce((n,w)=>n+minutesBetween(w.starts<start?start:w.starts,w.ends>finish?finish:w.ends),0),productiveMinutes:productive.filter(p=>p.team_id===t.id).reduce((n,p)=>n+p.minutes,0)}))}
 }

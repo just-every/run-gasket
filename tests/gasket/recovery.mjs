@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { readFile, writeFile, copyFile, chmod } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { harness, file } from './harness.mjs'
+import { addDays } from '../../src/gasket/dates.ts'
 import { png } from './fixtures.mjs'
 import { installation } from './installation.mjs'
 
@@ -49,6 +50,38 @@ export async function recoveryJourney() {
     const resourceTool=(await h.api('planning.tool',owner,{name:'Recovery gauge',identifier:'synthetic-gasket-retired-tool',calibrationDue:'2099-12-31',revision:(await h.api('planning',owner)).revision})).id
     await h.api('planning.retire',owner,{kind:'tool',id:resourceTool,reason:'Gauge withdrawn before backup',revision:(await h.api('planning',owner)).revision})
     const retiredResources=(await h.api('planning',owner)).retired
+    const planning=async (client=h,signed=owner)=>client.api(`planning?from=${today}`,signed)
+    const plan=async (action,body)=>h.api(action,owner,{revision:(await planning()).revision,...body})
+    const shutdownAsset=(await h.api('asset.create',owner,{tag:'BACKUP-SHUTDOWN',name:'Shutdown pump',location:'Plant'})).id
+    const shutdownWork=async title=>(await h.api('workorder.create',owner,{asset:shutdownAsset,title,due:today,assignee:member})).id
+    const prerequisite=await shutdownWork('Isolate pump before repair')
+    const repair=await shutdownWork('Repair during pump shutdown')
+    const later=addDays(today,1)
+    const shutdown=(await plan('planning.shutdown.publish',{label:'Recovery shutdown',starts:`${today}T08:00`,ends:`${today}T12:00`})).id
+    const tool=(await plan('planning.tool',{name:'Recovery puller',identifier:'SHUTDOWN-RECOVERY-TOOL',calibrationDue:later})).id
+    for (const date of [today,later]) {
+      await plan('planning.window',{member,starts:`${date}T08:00`,ends:`${date}T16:00`,kind:'available',reason:'Recovery shift'})
+    }
+    await plan('planning.dependency',{workOrder:repair,predecessor:prerequisite})
+    const approverEmail='synthetic-gasket-recovery-supervisor@example.test'
+    await h.api('access.give',owner,{name:'Recovery supervisor',email:approverEmail,role:'supervisor'})
+    const approver=await h.signIn(approverEmail)
+    const submitted=(await h.api('workorder.submit',owner,{workOrder:prerequisite,version:1})).version
+    await h.api('workorder.review',approver,{workOrder:prerequisite,version:submitted,decision:'approve'})
+    await plan('planning.slot',{workOrder:repair,starts:`${today}T09:00`,ends:`${today}T10:00`,shutdown,tool:[tool]})
+    const move=(await plan('planning.shutdown.move',{shutdown,starts:`${later}T08:00`,ends:`${later}T12:30`,reason:'Recovery reschedule'})).move
+    await plan('planning.slot',{workOrder:repair,starts:`${later}T09:00`,ends:`${later}T10:00`,tool:[tool]})
+    const shutdownFacts=async (client,signed)=>{
+      const view=await planning(client,signed)
+      const work=view.work.find(w=>w.id===repair)
+      return { window:view.shutdowns.find(w=>w.id===shutdown), moves:view.shutdownMoves.filter(m=>m.shutdown_id===shutdown),
+        slot:[work.starts,work.ends,work.shutdown_id,work.toolIds], dependencies:work.dependencies,
+        notices:(await client.api('notices',signed)).filter(n=>n.kind==='shutdown_moved') }
+    }
+    const retainedShutdown=await shutdownFacts(h,owner)
+    assert.equal(retainedShutdown.moves[0].bookings[0].starts,`${today}T09:00`)
+    assert.equal(retainedShutdown.dependencies[0].ready,true)
+    assert.equal(retainedShutdown.notices.length,1)
     const recoveryLead=(await h.api('members',owner)).find(m=>m.role==='lead').id
     const direct=(await h.api('conversation.start',owner,{member:recoveryLead})).id
     const directSubmission={conversation:direct,submissionKey:randomUUID(),body:'synthetic-gasket-recovery-message'}
@@ -103,6 +136,13 @@ export async function recoveryJourney() {
     for(const table of ['gk_print_packs','gk_print_previews','gk_print_entries','gk_conversations','gk_messages','gk_message_reads']) assert.ok(records[0].tables.some(row=>row.name===table),'the archive inventories direct messaging records')
     const archivedMessages=records.flatMap(record=>record.items??[]).filter(item=>item.kind==='row'&&item.table==='gk_messages')
     assert.deepEqual(archivedMessages.map(item=>item.row.body).sort(),['synthetic-gasket-recovery-message','synthetic-gasket-recovery-reply'])
+    const archiveRows=table=>records.flatMap(record=>record.items??[]).filter(item=>item.kind==='row'&&item.table===table).map(item=>item.row)
+    assert.deepEqual(archiveRows('gk_work_shutdowns'),[{work_order_id:repair,shutdown_id:shutdown}])
+    assert.equal(archiveRows('gk_shutdown_windows')[0].published_by,member)
+    assert.equal(archiveRows('gk_shutdown_moves')[0].id,move)
+    assert.deepEqual(JSON.parse(archiveRows('gk_shutdown_slot_history')[0].tools),[tool])
+    assert.deepEqual(archiveRows('gk_planning_dependencies').map(d=>[d.work_order_id,d.predecessor_id]),[[repair,prerequisite]])
+    assert.equal(archiveRows('gk_planning_slots').find(s=>s.work_order_id===repair).shutdown_id,shutdown)
     assert.ok(!bytes.includes(Buffer.from(bearerHash)), 'archives exclude the usable bearer verifier as well as its token')
     const credentials = records.flatMap(record => record.items ?? []).filter(item => item.kind === 'row' && item.table === 'gk_api_credentials')
     assert.deepEqual(credentials.map(item => [item.row.id, item.row.token_hash, item.row.revoked_at]), [[credential.id, `inactive-${credential.id}`, null]])
@@ -122,6 +162,7 @@ export async function recoveryJourney() {
       assert.equal((await restored.raw('/api/gasket/v1/assets', { headers: { authorization: `Bearer ${credential.token}` } })).status, 401, 'restore never reactivates a source service credential')
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
       assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+      assert.deepEqual(await shutdownFacts(restored,signed),retainedShutdown,'inactive restore preserves shutdown bookings, dependencies, move history and notice identity')
       assert.deepEqual(Buffer.from(await (await restored.raw(`/app/request-files/${photo}`, { cookie: signed })).arrayBuffer()), png, 'restored original attachment bytes reconcile')
       assert.equal((await restored.api('service-credentials', signed)).find(row => row.id === credential.id).revoked_at, 0)
       assert.deepEqual(await modelFacts(restored, signed), retainedModels, 'inactive restore preserves model identity history and both BOM restriction revisions with attribution')
@@ -152,7 +193,7 @@ export async function recoveryJourney() {
       assert.deepEqual(restoredPlanning.retired,retiredResources,'retired evidence and attribution reconcile after empty restore')
       assert.deepEqual((await restored.api(`/automation/jobs?job=${expiryJob.job}`,signed)).input.qualificationReminders,reminderEvidence,'qualification reminder inputs survive retirement and inactive empty restore')
       assert.deepEqual(restoredPlanning.qualifications,[],'retired qualification is not restored into eligibility')
-      assert.deepEqual(restoredPlanning.tools,[],'retired tool is not restored into eligibility')
+      assert.deepEqual(restoredPlanning.tools.map(row=>row.id),[tool],'only the active tool is restored into eligibility')
       assert.equal((await restored.api('audit?action=planning.retire',signed)).rows.length,2)
       await restored.api('planning.tool',signed,{id:resourceTool,name:'Recovery gauge',identifier:'synthetic-gasket-retired-tool',calibrationDue:'2099-12-31',revision:restoredPlanning.revision},404)
       const recovery = await restored.api('recovery', signed)
