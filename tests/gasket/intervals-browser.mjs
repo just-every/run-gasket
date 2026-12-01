@@ -467,7 +467,7 @@ export async function workspaceBrowser(h, cookie, browser, directory, {condition
       await receive.getByLabel('Unit price (USD per each)').fill('2.00')
       await submit(receive)
       const count=page.locator('form[action="/app/do/part.count"]')
-      await count.getByLabel('Counted on the shelf (each)').fill('5')
+      await count.getByLabel('Counted in Main storeroom (each)', { exact: true }).fill('5')
       await submit(count)
       assert.equal((await h.api(`parts/${part}`,cookie.lead)).onHand,'5')
       await open(`/app/parts/${part}`,'stock-received-and-counted')
