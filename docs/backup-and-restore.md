@@ -29,6 +29,8 @@ rer dev
 
 Import checks the archive and restores it all at once, or not at all. Setup then establishes the owner and the private settings the archive leaves out. Start Gasket and sign in: every asset's history reads as it did.
 
+Report schedules and delivery receipts are restored with their original settings and history. Delivery starts paused. To resume it, review the schedule and recipients in Settings → Scheduled reports and explicitly authorize a delivery date.
+
 ## Move to another computer
 
 Install `rer` and get Gasket on the new computer as in [Getting started](getting-started.md), but before the first `rer dev`, run `rer import --input PATH-TO/gasket.rer --yes`, then `rer setup` and `rer dev`.

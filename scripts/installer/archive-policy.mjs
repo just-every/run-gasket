@@ -3,6 +3,7 @@
 // no message delivery or notification automation is activated by restore.
 // Controlled print snapshots, paper originals and durable receipts restore as retained data.
 // Fresh human sessions and current assignment remain mandatory for every paper door.
+// Retain report delivery receipts and require fresh authorization to resume schedules.
 // Owners must rotate the webhook signing key and explicitly resume each rule.
 export default {
   includeTables: ['oa_operators', 'oa_bootstrap', 'oa_external_identities', 'oa_invitation_cancellations', 'oa_auth_settings', 'oa_auth_audit', 'oa_domain_rules', 'oa_logout_events', 'oc_owner_claims', 'oc_idp_grants'],
@@ -19,6 +20,7 @@ export default {
     gk_api_credentials: { revoked_at: [0] },
     gk_automation_rules: { paused: [1], reason: ['Restored inactive; review before resuming.'] },
     gk_schedules: { active: [0] },
+    gk_report_schedules: { paused: [1] },
     gk_connector_subscriptions: { paused: [1], secret_cipher: [''] },
   },
   importRow(table, row) {
@@ -26,6 +28,7 @@ export default {
     if (table === 'gk_api_credentials') return { ...row, revoked_at: 0, token_hash: `inactive-${row.id}` }
     if (table === 'gk_automation_rules') return { ...row, paused: 1, reason: 'Restored inactive; review before resuming.' }
     if (table === 'gk_schedules') return { ...row, active: 0 }
+    if (table === 'gk_report_schedules') return { ...row, paused: 1 }
     if (table === 'gk_connector_subscriptions') return { ...row, paused: 1, secret_cipher: '' }
     return row
   },

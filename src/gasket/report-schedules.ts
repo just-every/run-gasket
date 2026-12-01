@@ -10,10 +10,14 @@ async function author(env:Bindings,actor:Actor,row?:Row|null){
   insist(!actor.service&&can(actor,'board.read')&&can(actor,'history.export')&&(actor.role==='owner'||row?.editor_id===actor.id),'forbidden',403)
   if(actor.role!=='owner')insist((await member(env,row!.owner_id,row!.zone))?.role==='owner','forbidden',403)
 }
+const reportMembers = `FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id
+  WHERE m.status='active' AND o.status='active' AND (o.role='owner' OR (
+    m.role IN ('lead','supervisor') AND EXISTS(SELECT 1 FROM gk_site_memberships sm JOIN gk_sites s ON s.id=sm.site_id
+      WHERE sm.member_id=m.id AND s.id='primary' AND s.state='active' AND sm.status='active')))`
 async function member(env:Bindings,id:string,zone:string):Promise<Actor|null>{
-  const r=await one(env,`SELECT m.*,o.status AS operator_status,o.role AS operator_role FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?`,id)
-  if(!r||r.status!=='active'||r.operator_status!=='active'||(r.role==='owner'&&r.operator_role!=='owner'))return null
-  const actor:Actor={id:r.id,name:r.name,email:r.email,role:r.operator_role==='owner'?'owner':r.role,sessionId:'',zone,today:today(zone,now())}
+  const r=await one(env,`SELECT m.*,o.role AS operator_role,o.email AS operator_email ${reportMembers} AND m.id=?`,id)
+  if(!r)return null
+  const actor:Actor={id:r.id,name:r.name,email:r.operator_email,role:r.operator_role==='owner'?'owner':r.role,sessionId:'',zone,today:today(zone,now())}
   return can(actor,'board.read')&&can(actor,'history.export')?actor:null
 }
 export async function saveReportSchedule(env:Bindings,actor:Actor,input:Input){
@@ -52,10 +56,14 @@ export async function reportSchedules(env:Bindings,actor:Actor){
   if(actor.role!=='owner'){const live=[];for(const row of schedules)if((await member(env,row.owner_id,row.zone))?.role==='owner')live.push(row);schedules=live}
   insist(actor.role==='owner'||schedules.length>0,'forbidden',403)
   return {schedules,deliveries:(await all(env,'SELECT d.*,m.name AS recipient FROM gk_report_deliveries d JOIN gk_report_schedules s ON s.id=d.schedule_id LEFT JOIN gk_members m ON m.id=d.recipient_id WHERE ?=1 OR s.editor_id=? ORDER BY d.claimed_at DESC,d.id',actor.role==='owner'?1:0,actor.id)).filter(d=>schedules.some(s=>s.id===d.schedule_id)),
-    recipients:await all(env,"SELECT m.id,m.name FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.status='active' AND o.status='active' AND m.role IN ('owner','lead','supervisor') ORDER BY m.name")}
+    recipients:await all(env,`SELECT m.id,m.name ${reportMembers} ORDER BY m.name`)}
+}
+export function reportPreviewAvailable(row: Row) {
+  return row.report !== MONTHLY_MAINTENANCE || localNow(row.zone, now()) > `${previousMonth(row.next_day).from}T00:00`
 }
 export async function previewReportPack(env:Bindings,actor:Actor,id:string){
   const row=await one(env,'SELECT * FROM gk_report_schedules WHERE id=?',id);await author(env,actor,row);insist(row,'report_schedule_not_found',404)
+  insist(reportPreviewAvailable(row), 'report_period_not_started', 409)
   return reportPack(env,{...actor,zone:row.zone,today:today(row.zone,now())},row.report,JSON.parse(row.filters_json),row.next_day)
 }
 async function result(env:Bindings,id:string,state:string,error:string|null,extra:{provider?:string|null;providerMessageId?:string|null;fingerprint?:string;scope?:unknown}={}){

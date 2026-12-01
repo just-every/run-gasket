@@ -23,7 +23,7 @@ import { activeCode } from './codes'
 import { all, commit, insist, newId, now, one, stmt, type Row } from './core'
 import { addDays, daysBetween, isDate, localNow, minutesBetween, zonedInstant } from './dates'
 import type { Input } from './input'
-import { meterState } from './meters'
+import { meterState, type Point } from './meters'
 import { site } from './site'
 
 export const HOUR_UNITS = ['h', 'hr', 'hrs', 'hour', 'hours']
@@ -86,16 +86,20 @@ export async function classifyStop(env: Bindings, actor: Actor, input: Input) {
 }
 
 /** An asset's hour meter's good readings inside the window: operating hours between the first and last, and the unknown rest. */
-async function coverage(env: Bindings, meter: Row | undefined, start: string, end: string) {
-  const whole = minutesBetween(start, end) / 60
-  if (!meter) return { meter: null, from: null, to: null, operatingHours: null, unknownHours: round1(whole) }
-  const points = (await meterState(env, meter.id)).points.filter(point => point.at >= start && point.at <= end).toSorted((a, b) => a.at.localeCompare(b.at) || Number(a.normalized) - Number(b.normalized))
-  if (points.length < 2) return { meter: meter.name as string, from: null, to: null, operatingHours: null, unknownHours: round1(whole) }
+async function coverage(env: Bindings, meter: Row | undefined, start: string, end: string, periodEnd: string) {
+  const unknown = { meter: (meter?.name ?? null) as string | null, from: null, to: null, operatingHours: null,
+    unknownHours: round1(minutesBetween(start, end) / 60), sourcePoints: [] as Point[] }
+  if (!meter) return unknown
+  const points = (await meterState(env, meter.id)).points
+    .filter(point => point.at >= start && point.at <= end && point.at < periodEnd)
+    .toSorted((a, b) => a.at.localeCompare(b.at) || Number(a.normalized) - Number(b.normalized))
+  if (points.length < 2) return unknown
   const first = points[0], last = points.at(-1)!
-  return { meter: meter.name as string, from: first.at, to: last.at, operatingHours: Number(last.normalized) - Number(first.normalized), unknownHours: round1((minutesBetween(start, first.at) + minutesBetween(last.at, end)) / 60) }
+  return { meter: meter.name as string, from: first.at, to: last.at, operatingHours: Number(last.normalized) - Number(first.normalized),
+    unknownHours: round1((minutesBetween(start, first.at) + minutesBetween(last.at, end)) / 60), sourcePoints: [first, last] }
 }
 
-export async function reliability(env: Bindings, actor: Actor, url: URL) {
+export async function reliability(env: Bindings, actor: Actor, url: URL, { includeCoverageSources = false } = {}) {
   requireCapability(actor, 'board.read')
   const params = url.searchParams
   const to = params.get('to') || actor.today, from = params.get('from') || addDays(to, -29)
@@ -118,7 +122,7 @@ export async function reliability(env: Bindings, actor: Actor, url: URL) {
     if (!hourMeters.has(meter.asset_id)) hourMeters.set(meter.asset_id, meter)
   const assetIds = [...new Set([...(assetId ? [assetId] : []), ...stops.map(stop => stop.asset_id), ...hourMeters.keys()])]
   const covered = new Map<string, Awaited<ReturnType<typeof coverage>>>()
-  for (const id of assetIds) covered.set(id, await coverage(env, hourMeters.get(id), start, end))
+  for (const id of assetIds) covered.set(id, await coverage(env, hourMeters.get(id), start, end, upTo))
 
   const failures = stops.filter(stop => !stop.planned).map(stop => {
     const span = covered.get(stop.asset_id)!
@@ -163,5 +167,6 @@ export async function reliability(env: Bindings, actor: Actor, url: URL) {
     .map(rows => ({ asset: rows[0].asset, failureMode: rows[0].failureMode, count: rows.length, failures: rows.map(row => ({ id: row.id, started_on: row.started_on, work: row.work })) }))
 
   return { site: place?.name ?? null, asset, from, to, window: { start, end }, today: actor.today, definitions: DEFINITIONS, mtbf, mttr, mtta,
-    assets: assets.map(({ _hours, ...row }) => row), failures, plannedStops, pareto, repeats }
+    assets: assets.map(({ _hours, sourcePoints, ...row }) => ({ ...row, ...(includeCoverageSources ? { sourcePoints } : {}) })),
+    failures, plannedStops, pareto, repeats }
 }

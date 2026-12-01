@@ -1,7 +1,7 @@
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
 import { MONTHLY_MAINTENANCE, MONTHLY_MAINTENANCE_LABEL } from '../report-packs'
-import { reportSchedules } from '../report-schedules'
+import { reportPreviewAvailable, reportSchedules } from '../report-schedules'
 import { teamList } from '../crew'
 import { all } from '../core'
 import { addMonths, showInstant } from '../dates'
@@ -35,7 +35,7 @@ export async function reportSchedulesPage(env:Bindings,actor:Actor,url:URL){
   const monthsInfo=h`<p>One email per recipient includes the PDF and CSV for the previous site-local calendar month. The pack covers PM compliance, unplanned downtime, MTTR, MTBF and downtime Pareto, with links to the source records.</p>`
   return page(env,'Scheduled reports',actor,h`<h1>Scheduled reports</h1><p class="gk-lede">Weekly packs cover the previous seven completed site days. Monthly maintenance packs cover the previous calendar month. Delivery follows the saved site clock across daylight saving.</p>${choosePack}<p>Owners authorize delivery and may name a delegated author. A delegated edit always pauses delivery until an owner reviews and authorizes it. Each recipient receives a separate report with current permissions. Original files and individual labor rates are excluded. Provider acceptance is not inbox confirmation. Failed or uncertain submissions are retained and never automatically retried.</p>
   ${card(r?(monthly?'Edit monthly maintenance pack':'Edit schedule'):actor.role==='owner'?(monthly?MONTHLY_MAINTENANCE_LABEL:'New schedule'):'Choose a delegated schedule',actor.role==='owner'||r?h`${monthly?monthsInfo:''}${form('report.schedule', monthly&&!r?`${settings}?pack=${MONTHLY_MAINTENANCE}`:settings, fields,actor.role==='owner'?'Authorize schedule':'Save for owner review')}`:'Select Edit schedule below to prepare a draft.')}
-  ${table(['Pack','Delivery','State','Actions'],data.schedules.map(s=>[s.name,`${s.report===MONTHLY_MAINTENANCE?`Monthly on day ${Number(s.next_day.slice(8))}`:days[s.weekday]} ${s.clock} · ${s.zone}`,s.paused?'Paused':`Next ${s.next_day}`,h`<a href="?edit=${s.id}">Edit schedule</a> · <a href="/app/report-packs/${s.id}.pdf">Preview PDF</a> · <a href="/app/report-packs/${s.id}.csv">Complete CSV</a>`]),'Report schedules',{wrap:[0,1,3]})}
+  ${table(['Pack','Delivery','State','Actions'],data.schedules.map(s=>[s.name,`${s.report===MONTHLY_MAINTENANCE?`Monthly on day ${Number(s.next_day.slice(8))}`:days[s.weekday]} ${s.clock} · ${s.zone}`,s.paused?'Paused':`Next ${s.next_day}`,h`<a href="?edit=${s.id}">Edit schedule</a>${reportPreviewAvailable(s) ? h` · <a href="/app/report-packs/${s.id}.pdf">Preview PDF</a> · <a href="/app/report-packs/${s.id}.csv">Complete CSV</a>` : h`<span class="gk-sub">Preview available when the reporting month starts.</span>`}`]),'Report schedules',{wrap:[0,1,3]})}
   <h2>Delivery results</h2>${table(['Pack period or date','Recipient','Result','Details'],data.deliveries.map(d => {
     const mailOff = d.error === 'mail_off'
     const result = mailOff ? 'Email off' : resultLabels[d.state] ?? 'Submission recorded'

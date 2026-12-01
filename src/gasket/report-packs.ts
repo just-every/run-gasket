@@ -33,7 +33,7 @@ const monthlyDefinitions = new Set([
 
 async function monthlyMaintenance(env: Bindings, actor: Actor, url: URL) {
   const [pm, repairs, ranking] = await Promise.all([
-    performance(env, actor, url), reliability(env, actor, url), badActors(env, actor, url),
+    performance(env, actor, url), reliability(env, actor, url, { includeCoverageSources: true }), badActors(env, actor, url),
   ])
   const link = (path: string) => new URL(path, env.AUTH_ORIGIN).href
   const workLink = (work: { id: string } | null, fallback: string, fragment = '') => link(work ? `/app/work/${work.id}${fragment}` : fallback)
@@ -48,8 +48,11 @@ async function monthlyMaintenance(env: Bindings, actor: Actor, url: URL) {
     mttr: { ...repairs.mttr, sourceUrl: reliabilityUrl },
     mtbf: { ...repairs.mtbf, sourceUrl: reliabilityUrl },
     reliability: {
-      failures: repairs.failures.map(row => ({ ...row, sourceUrl: workLink(row.work, `/app/assets/${row.asset.id}`, '#downtime') })),
-      assets: repairs.assets.map(row => ({ ...row, sourceUrl: link(`/app/assets/${row.id}#readings`) })),
+      failures: repairs.failures.map(row => ({ ...row, sourceUrl: workLink(row.work, `/app/assets/${row.asset.id}`, `#downtime-${row.id}`) })),
+      assets: repairs.assets.map(({ sourcePoints = [], ...row }) => ({
+        ...row, sourceUrl: link(`/app/assets/${row.id}`),
+        sourcePoints: sourcePoints.map(point => ({ ...point, sourceUrl: link(`/app/assets/${row.id}#meter-point-${point.id}`) })),
+      })),
     },
     downtime: {
       minutes: ranking.totals.minutes, failures: ranking.totals.failures, duplicateMinutes: ranking.totals.duplicateMinutes,
@@ -60,7 +63,7 @@ async function monthlyMaintenance(env: Bindings, actor: Actor, url: URL) {
       percent: group.percent, cumulativePercent: group.cumulativePercent, sourceUrl: link(`/app/assets/${group.key}`),
       contributors: group.contributors.map(row => ({
         id: row.id, work: row.work, startedOn: row.started_on, minutes: row.minutes, duplicateMinutes: row.duplicateMinutes,
-        sourceUrl: workLink(row.work, `/app/assets/${row.asset.id}`, '#downtime'),
+        sourceUrl: workLink(row.work, `/app/assets/${row.asset.id}`, `#downtime-${row.id}`),
       })),
     })),
   }
@@ -102,7 +105,11 @@ export function packRows(value: unknown, path = '$'): [string,string,string][] {
   return entries.flatMap(([key,item])=>packRows(item,`${path}[${JSON.stringify(key)}]`))
 }
 export function packCsv(pack: unknown) {
-  return [['path','type','value'],...packRows(pack)].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n'
+  const rows = packRows(pack).map(([path, type, value]) => {
+    // Double a literal leading apostrophe so it differs from the formula escape added by cell().
+    return [path, type, value.startsWith("'") ? `'${value}` : value]
+  })
+  return [['path','type','value'],...rows].map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n'
 }
 export async function packPdf(pack: Awaited<ReturnType<typeof reportPack>>) {
   const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit)

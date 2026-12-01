@@ -10,7 +10,7 @@ export function dataset(text){
   const root={}
   for(const [path,type,raw]of readCsv(text).slice(1)){
     const keys=[...path.matchAll(/\[("(?:\\.|[^"\\])*")\]/g)].map(m=>JSON.parse(m[1]))
-    const value=raw.startsWith("'")&&/^[=+\-@\t]/.test(raw.slice(1))?raw.slice(1):raw
+    const value=raw.startsWith("'")&&/^['=+\-@\t]/.test(raw.slice(1))?raw.slice(1):raw
     let current=root
     for(let n=0;n<keys.length;n++){
       const key=keys[n]

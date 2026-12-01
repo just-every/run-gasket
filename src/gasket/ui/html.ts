@@ -43,6 +43,7 @@ const ERRORS: Record<string, string> = {
   state_in_future: 'a state change cannot take effect in the future.',
   downtime_already_open: 'this asset already has open downtime.',
   downtime_overlaps: 'the asset was already down then. Start the downtime after the earlier one ended.',
+  report_period_not_started: 'the reporting month has not started yet.',
   open_work_exists: 'this asset still has open work orders.',
   asset_tag_taken: 'another asset already uses that tag.',
   part_number_taken: 'another part already uses that number.',
