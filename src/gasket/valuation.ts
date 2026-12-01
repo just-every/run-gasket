@@ -7,7 +7,7 @@ import { UNMERGED, canonicalSql, canonicalPart } from './part-identity'
 //   to a cent) plus the freight and sales tax entered on it, landed wholly on
 //   that receipt's part. With no unit price it takes the part's vendor price;
 //   with neither it is unpriced (only its freight and tax count).
-// - An issue takes the stock's average: stock value times issued quantity over
+// - An issue takes the main storeroom's average: stock value times issued quantity over
 //   on-hand, rounded half up; the last unit out takes exactly what is left.
 // - A return credits the work order's own issued value for that part: what it
 //   still holds in value times returned quantity over what it holds, rounded
@@ -25,7 +25,7 @@ import { addDays, isDate, zonedInstant } from './dates'
 import type { Input } from './input'
 import { fromMilli } from './quantity'
 
-export const POLICY = 'Moving-average cost in whole US cents, rounded half up. A receipt lands its unit price times quantity plus its own freight and sales tax; an issue takes the stock\'s average value; a return credits the work order\'s own issued value; a count variance takes the average. A vendor price change revalues nothing.'
+export const POLICY = 'Moving-average cost in whole US cents, rounded half up. A receipt lands its unit price times quantity plus its own freight and sales tax. Issues and count adjustments use the main storeroom average. Returns credit the work order’s issued value. A transfer carries the sending storeroom’s average until it is received or written off. A vendor price change revalues nothing.'
 
 const DOLLARS = /^\d{1,9}(\.\d{1,2})?$/
 
@@ -49,7 +49,7 @@ export function receiptValue(input: Input, vendorPrice: number | null, quantityM
   return { unitPrice, freight, tax, value: extended + freight + tax }
 }
 
-const STOCK = '(SELECT COALESCE(SUM(value_cents), 0) AS value, COALESCE(SUM(quantity_milli), 0) AS qty FROM gk_stock_moves WHERE part_id = ?)'
+const STOCK = "(SELECT COALESCE(SUM(value_cents), 0) AS value, COALESCE(SUM(quantity_milli), 0) AS qty FROM gk_stock_moves WHERE part_id = ? AND storeroom = 'main')"
 const HELD = "(SELECT -COALESCE(SUM(value_cents), 0) AS value, -COALESCE(SUM(quantity_milli), 0) AS qty FROM gk_stock_moves WHERE part_id = ? AND work_order_id = ? AND kind IN ('issue', 'return'))"
 
 /** The issue's insert, valued inside the batch at the stock's average (its guard has already refused a short issue). */
@@ -66,6 +66,7 @@ export const returnInsert = (env: Bindings, id: string, part: string, quantity: 
 export async function varianceValue(env: Bindings, part: string, varianceMilli: number) {
   if (varianceMilli === 0) return 0
   const stock = (await one<{ value: number; qty: number }>(env, `SELECT s.value, s.qty FROM ${STOCK} s`, part))!
+  insist(stock.qty + varianceMilli >= 0, 'count_below_main_storeroom', 409)
   if (varianceMilli < 0) return -share(stock.value, -varianceMilli, stock.qty)
   if (stock.qty > 0) return share(stock.value, varianceMilli, stock.qty)
   const last = await one<{ value_cents: number; quantity_milli: number }>(env, "SELECT value_cents, quantity_milli FROM gk_stock_moves WHERE part_id = ? AND kind = 'receive' AND (unit_price_cents IS NOT NULL OR catalog_item_id IS NOT NULL) ORDER BY seq DESC LIMIT 1", part)
@@ -108,10 +109,12 @@ export async function reconciliation(env: Bindings, actor: Actor, url: URL) {
     ${SUM(during("'return'"), 'm.quantity_milli')} AS returned_q, ${SUM(during("'return'"), 'm.value_cents')} AS returned_v,
     ${SUM(during("'quarantine'"), 'm.quantity_milli')} AS quarantined_q, ${SUM(during("'quarantine'"), 'm.value_cents')} AS quarantined_v,
     ${SUM(during("'count'"), 'm.quantity_milli')} AS counted_q, ${SUM(during("'count'"), 'm.value_cents')} AS counted_v,
+    ${SUM(during("'transfer_out'"), 'm.quantity_milli')} AS transferredOut_q, ${SUM(during("'transfer_out'"), 'm.value_cents')} AS transferredOut_v,
+    ${SUM(during("'transfer_in'"), 'm.quantity_milli')} AS transferredIn_q, ${SUM(during("'transfer_in'"), 'm.value_cents')} AS transferredIn_v,
     ${SUM(`m.at < ${end}`, 'm.quantity_milli')} AS closing_q, ${SUM(`m.at < ${end}`, 'm.value_cents')} AS closing_v,
     ${SUM(`m.at < ${end} AND (m.value_cents IS NULL OR (m.kind = 'receive' AND m.unit_price_cents IS NULL AND m.catalog_item_id IS NULL))`, '1')} AS unpriced
     FROM gk_parts p LEFT JOIN gk_stock_moves m ON m.part_id = p.id WHERE ${UNMERGED} GROUP BY p.id ORDER BY p.number`)
-  const keys = ['opening', 'received', 'issued', 'returned', 'counted', 'quarantined', 'closing'] as const
+  const keys = ['opening', 'received', 'issued', 'returned', 'counted', 'quarantined', 'transferredOut', 'transferredIn', 'closing'] as const
   const parts = rows.map(row => ({ id: row.id, number: row.number, name: row.name, unit: row.unit, unpriced: row.unpriced as number,
     ...Object.fromEntries(keys.map(key => [key, { quantity: fromMilli(row[`${key}_q`]), valueCents: row[`${key}_v`] as number }])) as Record<typeof keys[number], { quantity: string; valueCents: number }>,
     averageCents: stockValue(row.closing_q, row.closing_v).averageCents }))
@@ -124,9 +127,15 @@ const money = (value: number | null) => value === null ? '' : `${value < 0 ? '-'
 export async function reconciliationCsv(env: Bindings, actor: Actor, url: URL) {
   const report = await reconciliation(env, actor, url)
   const stages = [['opening', 'Opening'], ['received', 'Received'], ['issued', 'Issued'], ['returned', 'Returned'], ['counted', 'Count adjustment'], ['quarantined', 'Quarantine adjustment'], ['closing', 'Closing']] as const
-  const header = ['From', 'To', 'Part number', 'Part', 'Unit', ...stages.flatMap(([, label]) => [`${label} quantity`, `${label} value (USD)`]), 'Average unit cost (USD)', 'Unpriced movements']
-  const lines = report.parts.map(row => [report.from, report.to, row.number, row.name, row.unit, ...stages.flatMap(([key]) => [row[key].quantity, money(row[key].valueCents)]), money(row.averageCents), row.unpriced])
-  lines.push([report.from, report.to, '', 'Total', '', ...stages.flatMap(([key]) => ['', money(report.totals[key])]), '', report.parts.reduce((sum, row) => sum + row.unpriced, 0)])
+  const transfers = [['transferredOut', 'Transferred out'], ['transferredIn', 'Transferred in']] as const
+  const columns = ([, label]: readonly [string, string]) => [`${label} quantity`, `${label} value (USD)`]
+  const header = ['From', 'To', 'Part number', 'Part', 'Unit', ...stages.flatMap(columns), 'Average unit cost (USD)', 'Unpriced movements', ...transfers.flatMap(columns)]
+  const lines = report.parts.map(row => {
+    const cells = ([key]: readonly [keyof typeof report.totals, string]) => [row[key].quantity, money(row[key].valueCents)]
+    return [report.from, report.to, row.number, row.name, row.unit, ...stages.flatMap(cells), money(row.averageCents), row.unpriced, ...transfers.flatMap(cells)]
+  })
+  const total = ([key]: readonly [keyof typeof report.totals, string]) => ['', money(report.totals[key])]
+  lines.push([report.from, report.to, '', 'Total', '', ...stages.flatMap(total), '', report.parts.reduce((sum, row) => sum + row.unpriced, 0), ...transfers.flatMap(total)])
   // Plain numbers (negative ones too) are written as numbers; every other value goes through the formula-safe cell.
   const field = (value: unknown) => typeof value === 'number' || /^-?\d+(\.\d+)?$/.test(String(value)) ? String(value) : cell(value)
   return [header, ...lines].map(line => line.map(field).join(',')).join('\r\n') + '\r\n'

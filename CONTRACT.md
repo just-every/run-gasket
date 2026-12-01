@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 58 | 37 | 135 |
-| All | 54 | 60 | 37 | 151 |
+| Target and push further | 40 | 59 | 36 | 135 |
+| All | 54 | 61 | 36 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1948,10 +1948,10 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `PART-003` | Controlled issues, returns and traceability | target | done | `tests/gasket/work-returns.mjs` — "workReturnsJourney"; `tests/gasket/receiving.mjs` — "receivingJourney" |  |
 | `PART-004` | Cycle counts and inventory adjustments | target | done | `tests/gasket/flows.mjs` — "PART-004 cycle counts and inventory adjustments" |  |
 | `PART-005` | Reorder points, lead time and automatic replenishment | target | done | `tests/gasket/replenishment.mjs` — "replenishmentJourney" |  |
-| `PART-006` | Inter-site transfers and stock reconciliation | target | missing |  | No multi-site transfer, transit custody or partial-transfer reconciliation. |
+| `PART-006` | Inter-site transfers and stock reconciliation | target | partial | `src/gasket/stock-transfers.ts`; `src/gasket/stores.ts`; `src/gasket/ui/stores.ts`; `tests/gasket/stock-transfers.mjs` (stockTransferJourney) | The operational site has Main and Secondary storerooms. Leads request and dispatch, supervisors approve and receive, and owners approve loss write-offs. Stores shows open transfer age, source and destination balances, transit custody and value, and the approved loss. The journey exercises dispatch of ten units, receipt of eight, approval of two lost, and receipt replay without duplicate quantity or value. Gap: Transfers between sites, controlled receipt lots and serials, and storeroom-level physical counts remain outstanding. |
 | `PART-007` | Inventory valuation and transaction history | target | done | `tests/gasket/flows.mjs` — "PART-007 inventory valuation and transaction history" |  |
 | `PART-008` | Supplier catalogs and duplicate part control | target | done | `tests/gasket/part-catalog.mjs` — "partCatalogJourney" |  |
-| `PART-009` | Stock performance and inventory history | target | partial | `tests/gasket/flows.mjs` — "PART-009 stock performance and inventory history" | A public-door journey filtering operational sites and inspecting open transfer age is missing. The cited journeys show current-site demand, stockouts, value, count accuracy and imported stock. |
+| `PART-009` | Stock performance and inventory history | target | partial | `tests/gasket/flows.mjs` — "PART-009 stock performance and inventory history"; `tests/gasket/stock-transfers.mjs` (stockTransferJourney) | The cited journeys show current-site demand, stockouts, value, count accuracy, imported stock and open transfers with their age and in-transit balance. Gap: Filtering across multiple operational sites remains outstanding. |
 | `BUY-001` | Vendor records and maintenance requisitions | target | done | `tests/gasket/purchasing.mjs` — "purchasingJourney" |  |
 | `BUY-002` | Quotes and numbered purchase orders | target | done | `tests/gasket/purchase-orders.mjs` — "purchaseOrdersJourney" |  |
 | `BUY-003` | Spend approval and purchasing separation | target | done | `tests/gasket/spend.mjs` — "spendJourney" |  |

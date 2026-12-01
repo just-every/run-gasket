@@ -20,13 +20,14 @@ export const ROLE_LABELS: Record<Role, string> = {
 export type Capability =
   | 'site.manage' | 'register.manage' | 'work.create' | 'work.assign' | 'work.do' | 'work.review'
   | 'board.read' | 'history.export' | 'audit.read' | 'proposal.prepare' | 'proposal.decide' | 'import.run' | 'comment.write' | 'agent.run'
+  | 'transfer.send' | 'transfer.approve' | 'transfer.receive'
 
 const GRANTS: Record<Role, Capability[]> = {
-  owner: ['site.manage', 'register.manage', 'work.create', 'work.assign', 'work.do', 'work.review', 'board.read', 'history.export', 'audit.read', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write', 'agent.run'],
-  lead: ['register.manage', 'work.create', 'work.assign', 'work.do', 'board.read', 'history.export', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write'],
+  owner: ['site.manage', 'register.manage', 'work.create', 'work.assign', 'work.do', 'work.review', 'board.read', 'history.export', 'audit.read', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write', 'agent.run', 'transfer.send', 'transfer.approve', 'transfer.receive'],
+  lead: ['register.manage', 'work.create', 'work.assign', 'work.do', 'board.read', 'history.export', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write', 'transfer.send'],
   // FIELD-009 (slice): technicians create corrective and emergency work for themselves (ADMIN-003's default right).
   maintainer: ['work.create', 'work.do', 'comment.write'],
-  supervisor: ['work.review', 'board.read', 'history.export', 'audit.read', 'comment.write'],
+  supervisor: ['work.review', 'board.read', 'history.export', 'audit.read', 'comment.write', 'transfer.approve', 'transfer.receive'],
   agent: ['proposal.prepare'],
 }
 

@@ -18,8 +18,7 @@ import { canonicalPart, canonicalSql } from './part-identity'
 // - A reservation ends when a planner releases it with a reason, or when its
 //   work order is cancelled, merged into another or approved and closed; it is
 //   kept with who ended it, when and why. Reservations do not expire by time.
-// - Reserving never moves stock: on hand changes only by receipt, issue,
-//   return and count.
+// - Work reservations draw from the main storeroom. Reserving never moves stock.
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
@@ -28,13 +27,13 @@ import { fromMilli, toMilli } from './quantity'
 import { substitutionRefusal } from './bom'
 
 const OPEN = "('open', 'in_progress', 'returned')"
-const ON_HAND_OF = '(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ?)'
+const ON_HAND_OF = "(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ? AND storeroom = 'main')"
 /** What reservation r's work order has been issued of its part, net of returns. */
 const ISSUED = "(SELECT -COALESCE(SUM(m.quantity_milli), 0) FROM gk_stock_moves m WHERE m.part_id = r.part_id AND m.work_order_id = r.work_order_id AND m.kind IN ('issue', 'return'))"
 const outstanding = (where: string) => `(SELECT COALESCE(SUM(MAX(0,r.quantity_milli - ${ISSUED})),0) FROM (SELECT work_order_id,part_id,SUM(quantity_milli) AS quantity_milli FROM gk_stock_reservations WHERE released_at IS NULL AND ${where} GROUP BY work_order_id,part_id) r)`
 export const RESERVED = outstanding('part_id=p.id')
 export const RESERVED_FOR_OTHERS = outstanding('part_id=? AND work_order_id<>?')
-const RESERVED_OF = outstanding('part_id=?')
+export const RESERVED_OF = outstanding('part_id=?')
 
 async function part(env: Bindings, id: string) {
   const row = {...await canonicalPart(env, id), originalId:id}

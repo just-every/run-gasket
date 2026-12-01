@@ -16,9 +16,10 @@ import { portion } from './receipt-stock'
 import { issueInsert, receiptValue, returnInsert, stockValue, varianceValue } from './valuation'
 
 export const ON_HAND = '(SELECT COALESCE(SUM(m.quantity_milli), 0) FROM gk_stock_moves m WHERE m.part_id = p.id)'
+const MAIN_ON_HAND = "(SELECT COALESCE(SUM(m.quantity_milli), 0) FROM gk_stock_moves m WHERE m.part_id = p.id AND m.storeroom = 'main')"
 // PART-007: stock value is the sum of movement values (valuation.ts).
 const STOCK_VALUE = '(SELECT COALESCE(SUM(m.value_cents), 0) FROM gk_stock_moves m WHERE m.part_id = p.id)'
-const onHandOf = '(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ?)'
+const mainOnHandOf = "(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ? AND storeroom = 'main')"
 
 export async function createPart(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'register.manage')
@@ -34,7 +35,7 @@ export async function createPart(env: Bindings, actor: Actor, input: Input) {
 
 async function part(env: Bindings, id: string) {
   id = (await canonicalPart(env, id)).id
-  const row = await one(env, `SELECT p.*, ${ON_HAND} AS on_hand, ${STOCK_VALUE} AS stock_value FROM gk_parts p WHERE p.id = ?`, id)
+  const row = await one(env, `SELECT p.*, ${ON_HAND} AS on_hand, ${MAIN_ON_HAND} AS main_on_hand, ${STOCK_VALUE} AS stock_value FROM gk_parts p WHERE p.id = ?`, id)
   insist(row, 'part_not_found', 404)
   return row
 }
@@ -88,6 +89,7 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
   const source = input.text('receiptLine', { optional: true, max: 100 })
   const identity = input.text('identity', { optional: !source, max: 100 })
   const seen = (await one(env, 'SELECT COALESCE(MAX(seq),0) AS n FROM gk_stock_moves WHERE part_id=?', found.id))!.n
+  const mainOnHand = (await one<{ n: number }>(env, `SELECT ${mainOnHandOf} AS n`, found.id))!.n
   const sources = await stockSources(env, actor, found.id)
   insist(!sources.some(row=>row.reconciliationRequired), 'source_reconciliation_required', 409)
   const selected = sources.find(row => row.id === source)
@@ -99,16 +101,16 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
     insist(selected.on_hand_milli >= quantity, 'source_stock_unavailable', 409)
     insist(!await one(env, 'SELECT 1 FROM gk_controlled_moves WHERE identity=?', identity), 'issue_replayed', 409)
   } else {
-    insist(found.on_hand - sources.reduce((sum,row) => sum + Math.max(0,row.on_hand_milli),0) >= quantity, 'stock_source_required', 409)
+    insist(mainOnHand - sources.reduce((sum,row) => sum + Math.max(0,row.on_hand_milli),0) >= quantity, 'stock_source_required', 409)
   }
-  const free = (await one<{ n: number }>(env, `SELECT ${onHandOf} - ${RESERVED_FOR_OTHERS} AS n`, found.id, found.id, workOrder.id))!.n
+  const free = (await one<{ n: number }>(env, `SELECT ${mainOnHandOf} - ${RESERVED_FOR_OTHERS} AS n`, found.id, found.id, workOrder.id))!.n
   insist(free >= quantity, 'insufficient_stock', 409, { onHand: fromMilli(found.on_hand), free: fromMilli(free) })
   const id = newId()
   return { id, part: found, quantity, statements: [
-    guard(env, 'insufficient_stock', `${onHandOf} - ${RESERVED_FOR_OTHERS} >= ?`, found.id, found.id, workOrder.id, quantity),
+    guard(env, 'insufficient_stock', `${mainOnHandOf} - ${RESERVED_FOR_OTHERS} >= ?`, found.id, found.id, workOrder.id, quantity),
     ...(source ? [guard(env, 'issue_replayed', 'NOT EXISTS(SELECT 1 FROM gk_controlled_moves WHERE identity=?)', identity),
       guard(env, 'source_stock_unavailable', `${SOURCE_BALANCE} >= ? AND NOT EXISTS(SELECT 1 FROM gk_receipt_trace_holds WHERE receipt_line_id=?)`, source, source, quantity, source)] :
-      [guard(env, 'stale', `${onHandOf} = ? AND (SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?`, found.id, found.on_hand, found.id, seen)]),
+      [guard(env, 'stale', `${mainOnHandOf} = ? AND (SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?`, found.id, mainOnHand, found.id, seen)]),
     issueInsert(env, id, found.id, quantity, workOrder.id, actor.id, selected ? `Bin ${selected.bin || 'unspecified'}; lot ${selected.lot || 'none'}; serial ${selected.serial || 'none'}; receipt source ${source}` : null),
     ...(source ? [stmt(env, 'INSERT INTO gk_controlled_moves(move_id,receipt_line_id,identity) VALUES (?,?,?)', id, source, identity)] : []),
   ] }
@@ -190,11 +192,11 @@ export async function disposeWorkQuarantine(env: Bindings, actor: Actor, input: 
 }
 
 export async function partList(env: Bindings, _actor: Actor) {
-  const rows = await all(env, `SELECT p.id, p.number, p.name, p.unit, p.minimum_milli, p.location, p.origin, p.price_cents, ${ON_HAND} AS on_hand, ${STOCK_VALUE} AS stock_value, ${RESERVED} AS reserved,
+  const rows = await all(env, `SELECT p.id, p.number, p.name, p.unit, p.minimum_milli, p.location, p.origin, p.price_cents, ${ON_HAND} AS on_hand, ${MAIN_ON_HAND} AS main_on_hand, ${STOCK_VALUE} AS stock_value, ${RESERVED} AS reserved,
     (SELECT MAX(seq) FROM gk_stock_moves m WHERE m.part_id = p.id) AS seen,
     (SELECT m.at FROM gk_stock_moves m WHERE m.part_id = p.id AND m.kind = 'count' ORDER BY m.seq DESC LIMIT 1) AS last_count
     FROM gk_parts p WHERE ${UNMERGED} ORDER BY p.number`)
-  return rows.map(row => ({ ...row, ...stockValue(row.on_hand, row.stock_value), onHand: fromMilli(row.on_hand), reserved: fromMilli(row.reserved), available: fromMilli(row.on_hand - row.reserved), minimum: fromMilli(row.minimum_milli), seen: row.seen ?? 0, below: row.on_hand < row.minimum_milli }))
+  return rows.map(row => ({ ...row, ...stockValue(row.on_hand, row.stock_value), onHand: fromMilli(row.on_hand), mainOnHand: fromMilli(row.main_on_hand), secondaryOnHand: fromMilli(row.on_hand - row.main_on_hand), reserved: fromMilli(row.reserved), available: fromMilli(row.main_on_hand - row.reserved), minimum: fromMilli(row.minimum_milli), seen: row.seen ?? 0, below: row.on_hand < row.minimum_milli }))
 }
 
 export async function partDetail(env: Bindings, _actor: Actor, id: string) {
@@ -206,7 +208,7 @@ export async function partDetail(env: Bindings, _actor: Actor, id: string) {
   const reserved = (await one<{ n: number }>(env, `SELECT ${RESERVED} AS n FROM gk_parts p WHERE p.id = ?`, id))!.n
   const held = await reservations(env, 'r.part_id = ?', id)
   const substitutes = (await substituteList(env)).filter(row => row.part_id === id || row.substitute_id === id)
-  const moves = await all(env, `SELECT c.receipt_line_id AS controlled_source,c.source_issue,l.bin,l.lot,l.serial,m.id, m.source_part_id, m.seq, m.kind, m.quantity_milli, m.value_cents, m.reason, m.count_line_id, m.unit_price_cents, m.freight_cents, m.tax_cents, m.counted_milli, m.note, m.at, m.work_order_id, w.number AS work_order_number, mb.name AS actor
+  const moves = await all(env, `SELECT c.receipt_line_id AS controlled_source,c.source_issue,l.bin,l.lot,l.serial,m.id, m.source_part_id, m.seq, m.kind, m.storeroom, m.quantity_milli, m.value_cents, m.reason, m.count_line_id, m.unit_price_cents, m.freight_cents, m.tax_cents, m.counted_milli, m.note, m.at, m.work_order_id, w.number AS work_order_number, mb.name AS actor
     FROM gk_stock_moves m LEFT JOIN gk_controlled_moves c ON c.move_id=m.id LEFT JOIN gk_receipt_lines l ON l.id=c.receipt_line_id LEFT JOIN gk_work_orders w ON w.id = m.work_order_id LEFT JOIN gk_members mb ON mb.id = m.actor WHERE m.part_id = ? ORDER BY m.seq DESC, m.kind`, id)
   const quarantines = await all(env, `SELECT m.id, m.work_order_id, w.number AS work_order_number, m.quantity_milli, m.value_cents, m.at, q.reason, mb.name AS actor
     FROM gk_stock_moves m JOIN gk_work_return_quarantine q ON q.return_id=m.id
@@ -218,5 +220,5 @@ export async function partDetail(env: Bindings, _actor: Actor, id: string) {
     row.remaining_value_cents = (row.value_cents ?? 0) - row.dispositions.reduce((sum: number, event: any) => sum + event.value_cents, 0)
     row.remaining = fromMilli(row.remaining_milli)
   }
-  return { ...found, stockSources: await stockSources(env, _actor, id), customFields: await customValues(env, 'part', found.id, found.category), catalog, photos, merges, quarantines: quarantines.map(row => ({ ...row, quantity: fromMilli(row.quantity_milli) })), quarantinedQuantity: fromMilli(quarantines.reduce((sum,row) => sum+row.remaining_milli,0)), quarantinedValueCents: quarantines.reduce((sum,row) => sum+row.remaining_value_cents,0), ...stockValue(found.on_hand, found.stock_value), onHand: fromMilli(found.on_hand), reserved: fromMilli(reserved), available: fromMilli(found.on_hand - reserved), reservations: held, substitutes, minimum: fromMilli(found.minimum_milli), seen: moves[0]?.seq ?? 0, moves: moves.map(move => ({ ...move, quantity: fromMilli(move.quantity_milli), counted: move.counted_milli === null ? null : fromMilli(move.counted_milli) })) }
+  return { ...found, stockSources: await stockSources(env, _actor, id), customFields: await customValues(env, 'part', found.id, found.category), catalog, photos, merges, quarantines: quarantines.map(row => ({ ...row, quantity: fromMilli(row.quantity_milli) })), quarantinedQuantity: fromMilli(quarantines.reduce((sum,row) => sum+row.remaining_milli,0)), quarantinedValueCents: quarantines.reduce((sum,row) => sum+row.remaining_value_cents,0), ...stockValue(found.on_hand, found.stock_value), onHand: fromMilli(found.on_hand), mainOnHand: fromMilli(found.main_on_hand), secondaryOnHand: fromMilli(found.on_hand - found.main_on_hand), reserved: fromMilli(reserved), available: fromMilli(found.main_on_hand - reserved), reservations: held, substitutes, minimum: fromMilli(found.minimum_milli), seen: moves[0]?.seq ?? 0, moves: moves.map(move => ({ ...move, quantity: fromMilli(move.quantity_milli), counted: move.counted_milli === null ? null : fromMilli(move.counted_milli) })) }
 }
