@@ -750,6 +750,12 @@
       "name": "0115_repair_proposals.sql",
       "sha256": "4648cb5bf2aec6e59ab4df546a93601516d83029d184efa1231c00b0dd743d1a",
       "sql": "-- Keep the proposal parents already referenced by existing work and model runs.\nCREATE TABLE gk_repair_proposals (\n  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind='repair'),\n  payload_json TEXT NOT NULL, payload_hash TEXT NOT NULL, basis_json TEXT NOT NULL,\n  reasoning TEXT NOT NULL, prepared_by TEXT NOT NULL, prepared_at INTEGER NOT NULL,\n  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),\n  decided_by TEXT, decided_at INTEGER, decision_note TEXT, result_id TEXT\n);\nCREATE TRIGGER gk_repair_proposals_decide_once BEFORE UPDATE ON gk_repair_proposals\nWHEN OLD.status <> 'pending' BEGIN SELECT RAISE(ABORT,'gasket_immutable'); END;\n\nDROP VIEW gk_all_proposals;\nCREATE VIEW gk_all_proposals AS\nSELECT * FROM gk_proposals UNION ALL SELECT * FROM gk_merge_proposals UNION ALL SELECT * FROM gk_repair_proposals;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0116_repair_requisitions.sql",
+      "sha256": "503f3a505d8009273b8e8bebc0a987a394f6cac1f747031db20178d1f641bf34",
+      "sql": "-- An approved repair draft can create at most one requisition per batch.\nCREATE TABLE gk_repair_requisitions (\n  proposal_id TEXT NOT NULL REFERENCES gk_repair_proposals(id),\n  batch INTEGER NOT NULL CHECK(batch >= 1),\n  requisition_id TEXT NOT NULL UNIQUE REFERENCES gk_requisitions(id),\n  PRIMARY KEY (proposal_id, batch)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

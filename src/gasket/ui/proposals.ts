@@ -6,6 +6,7 @@ import { all } from '../core'
 import { showDate, showInstant, showLocal } from '../dates'
 import { proposalList, repairPlanOptions, type RepairPlan } from '../proposals'
 import { MAX_REQUISITION_LINES } from '../requisitions'
+import { QUALIFICATION_PROVENANCE } from '../safety'
 import { stepSummary } from '../steps'
 import { area, card, field, form, h, hidden, select, table, tag } from './html'
 import { page } from './shell'
@@ -22,14 +23,15 @@ function repairEvidence(id: string, plan: RepairPlan, approved: boolean, actor: 
     <div><dt>Asset and bill of materials</dt><dd><a href="/app/assets/${asset.id}#bom">${asset.tag} · ${asset.name}</a> · Revision ${bom.revision}</dd></div>
     <div><dt>Production window</dt><dd>${window(slot.window)} (${slot.zone})</dd></div>
     <div><dt>Proposed repair slot</dt><dd>${window(slot)} · ${slot.duration} minutes</dd></div>
-    <div><dt>Technician</dt><dd>${slot.technician.name} · ${slot.technician.qualifications.map(q => `${q.qualification} through ${showDate(q.expires)}`).join(', ')}</dd></div>
+    <div><dt>Technician</dt><dd>${slot.technician.name} · ${slot.technician.qualifications.map(q => `${q.qualification} (expires ${showDate(q.expires)})`).join(', ')}<span class="gk-sub">${QUALIFICATION_PROVENANCE}</span></dd></div>
     <div><dt>Tools</dt><dd>${slot.tools.map(tool => h`<div>${tool.name} (${tool.identifier}) · calibrated through ${showDate(tool.calibrationDue)}</div>`)}</dd></div>
     </dl>
     <details><summary>Procedure · ${procedure.name}, revision ${procedure.revision}</summary>
       <p><a href="/app/checklists/${procedure.id}">Open procedure revisions</a></p>
+      ${procedure.safety?.hazard ? h`<p><strong>Safety prerequisite, revision ${procedure.safety.revision}</strong> · ${procedure.safety.hazard}. ${procedure.safety.isolation}</p>` : ''}
       <ol>${procedure.steps.map(step => h`<li>${step.text}<span class="gk-sub">${stepSummary(step, procedure.steps)}</span></li>`)}</ol>
     </details>
-    ${table(['BOM part', 'Selected part', 'Needed', 'Available', 'Shortfall'], parts.map(line => [
+    ${table(['BOM part', 'Selected part', 'Needed', 'Available to repair', 'Shortfall'], parts.map(line => [
       `${line.requested.number} · ${line.requested.name}`, h`<a href="/app/parts/${line.chosen.canonicalId}">${line.chosen.number}</a>`,
       `${line.quantity} ${line.chosen.unit}`, line.available, line.shortage,
     ]), 'Repair parts', { wrap: [0, 1] })}

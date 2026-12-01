@@ -1878,7 +1878,7 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 2. Inspect a cited plan, compatible part/skill/slot choices and a purchasing draft; under the held company policy approve the plan, then change availability before execution and require replanning rather than silent substitution.
 
 **Evidence.** `src/gasket/proposals.ts`; `src/gasket/planning.ts`; `src/gasket/ui/proposals.ts`; repairPlanJourney in `tests/gasket/repair-plans.mjs`
-**Gap.** A recorded finding yields a reviewable repair plan with pinned checklist and BOM revisions, a qualified technician and calibrated tool in a supplied window, and a purchasing draft for shortages. Independent approval and opening an approved purchasing draft recheck those sources. Manual retrieval, supplier lead-time planning, applied reservations and prerequisite chasing remain gaps.
+**Gap.** A recorded finding yields a reviewable repair plan with pinned checklist and BOM revisions, a technician and calibrated tools that meet the linked work's requirements in a supplied window, and a purchasing draft for shortages. Independent approval and requisition submission recheck those sources. Manual retrieval, supplier lead-time planning, applied reservations and prerequisite chasing remain gaps.
 
 #### AGENT-003 — Propose evidence-backed PM interval changes
 

@@ -49,7 +49,7 @@ async function repairBasis(env: Bindings, actor: Actor, payload: Record<string, 
     one<{ id: string; name: string; revisionId: string; revision: number; items_json: string }>(env, `SELECT c.id,c.name,r.id AS revisionId,r.number AS revision,r.items_json FROM gk_checklists c
       JOIN gk_checklist_revisions r ON r.id=(SELECT id FROM gk_checklist_revisions WHERE checklist_id=c.id ORDER BY number DESC LIMIT 1)
       WHERE c.id=?`, payload.checklist),
-    one<{ id: string; revision: number; qualification: string }>(env, 'SELECT id,revision,qualification FROM gk_safety_requirements WHERE checklist_id=? ORDER BY revision DESC LIMIT 1', payload.checklist),
+    one<{ id: string; revision: number; qualification: string; hazard: string; isolation: string }>(env, 'SELECT id,revision,qualification,hazard,isolation FROM gk_safety_requirements WHERE checklist_id=? ORDER BY revision DESC LIMIT 1', payload.checklist),
     partList(env, actor),
   ])
   insist(fault, 'fault_not_found', 404)
@@ -58,20 +58,30 @@ async function repairBasis(env: Bindings, actor: Actor, payload: Record<string, 
   const bom = await bomOf(env, asset, stock)
   const compatible = bom?.lines.filter(line => line.fits) ?? []
   insist(bom && compatible.length, 'repair_bom_required', 409)
-  insist(bom.tools.length, 'repair_bom_tools_required', 409)
   const input = Input.of(payload), qualification = input.text('qualification', { max: 80 })
-  const qualifications = [...new Map([qualification, ...(safety ? [safety.qualification] : [])].map(name => [name.toLowerCase(), name])).values()]
   const workOrder = fault.follow_up_id ?? fault.work_order_id
-  const [slot, held] = await Promise.all([
-    repairSlot(env, actor, input, bom.tools, qualifications),
+  const [work, workTools, held, issued] = await Promise.all([
+    one<{ id: string; team: string | null; trade: string | null; status: string; qualifications: string | null }>(env,
+      `SELECT w.id,w.team_id AS team,w.trade,w.status,r.qualifications FROM gk_work_orders w
+      LEFT JOIN gk_work_requirements r ON r.work_order_id=w.id WHERE w.id=? AND w.asset_id=?`, workOrder, asset.id),
+    all<{ name: string }>(env, 'SELECT name FROM gk_work_tools WHERE work_order_id=? ORDER BY position', workOrder),
     reservations(env, 'r.work_order_id=? AND r.released_at IS NULL', workOrder),
+    all<{ part_id: string; quantity: number }>(env, `SELECT part_id,-SUM(quantity_milli) AS quantity FROM gk_stock_moves
+      WHERE work_order_id=? AND kind IN ('issue','return') GROUP BY part_id`, workOrder),
   ])
+  insist(work, 'work_order_not_found', 404)
+  const requiredTools = [...bom.tools, ...workTools.map(tool => tool.name)]
+  insist(requiredTools.length, 'repair_tools_required', 409)
+  const names: string[] = [qualification, ...JSON.parse(work.qualifications ?? '[]'), ...(safety ? [safety.qualification] : [])]
+  const qualifications = [...new Map(names.map(name => [name.toLowerCase(), name])).values()]
+  const slot = await repairSlot(env, input, work, requiredTools, qualifications, safety?.qualification)
   insist(slot, 'repair_slot_unavailable', 409)
-  // Stock held for this repair still counts toward its own parts need.
+  // Count stock held or already issued for this work toward its own parts need.
   const ownReservations = new Map<string, number>()
   for (const row of held) ownReservations.set(row.part.id, (ownReservations.get(row.part.id) ?? 0) + toMilli(row.stillNeeded, 'quantity', { allowZero: true }))
+  const issuedByPart = new Map(issued.map(row => [row.part_id, row.quantity]))
   const balance = new Map<string, number>(stock.map(part => [
-    part.id, Math.max(0, Math.round(Number(part.available) * 1000) + (ownReservations.get(part.id) ?? 0)),
+    part.id, Math.max(0, Math.round(Number(part.available) * 1000) + (ownReservations.get(part.id) ?? 0)) + (issuedByPart.get(part.id) ?? 0),
   ]))
   const moves = new Map<string, number>(stock.map(part => [part.id, part.seen]))
   const available = (part: { canonicalId: string }) => balance.get(part.canonicalId) ?? 0
@@ -89,7 +99,7 @@ async function repairBasis(env: Bindings, actor: Actor, payload: Record<string, 
   const { items_json, ...procedure } = checklist
   return {
     fault: { id: fault.id, workOrder: fault.work_order_id, workNumber: fault.work_number, followUp: fault.follow_up_id, text: fault.text, severity: fault.severity, failureMode: fault.failure_mode, recordedAt: fault.recorded_at },
-    asset, procedure: { ...procedure, steps: JSON.parse(items_json) as ChecklistItem[], safety }, bom: { revision: bom.revision }, slot, parts,
+    asset, work, procedure: { ...procedure, steps: JSON.parse(items_json) as ChecklistItem[], safety }, bom: { revision: bom.revision }, slot, parts,
     purchaseDraft: purchaseLines.length ? { asset: asset.id, workOrder,
       reason: `Parts shortfall for repair of ${asset.tag}, based on finding on WO-${fault.work_number} and bill of materials revision ${bom.revision}.`, lines: purchaseLines } : null,
   }
@@ -306,10 +316,12 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
 
 export async function repairPurchaseDraft(env: Bindings, actor: Actor, id: string) {
   requireCapability(actor, 'proposal.decide')
-  const proposal = await one(env, "SELECT payload_json,basis_json FROM gk_repair_proposals WHERE id=? AND status='approved'", id)
+  const proposal = await one(env, "SELECT payload_json,basis_json,payload_hash FROM gk_repair_proposals WHERE id=? AND status='approved'", id)
   insist(proposal, 'proposal_not_found', 404)
+  insist(await sha256Hex(JSON.stringify([proposal.payload_json, proposal.basis_json])) === proposal.payload_hash, 'proposal_changed', 409)
   const plan = await currentRepairBasis(env, actor, JSON.parse(proposal.payload_json))
   insist(JSON.stringify(plan) === proposal.basis_json, 'proposal_stale', 409)
+  insist(plan.purchaseDraft, 'purchase_draft_not_found', 404)
   return plan.purchaseDraft
 }
 
