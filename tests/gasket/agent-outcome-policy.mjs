@@ -3,8 +3,6 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { outcomeJourney } from './outcomes.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, signJws } from '../../src/modules/agent-door/conformance/crypto.mjs'
-import { zonedInstant } from '../../src/gasket/dates.ts'
-import { zone } from './clock.mjs'
 
 /** Real outcome fixtures, real signed company policies and native independent decisions. */
 export async function agentOutcomePolicyJourney() {
@@ -19,12 +17,15 @@ export async function agentOutcomePolicyJourney() {
   }
   await outcomeJourney({ bindings, proposalGate: true, investigate: async ({ h, cookie, ids, assets, plans, meters, day, reading, assess, schedule, baselineJobs }) => {
     const currentDay = (await h.api('me', cookie.owner)).today
-    const clock = zonedInstant(zone, `${currentDay}T12:00`)
+    // Sign on the Worker's own clock: the run's noon is minutes behind it by now, and
+    // settings and policies signed at that noon expire after 300 s on a slow machine.
+    const now = () => Date.now() + h.clockOffset
+    const clock = now()
     const signer = { issuer, installationId, kid, privateKey: pair.privateKey }
     const ownerSub = 'synthetic-gasket-owner', leadSub = 'synthetic-gasket-lead', maintainerSub = 'synthetic-gasket-maintainer'
     const members = await h.api('members', cookie.owner)
     const member = key => members.find(row => row.id === ids[key])
-    const iat = Math.floor(clock / 1000), business = 'synthetic-gasket'
+    const iat = Math.floor(now() / 1000), business = 'synthetic-gasket'
     const decisionSub = 'synthetic-gasket-decision-lead'
     const decisionEmail = ['synthetic-gasket-decision', h.vars.OWNER_EMAIL.split('@')[1]].join('@')
     const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
@@ -44,7 +45,7 @@ export async function agentOutcomePolicyJourney() {
     const context = {
       origin: h.origin, signer, business, consent: randomUUID(), agentId: `synthetic-gasket-${randomUUID()}`,
       person: { sub: ownerSub, email: h.vars.OWNER_EMAIL }, surface: { specialist: 'maintenance coordinator', tools: [{ scope: 'proposal.decide' }] },
-      revision: 0, seq: 0, now: () => clock,
+      revision: 0, seq: 0, now,
     }
     const code = answer => answer.body.result?._meta?.['com.runeditrun/error']?.code ?? answer.body.error?.data?.code
     const decision = answer => answer.body.result?._meta?.['com.runeditrun/decision']
