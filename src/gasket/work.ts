@@ -179,8 +179,8 @@ export async function recordResults(env: Bindings, actor: Actor, input: Input) {
   return { id: order.id }
 }
 
-/** Shared validation and atomic effects for ordinary and authenticated paper entry. */
-export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row) {
+/** Shared validation and atomic effects for online, offline and authenticated paper entry. */
+export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row, { offline = false } = {}) {
   insist(order.checklist_revision_id, 'no_checklist', 409)
   const revision = await one(env, 'SELECT items_json FROM gk_checklist_revisions WHERE id = ?', order.checklist_revision_id)
   const steps = JSON.parse(revision!.items_json) as ChecklistItem[], count = steps.length
@@ -196,6 +196,7 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
   const statements: D1PreparedStatement[] = [], recorded: { item: number; outcome: string; value?: string; note: string | null }[] = []
   for (const [item, step] of steps.entries()) {
     if (!outcomes[item] && !values[item]) continue
+    if (offline) insist(!step.meter && kindOf(step) !== 'photo', 'step_requires_online_entry', 409, { step: item + 1 })
     insist(applies(steps, item, answers), 'step_not_applicable', 409, { step: item + 1 })
     const given = answer(step, outcomes[item], values[item])
     answers.set(item, given)
@@ -215,7 +216,7 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
   insist(recorded.length, 'invalid_outcome')
   // PM-004: results the checklist's failure rule covers raise their correction in the same batch.
   const correction = await correctionStatements(env, actor, order, recorded)
-  return { statements: [...statements, ...correction.statements], recorded, audits: [{ actor: actor.id, action: 'workorder.results', subject: order.id, detail: { recorded, statusChanged: order.status !== 'in_progress' } }, ...correction.audits] }
+  return { statements: [...statements, ...correction.statements], recorded, audits: [{ actor: actor.id, action: 'workorder.results', subject: order.id, detail: { recorded, statusChanged: order.status !== 'in_progress', ...(offline ? { door: 'sync' } : {}) } }, ...correction.audits] }
 }
 
 export async function addEvidence(env: Bindings, actor: Actor, input: Input, door: Door) {

@@ -32,7 +32,7 @@ const RETRYABLE: Record<string, Capability> = {
 }
 
 /** Bounded streamed JSON; an idempotency key never silently falls back to a plain write. */
-async function body(request: Request) {
+export async function readJsonWrite(request: Request, limit = 64_000) {
   insist(request.headers.get('content-type')?.startsWith(JSON_TYPE), 'idempotency_requires_json', 415)
   const reader = request.body?.getReader(), chunks: Uint8Array[] = []
   let size = 0
@@ -40,7 +40,7 @@ async function body(request: Request) {
     const { done, value } = await reader.read()
     if (done) break
     size += value.byteLength
-    if (size > 64_000) { await reader.cancel(); throw new GasketError('request_too_large', 413) }
+    if (size > limit) { await reader.cancel(); throw new GasketError('request_too_large', 413) }
     chunks.push(value)
   }
   const bytes = new Uint8Array(size)
@@ -54,7 +54,7 @@ export async function keyedWrite(env: Bindings, actor: Actor, request: Request, 
   insist(/^[A-Za-z0-9._:-]{1,128}$/.test(key), 'invalid_idempotency_key')
   insist(Object.hasOwn(RETRYABLE, action), 'idempotency_not_supported', 400)
   if (action === 'workorder.create') insist(await createsWork(env, actor), 'create_work_right_revoked', 403)
-  const bytes = await body(request)
+  const bytes = await readJsonWrite(request)
   const input = await Input.from(new Request(request.url, { method: 'POST', headers: { 'content-type': JSON_TYPE }, body: bytes }))
   const capability = action === 'workorder.sign' && input.text('role', { max: 12 }) === 'supervisor' ? 'work.review' : RETRYABLE[action]
   requireCapability(actor, capability)

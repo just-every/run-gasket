@@ -14,7 +14,8 @@ import { previewReportPack } from './report-schedules'
 import { packCsv, packPdf } from './report-packs'
 import { withServiceAuthority } from './service-context'
 import { authorizeService } from './service-auth'
-import { apiEstate, keyedWrite } from './api-contract'
+import { apiEstate, keyedWrite, readJsonWrite } from './api-contract'
+import { syncOfflineChecklist } from './offline-work'
 import { compliancePack } from './compliance-pack'
 import { planningPage } from './ui/planning'
 import { rulesPage } from './ui/rules'
@@ -92,7 +93,7 @@ import { badActorsPage } from './ui/bad-actors'
 import { badActorsCsv } from './bad-actors'
 import { templatesPage } from './ui/templates'
 import { accessPage, auditPage, morePage, sitePage, languagePage } from './ui/settings'
-import { workOrderPage, workPage } from './ui/work'
+import { offlineWorkPage, workOrderPage, workPage } from './ui/work'
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
 
@@ -208,6 +209,12 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
   authorizeService(actor, request, path)
   if (/^v[0-9]+(?:\/|$)/.test(path)) throw new GasketError('unsupported_api_version', 404)
   if (request.method === 'POST') {
+    const offline = path.match(/^work\/([\w-]+)\/offline-checklist$/)
+    if (offline) {
+      const bytes = await readJsonWrite(request, 1_000_000)
+      const input = await Input.from(new Request(request.url, { method: 'POST', headers: request.headers, body: bytes }))
+      return json(await syncOfflineChecklist(env, actor, offline[1], input, bytes))
+    }
     const action = Object.hasOwn(actions, path) ? actions[path] : undefined
     if (!action) throw new GasketError('not_found', 404)
     if (request.headers.has('idempotency-key')) {
@@ -369,6 +376,7 @@ const pages: Record<string, Page> = {
   requisition: (env, actor, url, id) => requisitionPage(env, actor, id, url),
   work: (env, actor, url) => workPage(env, actor, url),
   workOrder: (env, actor, url, id) => workOrderPage(env, actor, id, url),
+  offlineWork: (env, actor) => offlineWorkPage(env, actor),
   evidence: (env, actor, _url, id) => evidenceFile(env, actor, id),
   signatureMark: (env, actor, _url, id) => signatureMark(env, actor, id),
   commentPhoto: (env, actor, _url, id) => commentPhoto(env, actor, id),
