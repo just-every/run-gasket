@@ -42,7 +42,7 @@ export async function accessPage(env: Bindings, actor: Actor, url: URL) {
 
 /** Each audit action in plain words. */
 export const ACTIONS: Record<string, string> = {
-  'offline.device.enroll': 'Enrolled a browser for offline work', 'offline.device.revoke': 'Revoked an offline browser',
+  'device.enroll': 'Enrolled a browser for offline work', 'device.revoke': 'Revoked an offline browser',
   'service.create': 'Issued a service credential', 'service.revoke': 'Revoked a service credential', 'service.invalidate': 'Invalidated a service credential',
   'automation.control': 'Changed an automation grant', 'automation.schedule': 'Enabled or paused a PM rule',
   'supplier.create': 'Added a supplier', 'supplier.update': 'Changed supplier details', 'supplier.catalog': 'Updated a supplier catalog', 'costcenter.save': 'Saved a cost center', 'requisition.request': 'Requested a maintenance purchase',

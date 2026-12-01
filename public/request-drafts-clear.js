@@ -1,6 +1,12 @@
 // The native sign-out navigation revokes the session before this document.
 // Clear every portal's contact details and original photos before leaving it.
 (() => {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith('gasket-offline-work:')) localStorage.removeItem(key);
+  } catch { /* The expired device binding also fences storage when it is unavailable. */ }
+  const offline = typeof BroadcastChannel === 'function' ? new BroadcastChannel('gasket-offline-work') : null;
+  offline?.postMessage('signout');
+  offline?.close();
   const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('gasket-request-drafts'):null;
   channel?.postMessage('signout');
   const open=indexedDB.open('gasket-request-drafts',1);

@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 55 | 55 | 34 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 55 | 62 | 34 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -986,7 +986,7 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001 · Register
 
 #### FIELD-002 — Offline work packs and durable capture
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT-003
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT-003
 
 **Requirement.** Technicians download authorized jobs, procedures, asset history, parts availability snapshots and manuals before losing service. Checklist results, readings, notes, photos, signatures, time and part usage persist through airplane mode, app termination and device restart; unsynced state and stale stock are explicit. New work a technician creates offline (FIELD-009) is a durable draft with a device-local identity that syncs exactly once and receives its server work number on reconnect. Work created offline is recorded with the door `sync` (FIELD-009). Offline checklists keep FIELD-004's typed steps: conditions evaluate on the device, a number's outcome comes from its limits, a step photo stays bound to its step through sync, and the server's submission blockers apply on reconnect. Photos, annotations and signatures captured offline keep FIELD-005's phase, capture time, version binding and stale-signature rule, and record the door `sync`. Manuals in an offline pack are the document revisions pinned on the work (ASSET-003), each with its source and who added it, never a later master.
 
@@ -996,12 +996,12 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT
 3. Verify all bytes/times survive, stock is labeled a snapshot and the app shows what remains unsynced.
 4. The audit records the synced work order's creator and the door `sync` (FIELD-009).
 
-**Evidence.** None.
-**Gap.** No offline database, job packs, durable outbox or offline evidence capture.
+**Evidence.** `tests/gasket/offline-work.mjs` — an assigned browser downloads instructions and a pinned checklist, captures edits offline, reopens the offline workspace, and syncs the answers after reconnecting.
+**Gap.** Full work packs, native apps, documents and snapshots, other evidence types and offline work creation remain open.
 
 #### FIELD-003 — Reconnection, conflicts and device revocation
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
 
 **Requirement.** Reconnect sync is resumable and idempotent with per-record results. Server-side assignment, stock, meter and review versions remain authoritative; conflicting offline changes need a visible resolution and never disappear. Revoked users/devices cannot upload. Device-local expiry and wipe disclosure belong to FIELD-010. Work created offline whose creator's create-work right or access ended before it syncs is refused at sync with a visible per-record reason that stays on the device and in the lead's view (FIELD-009).
 
@@ -1010,8 +1010,8 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001
 2. Inspect one accepted movement, visible conflict and retained draft; revoke a device and verify refused upload.
 3. Create work in airplane mode, revoke the creator's create-work right before reconnecting, sync, and see the work refused with a visible reason that stays on the device and the lead's view (FIELD-009).
 
-**Evidence.** None.
-**Gap.** No offline sync, conflict resolution, device access policy or queued-write revocation.
+**Evidence.** `tests/gasket/offline-work.mjs` — an enrolled browser syncs checklist edits against the downloaded work revision, identical retries reuse the receipt, and a revoked browser cannot upload.
+**Gap.** Broader batch sync, stock conflicts, photo interruption, and offline work creation refusals and lead visibility remain open.
 
 #### FIELD-004 — Typed checklists and required evidence
 
@@ -1082,11 +1082,11 @@ Core · target · **partial** · From FIELD-008
 2. Print a work pack and re-enter its evidence with original work and revision provenance.
 
 **Evidence.** `migrations/core/0106_controlled_print_packs.sql`; `tests/gasket/print-packs.mjs` — printPacksJourney: immutable primary-site non-meter pack issuance and PDF downloads, retained authored instructions after checklist and template master edits, identifying pack and work and checklist revisions on every PDF and native browser-printed page, current human assignment and collaboration with successful collaborator acceptance and removed-collaborator receipt replay refusal, independent English and Spanish pack preferences and labels and errors, original-paper preview and separately declared performance time, atomic results and evidence and correction effects with a durable authenticated-entry receipt and member-bound and action-bound form retries, lost replies and Worker restart without duplicates, stale or foreign packs and changed-payload refusal, revoked and signed-out and ended and reassigned and agent and service and planned-site refusal, normal completion and independent review, retained work and user and paper-original erasure dependencies with ordinary optional attachment erasure preserved. The journey uses the native web and JSON doors and shows the pack, entry preview, receipt and browser print view at 1440 and 390. `tests/gasket/site-access.mjs` — siteAccessJourney: enumerated print reads refuse planned-site selection without returning primary-site identity or shell data. `tests/gasket/recovery.mjs` — recoveryJourney: inactive archive restoration reconciles immutable pack PDF bytes, original paper bytes, results and receipt, excludes source sessions and retains retry identity after another Worker restart.
-**Gap.** Operational primary-site online print slice only. Remaining: glove-usable control dimensions and spacing, camera and scanner support and real-phone usability qualification; native iOS and Android execution; offline capture and synchronization and cache isolation; shared-device sign-out and lost-device revocation with device proof; SMS sender qualification under Twilio A2P and APNs and FCM push delivery. Other controlled print and later-entry coverage, including meter readings, stock and labor transactions and paper safety attestations, remains unbuilt; existing server safety, ordinary completion and independent-review gates remain mandatory. Full language and locale coverage and Arabic right-to-left qualification retain ADMIN-013; requester and contractor and phone-only identities retain ADMIN-004 and ADMIN-014; operational multi-site scope retains ADMIN-002. This slice retains immutable paper provenance and refuses erasure with retained dependencies; broader erasure authority and complete estate archive qualification remain unproved. Full FIELD-008 acceptance remains unproved.
+**Gap.** Operational primary-site online print slice only. Remaining: glove-usable control dimensions and spacing, camera and scanner support and real-phone usability qualification; native iOS and Android execution; full offline work packs and synchronization (FIELD-002 and FIELD-003); SMS sender qualification under Twilio A2P and APNs and FCM push delivery. Other controlled print and later-entry coverage, including meter readings, stock and labor transactions and paper safety attestations, remains unbuilt; existing server safety, ordinary completion and independent-review gates remain mandatory. Full language and locale coverage and Arabic right-to-left qualification retain ADMIN-013; requester and contractor and phone-only identities retain ADMIN-004 and ADMIN-014; operational multi-site scope retains ADMIN-002. This slice retains immutable paper provenance and refuses erasure with retained dependencies; broader erasure authority and complete estate archive qualification remain unproved. Full FIELD-008 acceptance remains unproved.
 
 #### FIELD-010 — Shared and lost device lifecycle
 
-Core · target · **missing** · From FIELD-008, FIELD-003
+Core · target · **done** · From FIELD-008, FIELD-003
 
 **Requirement.** Shared-device sign-out protects cached maintenance data. Lost devices can be revoked without deleting server history; local expiry and wipe behavior are disclosed.
 
@@ -1094,8 +1094,8 @@ Core · target · **missing** · From FIELD-008, FIELD-003
 1. Sign out a shared device and try to read another person’s cached maintenance work.
 2. Revoke a lost device, try its queued upload and inspect refusal, cache isolation and intact server history.
 
-**Evidence.** `migrations/core/0106_controlled_print_packs.sql`; `tests/gasket/print-packs.mjs` — printPacksJourney: immutable primary-site non-meter pack issuance and PDF downloads, retained authored instructions after checklist and template master edits, identifying pack and work and checklist revisions on every PDF and native browser-printed page, current human assignment and collaboration with successful collaborator acceptance and removed-collaborator receipt replay refusal, independent English and Spanish pack preferences and labels and errors, original-paper preview and separately declared performance time, atomic results and evidence and correction effects with a durable authenticated-entry receipt and member-bound and action-bound form retries, lost replies and Worker restart without duplicates, stale or foreign packs and changed-payload refusal, revoked and signed-out and ended and reassigned and agent and service and planned-site refusal, normal completion and independent review, retained work and user and paper-original erasure dependencies with ordinary optional attachment erasure preserved. The journey uses the native web and JSON doors and shows the pack, entry preview, receipt and browser print view at 1440 and 390. `tests/gasket/site-access.mjs` — siteAccessJourney: enumerated print reads refuse planned-site selection without returning primary-site identity or shell data. `tests/gasket/recovery.mjs` — recoveryJourney: inactive archive restoration reconciles immutable pack PDF bytes, original paper bytes, results and receipt, excludes source sessions and retains retry identity after another Worker restart.
-**Gap.** Shared-device sign-out and lost-device revocation with device proof, offline cache isolation, queued-upload refusal and local expiry/wipe disclosure remain unbuilt. The cited journeys show current human-session and membership refusals, including after inactive archive restoration, without a native or offline device lifecycle. Operational primary-site online print slice only. Remaining: glove-usable control dimensions and spacing, camera and scanner support and real-phone usability qualification; native iOS and Android execution; offline capture and synchronization and cache isolation; shared-device sign-out and lost-device revocation with device proof; SMS sender qualification under Twilio A2P and APNs and FCM push delivery. Other controlled print and later-entry coverage, including meter readings, stock and labor transactions and paper safety attestations, remains unbuilt; existing server safety, ordinary completion and independent-review gates remain mandatory. Full language and locale coverage and Arabic right-to-left qualification retain ADMIN-013; requester and contractor and phone-only identities retain ADMIN-004 and ADMIN-014; operational multi-site scope retains ADMIN-002. This slice retains immutable paper provenance and refuses erasure with retained dependencies; broader erasure authority and complete estate archive qualification remain unproved. Full FIELD-008 acceptance remains unproved.
+**Evidence.** `migrations/core/0115_offline_devices.sql`, `migrations/core/0116_offline_downloads.sql` and `tests/gasket/offline-work.mjs` — Settings lists enrolled browsers and explains offline expiry. Two isolated browser contexts prove that native sign-out clears downloaded work and queued edits, a lost browser’s reconnect clears local work and refuses its queued upload, and the other browser still syncs. Browser downloads expire within 24 hours and revocation leaves accepted maintenance records intact.
+**Gap.** None.
 
 #### FIELD-009 — Technician-created and after-the-fact work
 

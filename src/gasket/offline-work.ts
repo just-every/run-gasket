@@ -1,8 +1,10 @@
 import type { Bindings } from '../auth.server'
 import { can, humanSessionSql, type Actor } from './actor'
-import { all, commit, guard, insist, newId, one, sha256Hex, stmt } from './core'
+import { all, commit, GasketError, guard, insist, newId, one, sha256Hex, stmt } from './core'
 import { Input } from './input'
-import { deviceCookie, deviceProof } from './offline-device-cookie'
+import { deviceCookie, deviceProof, deviceBindingCookie } from './offline-device-cookie'
+import type { ChecklistItem } from './steps'
+import { OPEN, resultStatements, touch, workable } from './work'
 
 export const OFFLINE_HOURS = 24
 export const canUseDevices = (actor: Actor) => !actor.service && can(actor, 'work.do')
@@ -32,7 +34,7 @@ export async function revokeOfflineDevice(env: Bindings, actor: Actor, input: In
     guard(env, 'offline_device_revoked', 'EXISTS(SELECT 1 FROM gk_offline_devices WHERE id=? AND revoked_at IS NULL)', id),
     stmt(env, 'UPDATE gk_offline_devices SET revoked_at=? WHERE id=?', at, id),
     stmt(env, 'UPDATE oa_sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL', at, device.session_id)],
-  { actor: actor.id, action: 'offline.device.revoke', subject: id })
+  { actor: actor.id, action: 'device.revoke', subject: device.member_id, detail: { device: id } })
   return { id }
 }
 
@@ -46,6 +48,7 @@ export async function enrollOfflineDevice(env: Bindings, actor: Actor, request: 
   const headers = new Headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
   if (existing) {
     insist(existing.revoked_at === null && existing.proof_hash === await sha256Hex(deviceProof(request)), 'offline_device_unavailable', 403)
+    headers.append('Set-Cookie', deviceBindingCookie(new URL(request.url), existing.id))
     return Response.json({ id: existing.id }, { headers })
   }
   const id = newId(), proof = `${newId()}${newId()}`, session = humanSessionSql(actor)
@@ -53,7 +56,113 @@ export async function enrollOfflineDevice(env: Bindings, actor: Actor, request: 
     guard(env, 'offline_device_already_enrolled', 'NOT EXISTS(SELECT 1 FROM gk_offline_devices WHERE session_id=?)', actor.sessionId),
     stmt(env, 'INSERT INTO gk_offline_devices (id,member_id,session_id,name,proof_hash,enrolled_at) VALUES (?,?,?,?,?,?)',
       id, actor.id, actor.sessionId, name, await sha256Hex(proof), Date.now())],
-  { actor: actor.id, action: 'offline.device.enroll', subject: id })
-  headers.set('Set-Cookie', deviceCookie(new URL(request.url), proof))
+  { actor: actor.id, action: 'device.enroll', subject: actor.id, detail: { device: id } })
+  const url = new URL(request.url)
+  headers.append('Set-Cookie', deviceCookie(url, proof))
+  headers.append('Set-Cookie', deviceBindingCookie(url, id))
   return Response.json({ id }, { headers })
+}
+
+type Device = { id: string; session_expires_at: number }
+type Download = { work_order_id: string; work_version: number; expires_at: number; receipt_hash: string | null; accepted_version: number | null }
+
+function liveDevice(actor: Actor, proof: string) {
+  const human = humanSessionSql(actor)
+  return {
+    sql: `FROM gk_offline_devices d JOIN oa_sessions s ON s.id=d.session_id
+      JOIN gk_members m ON m.id=d.member_id JOIN oa_operators o ON o.id=m.operator_id
+      WHERE d.member_id=? AND d.session_id=? AND d.proof_hash=? AND d.revoked_at IS NULL
+      AND (o.role='owner' OR m.role IN ('lead','maintainer'))
+      AND (s.kind!='oidc' OR EXISTS(SELECT 1 FROM oa_provider_sessions p JOIN oa_auth_settings a
+        ON a.singleton=1 AND a.idp_sign_in=1 AND a.generation=p.generation WHERE p.session_id=s.id))
+      AND ${human.sql}`,
+    params: [actor.id, actor.sessionId, proof, ...human.params],
+  }
+}
+
+async function offlineAuthority(env: Bindings, actor: Actor, request: Request) {
+  insist(canUseDevices(actor), 'forbidden', 403)
+  const proof = deviceProof(request)
+  insist(/^[a-f0-9-]{72}$/.test(proof), 'offline_device_unavailable', 403)
+  const digest = await sha256Hex(proof)
+  const lookup = () => {
+    const live = liveDevice(actor, digest)
+    return one<Device>(env, `SELECT d.id,s.expires_at AS session_expires_at ${live.sql}`, ...live.params)
+  }
+  const device = await lookup()
+  insist(device, 'offline_device_unavailable', 403)
+  return { device, lookup, fence: () => {
+    const live = liveDevice(actor, digest)
+    return guard(env, 'offline_device_unavailable', `EXISTS(SELECT 1 ${live.sql})`, ...live.params)
+  } }
+}
+
+export async function offlineDeviceStatus(env: Bindings, actor: Actor, request: Request) {
+  const { device } = await offlineAuthority(env, actor, request)
+  return { id: device.id }
+}
+
+export async function downloadOfflineWork(env: Bindings, actor: Actor, request: Request) {
+  const { device, fence } = await offlineAuthority(env, actor, request)
+  const input = await Input.from(request)
+  input.only(['workOrder'])
+  const order = await workable(env, actor, input)
+  insist(order.checklist_revision_id, 'no_checklist', 409)
+  const revision = await one<{ items_json: string; number: number; name: string }>(env, `SELECT r.items_json,r.number,c.name
+    FROM gk_checklist_revisions r JOIN gk_checklists c ON r.checklist_id=c.id WHERE r.id=?`, order.checklist_revision_id)
+  insist(revision, 'no_checklist', 409)
+  const steps = JSON.parse(revision.items_json) as ChecklistItem[]
+  const results = await all<{ item: number; outcome: string; value: string | null; note: string | null }>(env,
+    'SELECT item,outcome,value,note FROM gk_results WHERE work_order_id=? ORDER BY item', order.id)
+  const id = newId(), downloadedAt = Date.now(), expiresAt = Math.min(device.session_expires_at, downloadedAt + OFFLINE_HOURS * 3_600_000)
+  await commit(env, [fence(),
+    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND w.status IN ${OPEN}
+      AND (w.assignee_id=? OR EXISTS(SELECT 1 FROM gk_collaborators c WHERE c.work_order_id=w.id AND c.member_id=? AND c.removed_at IS NULL)))`,
+      order.id, order.version, actor.id, actor.id),
+    stmt(env, 'DELETE FROM gk_offline_downloads WHERE device_id=? AND expires_at<=?', device.id, downloadedAt),
+    stmt(env, 'INSERT INTO gk_offline_downloads (id,device_id,work_order_id,work_version,expires_at) VALUES (?,?,?,?,?)', id, device.id, order.id, order.version, expiresAt)], [])
+  return { id, device: device.id, downloadedAt, expiresAt, workOrder: order.id, version: order.version, number: order.number,
+    title: order.title, description: order.description, checklist: revision.name, checklistRevision: revision.number, steps, results }
+}
+
+export async function syncOfflineWork(env: Bindings, actor: Actor, request: Request) {
+  const { device, lookup, fence } = await offlineAuthority(env, actor, request)
+  const input = await Input.from(request)
+  input.only(['download', 'outcome', 'value', 'note'])
+  const id = input.text('download', { max: 36 })
+  const getDownload = () => one<Download>(env, `SELECT work_order_id,work_version,expires_at,receipt_hash,accepted_version
+    FROM gk_offline_downloads WHERE id=? AND device_id=?`, id, device.id)
+  const download = await getDownload()
+  insist(download, 'offline_download_unavailable', 404)
+  insist(download.expires_at > Date.now(), 'offline_download_expired', 409)
+  const edits = { outcome: input.list('outcome', { keepEmpty: true }), value: input.list('value', { keepEmpty: true }), note: input.list('note', { keepEmpty: true }) }
+  insist(Object.values(edits).every(values => values.length <= 60 && values.every(value => value.length <= 1000)), 'invalid_offline_edits')
+  const digest = await sha256Hex(JSON.stringify(edits))
+  const receipt = (kept: Download) => {
+    insist(kept.receipt_hash === digest, 'offline_download_already_synced', 409)
+    return { id: kept.work_order_id, version: kept.accepted_version }
+  }
+  if (download.receipt_hash) return receipt(download)
+
+  const workInput = Input.of({ workOrder: download.work_order_id, version: download.work_version, ...edits })
+  try {
+    const order = await workable(env, actor, workInput)
+    const plan = await resultStatements(env, actor, workInput, order)
+    const version = order.version + 1
+    await commit(env, [fence(),
+      guard(env, 'offline_download_unavailable', `EXISTS(SELECT 1 FROM gk_offline_downloads WHERE id=? AND device_id=? AND expires_at>? AND receipt_hash IS NULL)`, id, device.id, Date.now()),
+      ...touch(env, order), ...plan.statements,
+      stmt(env, 'UPDATE gk_offline_downloads SET receipt_hash=?,accepted_version=? WHERE id=?', digest, version, id)],
+    plan.audits.map(event => event.action === 'workorder.results'
+      ? { ...event, detail: { recorded: plan.recorded, statusChanged: order.status !== 'in_progress', door: 'sync', device: device.id, download: id } }
+      : event))
+    return { id: order.id, version }
+  } catch (error) {
+    // Concurrent copies of the same upload converge on the receipt, after checking the device again.
+    if (!(error instanceof GasketError) || !['stale', 'offline_download_unavailable'].includes(error.code)) throw error
+    insist(await lookup(), 'offline_device_unavailable', 403)
+    const kept = await getDownload()
+    if (kept?.receipt_hash && kept.expires_at > Date.now()) return receipt(kept)
+    throw error
+  }
 }

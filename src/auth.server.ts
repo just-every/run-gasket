@@ -1,5 +1,4 @@
 import { attributedDatabase, withAccountAuthority } from './gasket/authority-audit'
-import { deviceCookie } from './gasket/offline-device-cookie'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
@@ -94,7 +93,6 @@ export async function authResponse(request: Request, original: Bindings): Promis
    // Storage clearing also applies to fetch callers. The durable generation
    // fences stale open forms and browsers which do not implement this header.
    headers.set('Clear-Site-Data', '"storage"')
-   headers.append('Set-Cookie', deviceCookie(url))
    const cookie = `gasket-draft-signout_${url.port || (url.protocol === 'https:' ? '443' : '80')}`
    headers.append('Set-Cookie', `${cookie}=${crypto.randomUUID()}; Path=/; Max-Age=34560000; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}`)
    if (request.headers.get('sec-fetch-mode') === 'navigate' && request.headers.get('accept')?.includes('text/html')) {

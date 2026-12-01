@@ -18,6 +18,8 @@ export async function devicesPage(env: Bindings, actor: Actor, url: URL) {
       showInstant(device.enrolled_at, actor.zone), device.state,
       device.state === 'Enrolled' ? form('offline.device.revoke', '/app/settings/devices', hidden('device', device.id), 'Revoke device', { secondary: true, layout: 'gk-inline' }) : '',
     ]), 'Enrolled devices') : ''}
-    ${card('Offline access', h`<p>Downloads expire after ${OFFLINE_HOURS} hours at most. Sign-out clears downloaded work and unsynced changes from this browser. Revocation signs out the selected browser and locks its downloads when it reconnects. Accepted work stays on the server.</p>`)}
+    ${card('Offline access', h`<p>Downloads expire after ${OFFLINE_HOURS} hours at most. Sign-out and expiry clear downloaded work and unsynced edits from this browser. Revocation signs out the selected browser and clears its downloads when it reconnects. Until then an offline browser can open its downloads until they expire. Accepted work stays on the server.</p>
+      <div class="gk-actions"><a class="gk-button gk-secondary" href="/offline-work.html">Open offline work</a></div>
+      <form method="post" action="/auth/signout" class="gk-form"><div class="gk-actions"><button class="gk-secondary" type="submit">Sign out of this browser</button></div></form>`)}
   `, { url, script: '/offline-work.js' })
 }

@@ -65,7 +65,7 @@ import { signatureMark } from './signatures'
 import { commentPhoto } from './comments'
 import { documentFile, jobPack } from './documents'
 import { workOrderDetail } from './work'
-import { enrollOfflineDevice } from './offline-work'
+import { downloadOfflineWork, enrollOfflineDevice, offlineDeviceStatus, syncOfflineWork } from './offline-work'
 import { devicesPage } from './ui/devices'
 import { route } from './views'
 import { assetPage, assetsPage } from './ui/assets'
@@ -210,6 +210,9 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
   authorizeService(actor, request, path)
   if (/^v[0-9]+(?:\/|$)/.test(path)) throw new GasketError('unsupported_api_version', 404)
   if (path === 'offline/enroll' && request.method === 'POST') return enrollOfflineDevice(env, actor, request)
+  if (path === 'offline/device' && request.method === 'GET') return json(await offlineDeviceStatus(env, actor, request))
+  if (path === 'offline/download' && request.method === 'POST') return json(await downloadOfflineWork(env, actor, request))
+  if (path === 'offline/sync' && request.method === 'POST') return json(await syncOfflineWork(env, actor, request))
   if (request.method === 'POST') {
     const action = Object.hasOwn(actions, path) ? actions[path] : undefined
     if (!action) throw new GasketError('not_found', 404)
