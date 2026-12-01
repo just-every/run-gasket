@@ -663,7 +663,7 @@ Core · target · **partial**
 1. Send an operator email and replay a Google Forms response at the network edge, reply to the acknowledgment and submit an unmappable asset.
 2. Inspect one request per source ID, linked reply and actionable rejection.
 
-**Evidence.** `tests/gasket/requests.mjs` — `requestEmailJourney`: relayed MIME photo, Message-ID replay, authenticated sender and mapped asset, linked request/photo and visible triage rejections. `OPERATIONS.md` — Fault reports by email relay setup.
+**Evidence.** `tests/gasket/requests.mjs` — "requestEmailJourney": relayed MIME photo, Message-ID replay, authenticated sender and mapped asset, linked request/photo and visible triage rejections. `OPERATIONS.md` — Fault reports by email relay setup.
 **Gap.** Email reply linking, acknowledgment mail and the Google Forms connector remain missing.
 
 #### REQ-007 — Request reporting and operator adoption

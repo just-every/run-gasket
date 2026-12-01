@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "4f33568240148c35cab40054539a23149599de55874c77b335bfb99932d87a5d",
+      "sha256": "1aa1ac5003aa425499766b8cb42613c5d1dce0d2a3eadc51efb377aac9aa998d",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "dfa5995146cde83844962681cfecdbd5e3e9e11ce290daaaabd227d054f38e0d",
+      "sha256": "549ea6b3dd90a1321d15d02e0df14f9335cfda06172ce2b9e2cf109d6c59f179",
       "executable": false
     },
     "DEMO.md": {
