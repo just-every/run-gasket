@@ -8,6 +8,7 @@ import { purchaseFacts, purchaseFiles, purchaseLinks } from './quotes'
 import { approvalRoute, approvalStepStatements, completionStatements, routeGuardStatements } from './purchase-authority'
 import { buyer, supplierDetail } from './suppliers'
 import { purchaseWriteAuthority } from './replenishment-purchasing'
+import { canDraftPurchase } from './purchase-draft-access'
 
 export async function purchaseOrders(env: Bindings, actor: Actor) {
   const rows = (await all(env, `SELECT p.*,r.id AS revision_id,r.snapshot,m.name AS initiator,
@@ -45,7 +46,7 @@ export async function purchaseOrderDetail(env: Bindings, actor: Actor, id: strin
 }
 
 export async function savePurchaseOrder(env: Bindings, actor: Actor, input: Input) {
-  buyer(actor)
+  insist(await canDraftPurchase(env, actor), 'forbidden', 403)
   const existingId = input.text('order', { optional: true }), id = existingId || newId()
   const existing = existingId ? await purchaseOrderDetail(env, actor, id) : null
   const seen = existing ? input.integer('revision', { min: 1 })! : 0

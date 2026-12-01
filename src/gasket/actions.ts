@@ -88,6 +88,7 @@ import { annotate } from './annotations'
 import { sign } from './signatures'
 import { createSchedule, evaluateMeter, generateDue } from './schedules'
 import { configureSite, endAccess, giveAccess, setRole, setTechnicianWork } from './site'
+import { setPurchaseDraftAccess } from './purchase-draft-access'
 import { previewGeneric, applyGeneric, genericAction } from './movein/generic'
 import { retireField, saveField, saveStatus, setFieldValue, setWaiting } from './work-fields'
 import { addEvidence, assign, cancel, createCorrective, decidePlan, downtimeEnd, downtimeStart, giveBack, issue, doorOf, recordFinding, recordReadings, recordResults, recordTime } from './work'
@@ -150,6 +151,7 @@ export const actions: Record<string, Handler> = {
   'site.technicianWork': (env, actor, input) => setTechnicianWork(env, actor, input),
   'access.give': (env, actor, input, request) => giveAccess(env, actor, input, request),
   'access.role': (env, actor, input) => setRole(env, actor, input),
+  'access.purchaseDraft': (env, actor, input) => setPurchaseDraftAccess(env, actor, input),
   'access.end': (env, actor, input, request) => endAccess(env, actor, input, request),
   'asset.create': (env, actor, input) => createAsset(env, actor, input),
   'asset.update': (env, actor, input) => updateAsset(env, actor, input),

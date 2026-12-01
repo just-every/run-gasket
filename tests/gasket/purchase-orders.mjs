@@ -18,6 +18,7 @@ async function delegatedPurchaseDrafts(h, cookie, ids, draft) {
   await h.api(access, undefined, grant, 401)
   await h.api(access, buyer, grant, 403)
   await h.api(access, cookie.owner, { ...grant, member: ids.agent }, 403)
+  await h.api(access, cookie.owner, { ...grant, allowed: 'typo' }, 400)
   const granted = await h.submit(access, cookie.owner, grant, '/app/access')
   assert.equal(granted.searchParams.has('error'), false)
   const list = await page('/app/purchase-orders', buyer)
@@ -33,7 +34,9 @@ async function delegatedPurchaseDrafts(h, cookie, ids, draft) {
   const order = created.pathname.split('/').pop()
   assert.ok((await page(created.pathname, buyer)).includes(draftForm))
   const read = () => h.api(`purchase-orders/${order}`, cookie.sam)
-  assert.equal((await read()).created_by, member)
+  const first = await read()
+  assert.equal(first.created_by, member)
+  assert.equal(first.current.approval, null)
   const revised = await h.api('purchase.save', buyer, { ...draft, order, revision: 1, reason: 'Revised bearing quantities', quantity: ['12', '1.5'] })
   assert.equal(revised.revision, 2)
   await h.api('purchase.approve', buyer, { order, revision: 2 }, 403)
@@ -54,13 +57,20 @@ async function delegatedPurchaseDrafts(h, cookie, ids, draft) {
   assert.ok(!(await page(created.pathname, buyer)).includes(draftForm))
   assert.equal((await read()).current_revision, 2)
   await h.api(access, cookie.owner, grant, 409)
+  const decisions = (await h.api('audit?action=access.purchasedraft', cookie.owner)).rows.filter(row => row.subject === member)
+  assert.deepEqual(decisions.map(row => [row.role, JSON.parse(row.detail).allowed]), [['owner', false], ['owner', true]])
 
   // Even a supervisor cannot approve a revision they wrote on someone else's order.
   await h.api(access, cookie.owner, { ...grant, member: ids.sam })
   await h.api('purchase.save', cookie.sam, { ...draft, order, revision: 2 })
   const selfApproval = await h.api('purchase.approve', cookie.sam, { order, revision: 3 }, 403)
   assert.equal(selfApproval.error, 'independent_approval_required')
-  await h.api(access, cookie.owner, { member: ids.sam, allowed: false, revision: 1 })
+  const third = await read()
+  assert.equal(third.current.approval, null)
+  assert.equal(third.revisions[1].approval.id, approved.current.approval.id)
+  await h.api('access.role', cookie.owner, { member: ids.sam, role: 'agent' })
+  await h.api('access.role', cookie.owner, { member: ids.sam, role: 'supervisor' })
+  await h.api('purchase.save', cookie.sam, draft, 403)
 }
 
 export async function purchaseOrdersJourney(h, cookie, ids, onReady) {

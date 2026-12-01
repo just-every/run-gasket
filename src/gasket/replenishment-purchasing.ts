@@ -6,6 +6,7 @@ import { capabilitySql, type Actor } from './actor'
 import { automationAuthority } from './automation-context'
 import { guard, insist, type Row } from './core'
 import { activeOwnerSql } from './replenishment-policy'
+import { purchaseDraftAuthoritySql } from './purchase-draft-access'
 interface ScopedPurchase {
   operation: 'draft'|'send'
   actor: string
@@ -17,7 +18,7 @@ export const withReplenishmentPurchase = <T>(authority: ScopedPurchase, work: ()
 export function purchaseWriteAuthority(env: Bindings, actor: Actor, operation: 'draft'|'send', order: string, revision: string, facts: Row, editing = false) {
   const scoped = context.getStore()
   if (!scoped) {
-    const authority = capabilitySql(actor.sessionId, 'site.manage')
+    const authority = operation === 'draft' ? purchaseDraftAuthoritySql(actor) : capabilitySql(actor.sessionId, 'site.manage')
     return { before: [guard(env, 'stale', authority.sql, ...authority.params)], after: [] as D1PreparedStatement[] }
   }
   const job = automationAuthority()

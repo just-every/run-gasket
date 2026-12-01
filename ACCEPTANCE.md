@@ -267,8 +267,8 @@ Core · target · **partial** · Cites BASE-ROLE-001
 2. Add a custom site-scoped role, revoke it and test old sessions; technician work and purchasing cannot be self-approved.
 3. Remove create work from the technician role at one site and see that site's technicians refused at app and API while the other site's technicians still create work; give a person the Operator template and see only their assigned work.
 
-**Evidence.** `src/gasket/actor.ts`; `src/gasket/site.ts`; `tests/gasket/flows.mjs`
-**Gap.** Fixed owner/lead/maintainer/supervisor/agent roles exist; a technician create-work right (default, self-assigned or left unassigned, owner-revocable for the site; FIELD-009) exists; site, stores, purchasing, analyst roles, custom grants, per-site revocation across sites of the create-work right and the Operator template do not. Broader delegated scheduling rights inherited from REPORT-006 remain unbuilt; existing assigned preparation grants no outbound authority.
+**Evidence.** `src/gasket/actor.ts`; `src/gasket/site.ts`; `tests/gasket/flows.mjs`. `tests/gasket/purchase-orders.mjs` covers an owner granting PO drafting at the primary site, attributed drafts and revisions, independent supervisor approval, refusal of self-approval, and revocation on an existing session.
+**Gap.** Fixed owner/lead/maintainer/supervisor/agent roles exist; a technician create-work right (default, self-assigned or left unassigned, owner-revocable for the site; FIELD-009) exists; an owner can delegate PO drafting to individual staff. Full site, stores, purchasing and analyst role templates, general custom grants, per-site revocation across sites of the create-work right and the Operator template remain open. Broader delegated scheduling rights inherited from REPORT-006 remain unbuilt; existing assigned preparation grants no outbound authority.
 
 #### ADMIN-004 — Requester and contractor access
 

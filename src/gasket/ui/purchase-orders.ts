@@ -7,6 +7,7 @@ import { usd } from '../bad-actors'
 import { showInstant } from '../dates'
 import { purchaseOrderDetail, purchaseOrders } from '../purchase-orders'
 import { quoteList } from '../quotes'
+import { canDraftPurchase } from '../purchase-draft-access'
 import { purchasing } from '../requisitions'
 import { ITEM_KINDS, TAX } from '../suppliers'
 import { workList } from '../work'
@@ -48,18 +49,21 @@ function quoteChoices(quotes: any[], facts: any = null) {
 }
 
 export async function purchaseOrdersPage(env: Bindings, actor: Actor, url: URL) {
-  const [data, orders] = await Promise.all([choices(env, actor), purchaseOrders(env, actor)])
+  const [data, orders, canDraft] = await Promise.all([choices(env, actor), purchaseOrders(env, actor), canDraftPurchase(env, actor)])
   const manage = can(actor, 'site.manage'), ready = data.suppliers.some((row: any) => row.active) && data.costCenters.some((row: any) => row.active)
   const comparison = data.quotes.length ? h`${table(['Quote', 'Supplier', 'Delivery', 'Vendor payable', 'Buyer use tax', 'Commitment'], data.quotes.map(quote => [h`<a href="#quote-${quote.id}">${quote.reference}</a>`, quote.snapshot.supplier.name, quote.snapshot.deliveryOn, usd(quote.snapshot.totalCents), usd(quote.snapshot.useTaxCents), usd(quote.snapshot.commitmentCents)]), 'Quote comparison', { wrap: [0, 1] })}
     ${data.quotes.map(quote => h`<details class="gk-details" id="quote-${quote.id}"><summary>${quote.reference} · ${quote.snapshot.supplier.name}</summary>${lines(quote.snapshot.lines)}${totals(quote.snapshot)}${files(quote.snapshot.attachments)}</details>`)}` : h`<p>No quotations recorded.</p>`
+  const draft = canDraft && ready ? card('Draft a purchase order', form('purchase.save', '/app/purchase-orders/{id}', h`${factsFields(data, actor)}${area('Reason for purchase', 'reason')}${quoteChoices(data.quotes)}`, 'Save draft', { multipart: true })) : ''
+  const quote = manage && ready ? card('Record a vendor quotation', form('quote.save', '/app/purchase-orders', h`${field('Vendor quote reference', 'reference')}${factsFields(data, actor)}`, 'Record quote', { multipart: true })) : ''
   return page(env, 'Purchase orders', actor, h`${backLink('/app/purchasing', 'Purchasing')}<h1>Purchase orders</h1><p><a href="/app/vendor-follow-up">Vendor delivery follow-up</a></p>${manage?h`<p><a href="/app/spend-policy">Spend policy and emergency report</a></p>`:can(actor,'work.review')?h`<p><a href="/api/gasket/spend-report">Download budget and emergency report</a></p>`:''}
     ${card('Orders', orders.length ? table(['Order', 'Supplier', 'Revision', 'Vendor payable', 'Approval', 'Email'], orders.map(order => [h`<a href="/app/purchase-orders/${order.id}">PO-${order.number}</a>`, order.snapshot.supplier.name, order.current_revision, usd(order.snapshot.totalCents), order.routeComplete ? (order.routeBlocked ? 'Authority complete · budget blocked' : order.authorityLabel) : 'Awaiting independent approval', order.send_state ? SEND_LABELS[order.send_state] : 'No submission']), 'Purchase orders', { wrap: [1, 4, 5] }) : h`<p>No orders yet.</p>`)}
-    ${card('Compare vendor quotations', comparison)}${manage && ready ? h`<div class="gk-columns"><div class="gk-col-main">${card('Draft a purchase order', form('purchase.save', '/app/purchase-orders/{id}', h`${factsFields(data, actor)}${area('Reason for purchase', 'reason')}${quoteChoices(data.quotes)}`, 'Save draft', { multipart: true }))}</div><div class="gk-col-side">${card('Record a vendor quotation', form('quote.save', '/app/purchase-orders', h`${field('Vendor quote reference', 'reference')}${factsFields(data, actor)}`, 'Record quote', { multipart: true }))}</div></div>` : ''}`, { url })
+    ${card('Compare vendor quotations', comparison)}
+    ${quote ? h`<div class="gk-columns"><div class="gk-col-main">${draft}</div><div class="gk-col-side">${quote}</div></div>` : draft}`, { url })
 }
 
 export async function purchaseOrderPage(env: Bindings, actor: Actor, id: string, url: URL) {
   const order = await purchaseOrderDetail(env, actor, id), current = order.current, manage = can(actor, 'site.manage')
-  const data = manage ? await choices(env, actor) : null
+  const data = await canDraftPurchase(env, actor) ? await choices(env, actor) : null
   const history = order.revisions.map((revision: any) => {
     const f = revision.snapshot
     return card(`Revision ${revision.revision}`, h`<p>${revision.revision === order.current_revision ? tag('Current') : tag('Historic')} · ${revision.author} · ${showInstant(revision.created_at, actor.zone)}</p>
@@ -78,5 +82,5 @@ export async function purchaseOrderPage(env: Bindings, actor: Actor, id: string,
     ${purchaseApprovalPanel(actor,order)}
     ${manage && order.route.complete && !order.route.blocked && !order.route.release && !current.send ? card('Email authorized revision', form('purchase.send', `/app/purchase-orders/${id}`, h`${hidden('order', id)}${hidden('revision', order.current_revision)}<p>Submit this exact approved revision to ${current.snapshot.supplier.email}. Provider acceptance is separate from vendor acknowledgment.</p>`, 'Submit vendor email')) : ''}
     ${await receivingPanel(env, actor, order)}
-    ${[...history].reverse()}${manage && data ? card('Create next revision', form('purchase.save', '/app/purchase-orders/{id}', h`${hidden('order', id)}${hidden('revision', order.current_revision)}${factsFields(data, actor, current.snapshot)}${area('Reason for purchase', 'reason', { value: current.snapshot.reason })}${quoteChoices(data.quotes, current.snapshot)}<p>Saving changes requires approval again, including after an earlier email submission.</p>`, 'Save next revision', { multipart: true })) : ''}`, { url })
+    ${[...history].reverse()}${data ? card('Create next revision', form('purchase.save', '/app/purchase-orders/{id}', h`${hidden('order', id)}${hidden('revision', order.current_revision)}${factsFields(data, actor, current.snapshot)}${area('Reason for purchase', 'reason', { value: current.snapshot.reason })}${quoteChoices(data.quotes, current.snapshot)}<p>Saving changes requires approval again, including after an earlier email submission.</p>`, 'Save next revision', { multipart: true })) : ''}`, { url })
 }

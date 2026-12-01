@@ -15,6 +15,7 @@ export default {
     return table === 'gk_connector_subscriptions' ? { ...row, secret_cipher: '' } : row
   },
   importSafety: {
+    gk_site_memberships: { purchase_draft: [0] },
     gk_resource_grants: { active: [0] },
     gk_api_credentials: { revoked_at: [0] },
     gk_automation_rules: { paused: [1], reason: ['Restored inactive; review before resuming.'] },
@@ -22,6 +23,7 @@ export default {
     gk_connector_subscriptions: { paused: [1], secret_cipher: [''] },
   },
   importRow(table, row) {
+    if (table === 'gk_site_memberships') return { ...row, purchase_draft: 0 }
     if (table === 'gk_resource_grants') return { ...row, active: 0 }
     if (table === 'gk_api_credentials') return { ...row, revoked_at: 0, token_hash: `inactive-${row.id}` }
     if (table === 'gk_automation_rules') return { ...row, paused: 1, reason: 'Restored inactive; review before resuming.' }

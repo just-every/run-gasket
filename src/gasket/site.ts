@@ -46,7 +46,11 @@ export async function configureSite(env: Bindings, actor: Actor, input: Input) {
 }
 
 export async function members(env: Bindings) {
-  return await all<{ id: string; email: string; name: string; role: Role; status: string }>(env, "SELECT id, email, name, role, status FROM gk_members ORDER BY status, CASE role WHEN 'owner' THEN 0 ELSE 1 END, name")
+  return await all<{ id: string; email: string; name: string; role: Role; status: string; purchase_draft: number; purchase_draft_revision: number }>(env,
+    `SELECT m.id, m.email, m.name, m.role, m.status, COALESCE(sm.purchase_draft,0) AS purchase_draft,
+      COALESCE(sm.purchase_draft_revision,0) AS purchase_draft_revision
+     FROM gk_members m LEFT JOIN gk_site_memberships sm ON sm.member_id=m.id AND sm.site_id='primary'
+     ORDER BY m.status, CASE m.role WHEN 'owner' THEN 0 ELSE 1 END, m.name`)
 }
 
 /** People who may be assigned work: active owner, leads and maintainers. */

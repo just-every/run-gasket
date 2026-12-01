@@ -21,6 +21,8 @@ export async function replenishmentArchive(h,cookie) {
   }
   const before=await read(h,cookie)
   assert.ok(before.replenishment.open.length&&before.files.length&&before.notices.some(row=>row.kind==='replenishment'))
+  const member = (await h.api('me', cookie.lead)).id
+  await h.api('access.purchaseDraft', cookie.owner, { member, allowed: true, revision: 0 })
   await h.stop()
   const archive=join(h.installation.root,'exports','replenishment.rer')
   await h.installation.rer('export','--output',archive)
@@ -31,6 +33,9 @@ export async function replenishmentArchive(h,cookie) {
     try {
       const signed={owner:await restored.signIn(h.vars.OWNER_EMAIL),lead:await restored.signIn('lead@example.test')}
       assert.equal((await restored.raw('/setup',{cookie:signed.owner,form:new URLSearchParams({confirm:'yes'})})).status,303)
+      const staff = (await restored.api('members', signed.owner)).find(row => row.id === member)
+      assert.equal(staff.purchase_draft, 0, 'restored staff need a fresh PO drafting grant')
+      await restored.api('purchase.save', signed.lead, {}, 403)
       const expected = structuredClone(before)
       for (const rule of expected.ledger.rules) { rule.paused=1; rule.reason='Restored inactive; review before resuming.' }
       assert.deepEqual(await read(restored,signed),expected,'PART-005 records survive with restored automation paused')
