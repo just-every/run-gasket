@@ -35,9 +35,9 @@ Inside the checkout, `rer setup` runs the declared Gasket setup lifecycle.
 [Seed command contract](SEED-COMMAND-CONTRACT.md) describes the flags, effects
 and exit codes.
 
-For a spreadsheet or supported CMMS export, open `/app/import` as the
-destination owner, preview the plan, then approve the exact plan and reconcile
-the result. See [Move in from MaintainX](IMPORT.md) for supported exports and
+For a spreadsheet or supported CMMS export, open **More → Move in**
+(`/app/move-in`) as the destination owner, preview the plan, then approve the
+exact plan and reconcile the result. See [Moving in to Gasket](IMPORT.md) for supported exports and
 [Gasket register downloads](IMPORT.md#gasket-register-downloads) for CSV
 transfer limits.
 Installation archives use `rer import` and the [local recovery
