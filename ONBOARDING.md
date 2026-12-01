@@ -45,7 +45,7 @@ procedure](RUN-LOCALLY.md#back-up-and-restore-this-installation).
 
 ## Edition-owned inputs
 
-These files define Gasket’s setup.
+The Gasket edition owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -53,14 +53,18 @@ These files define Gasket’s setup.
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's actual name and color.
+- `src/branding.json`, which stores the installed app's name, primary colour
+  and optional workspace wording.
 
 The manifest declares the application name and colour, owner email,
 managed secrets, mail and optional identity-provider inputs. The local CLI
 requires the owner email and accepts it at the prompt or through
 `--owner-email`. Managed secrets
 are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
+build and preserves the optional `copy` object. See the
+[adaptation guide](README.md#adapt-gasket-to-your-business) for the supported
+copy fields and their surfaces. The owner-claim step uses the declared owner
+and setup-token fields.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points

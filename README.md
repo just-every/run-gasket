@@ -58,18 +58,44 @@ Run `rer verify` for the full local suite. For the foundation checks, run
 product tests.
 
 ## Adapt it to a business
+For a focused adaptation check, run `rer build`, `pnpm run typecheck` and
+the journey for the changed surface. The [Juniper Legal example](examples/juniper-legal/README.md#verify-the-example)
+has a standalone journey. Full `rer verify` also runs the foundation, flow,
+request and stock suites. Fresh database fixtures can take several minutes
+per suite.
 
 Start with [Gasket's adaptation guide](ONBOARDING.md#adapt-gasket-to-a-business)
 for the installed brand, custom register fields, customer request wording and
 workflow settings. [Fernleaf Field Services](examples/fernleaf-field-services/)
 is a complete local example for a Portland landscaping company.
 
-## Gasket and its foundation
+## Source and runtime
 
-Gasket is the maintenance edition of Run Edit Run Base. It includes the
-maintenance workspace and its API, owner/operator authentication, D1 storage,
-and a scheduled Worker. [The product contract](CONTRACT.md) describes feature
-coverage and outstanding work.
+Gasket ships its asset register, work orders, intake and scheduler on Hono,
+TanStack Start, Vite, React, Cloudflare and D1. Setup creates the local owner.
+See [CONTRACT.md](CONTRACT.md) for the scope of each product capability.
+
+## Adapt Gasket to your business
+
+Start with the [Juniper Legal example](examples/juniper-legal/README.md). It
+uses a separate checkout and demonstrates how to brand the installed app,
+register a searchable and exportable field, and preview a workflow rule.
+
+- **Brand the installed app.** Edit `src/branding.json` before launching the
+  edition. `name` and `primaryColor` apply to the installed Lobby, sign-in,
+  setup and workspace. Optional `copy.workTitle` changes the Work destination
+  and page heading. `copy.assetsDescription` changes the Assets introduction.
+  Setup preserves the copy when saving name and colour. The public run site
+  and installer artwork have their own source files.
+- **Add register data.** Create a field at **Custom fields**
+  (`/app/settings/fields`). Asset values go through the create and detail
+  forms, the register list, its filter and the CSV download. The
+  [custom field API](API.md#register-custom-fields) documents field IDs,
+  typed values, estate search and export permissions.
+- **Change a workflow.** Open **Automation rules** (`/app/settings/rules`).
+  Publish a paused revision, create a matching sample record to preview, and
+  enable the rule with a reason. The [rules API](API.md#site-automation-rules) lists the
+  triggers, inputs and effects.
 
 Private HTTP routes and Start functions must authorize native sessions inside
 every server function, including direct transport calls. Route guards alone are

@@ -18,6 +18,13 @@ rer dev
   email, port, password or answers file.
 - Give the owner the `RER_READY` address. Treat `RER_OPEN` as a local sign-in
   credential and follow the owner’s instructions for handling it.
+- A review launch supplies its own local owner and port. If pinned tool
+  acquisition fails, follow the [runtime recovery steps](RUN-LOCALLY.md#when-runtime-downloads-fail),
+  then retry the same `rer dev`.
+- If a Linux container reports a setup failure after claiming its first owner,
+  see [setup cleanup recovery](RUN-LOCALLY.md#when-local-setup-cannot-stop-its-temporary-processes).
+- `RER_READY` is the app address. `RER_OPEN` signs in as a local operator
+  and must be kept private. Gasket suppresses local email.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
@@ -43,8 +50,15 @@ The typecheck uses checkout-local, gitignored `.cache/typecheck.tsbuildinfo`.
 
 ## Work on Gasket
 
-Gasket is the composed maintenance edition. Its domain implementation is in
-`src/gasket` and its HTTP API is described in [API.md](API.md).
+Gasket already ships a maintenance domain. Read [README.md](README.md) for the
+product, [the adaptation guide](README.md#adapt-gasket-to-your-business) for
+branding, register fields and workflow rules, and [ONBOARDING.md](ONBOARDING.md)
+for its installer and import adapter.
+
+After changing tracked source, stage the changes and run
+`node scripts/edition-authoring/cli.mjs lock`, then
+`node scripts/edition-authoring/cli.mjs check`. Include `sources.lock.json`.
+When changing `CONTRACT.md`, regenerate its views before locking.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

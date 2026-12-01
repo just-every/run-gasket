@@ -11,7 +11,8 @@ export async function customInputs(env: Bindings, entityType: string, category?:
   const fields = await customFields(env, entityType, category)
   return h`${fields.map(f => {
     const value = values.find(v => v.id === f.id)?.value, label = `${f.name}${f.unit ? ` (${f.unit})` : ''}${f.scope === 'category' && category === undefined ? ` · ${f.category}` : ''}`
-    const required = category !== undefined && Boolean(f.required), name = `cf.${f.id}`
+    const required = Boolean(f.required) && (category !== undefined || f.scope !== 'category')
+    const name = `cf.${f.id}`
     if (f.type === 'single' || f.type === 'boolean') return select(label, name, f.type === 'single' ? JSON.parse(f.options!) .map((s: string) => ({ value: s, label: s })) : [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }], value === true ? 'yes' : value === false ? 'no' : value ?? '', { required, blank: 'Choose a value' })
     return field(label, name, { type: f.type === 'date' ? 'date' : f.type === 'link' ? 'url' : f.type === 'number' ? 'number' : 'text', value: Array.isArray(value) ? value.join(', ') : value ?? '', required, hint: f.type === 'multiple' ? `Choose comma-separated values: ${JSON.parse(f.options!).join(', ')}` : '', attrs: f.type === 'number' ? `step="any"${f.minimum === null ? '' : ` min="${f.minimum}"`}${f.maximum === null ? '' : ` max="${f.maximum}"`}` : '' })
   })}`

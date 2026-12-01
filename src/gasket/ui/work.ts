@@ -1,5 +1,6 @@
 import { maySeeRepairs, repairByWork } from '../contractor-repairs'
 import { contractorRepairCard } from './contractor-repairs'
+import { branding } from '../../branding'
 import { printPackCard } from './print-packs'
 import { safetyState } from '../safety'
 import { safetyCard } from './safety'
@@ -114,6 +115,7 @@ const shortTask = (title: string) => {
 }
 
 export async function workPage(env: Bindings, actor: Actor, url: URL) {
+  const heading = branding.copy?.workTitle ?? 'Work'
   const mine = url.searchParams.get('mine') === '1', state = url.searchParams.get('state')
   const filtered = mine || state === 'closed' || state === 'open' || url.searchParams.has('team')
   const tab = (TABS as readonly string[]).includes(url.searchParams.get('tab') ?? '') ? url.searchParams.get('tab') as Tab : 'today'
@@ -157,11 +159,11 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const generate = assigner ? form('workorders.generate', '/app', '', 'Create due work orders', { secondary: true, layout: 'gk-inline' }) : ''
   const clock = localNow(actor.zone)
   const body = h`<div class="gk-work">
-    <header class="gk-work-head"><div class="gk-work-title"><h1>Work</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today)}</p></div><div class="gk-work-tools">${filters}${generate}${can(actor, 'work.do') ? h`<a class="gk-button gk-secondary" href="/offline-work.html">Offline jobs</a>` : ''}</div>
+    <header class="gk-work-head"><div class="gk-work-title"><h1>${heading}</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today)}</p></div><div class="gk-work-tools">${filters}${generate}${can(actor, 'work.do') ? h`<a class="gk-button gk-secondary" href="/offline-work.html">Offline jobs</a>` : ''}</div>
       <p class="gk-site-clock"><strong class="gk-num">${showClock(clock.slice(11))}</strong><span>${showDay(actor.today)} · ${zoneName(actor.zone)}</span><span>${ZONE_LABELS[actor.zone] ?? actor.zone} site clock</span></p></header>
     <div class="gk-work-main">${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? 'Work orders' : TAB_LABEL[tab]}">${rows.length ? workTable(shown, actor.today, today.exception?.order.id ?? null) : empty}${more}${next}</section></div>
     ${exceptionPanel(actor, today.exception, today.own)}${log}</div>`
-  return page(env, 'Work', actor, body, { url })
+  return page(env, heading, actor, body, { url })
 }
 
 export async function workOrderPage(env: Bindings, actor: Actor, id: string, url: URL) {

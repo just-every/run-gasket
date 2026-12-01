@@ -5,7 +5,7 @@ import { resourceGrants } from '../resource-authority'
 // site chip and the signed-in person at its foot; the page on the pale ground
 // beside it. Under 900px the rail folds into a top bar with a menu.
 import type { Bindings } from '../../auth.server'
-import branding from '../../branding.json'
+import { branding } from '../../branding'
 import { installationThemePath } from '../../installation-theme'
 import { bindIds } from '../../bind-ids'
 import { ICONS } from '../../icon-head'
@@ -23,7 +23,7 @@ type Destination = { href: string; label: string; detail: string; icon: Html; sh
 export const NAV: Destination[] = [
   { href: '/app/messages', label: 'Messages', detail: 'Your direct conversations.', icon: ICON.people, show: actor => !actor.service && ['owner','lead','maintainer','supervisor'].includes(actor.role) },
   { href: '/app/my-requests', label: 'My Requests', detail: 'Follow faults you reported.', icon: ICON.work, show: canFollowRequests },
-  { href: '/app', label: 'Work', detail: 'Today\'s work orders.', icon: ICON.work, show: () => true, count: 'work' },
+  { href: '/app', label: branding.copy?.workTitle ?? 'Work', detail: 'Today\'s work orders.', icon: ICON.work, show: () => true, count: 'work' },
   { href: '/app/assets', label: 'Assets', detail: 'The equipment register.', icon: ICON.assets, show: () => true },
   { href: '/app/schedules', label: 'Schedules', detail: 'Preventive schedules and checklists.', icon: ICON.schedules, show: () => true },
   { href: '/app/parts', label: 'Parts', detail: 'Spares on the shelf.', icon: ICON.parts, show: () => true },

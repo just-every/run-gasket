@@ -7,7 +7,7 @@ import { fontDocumentResponse } from './base/font-response'
 import { themeFrame } from './base/theme-frame'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { localDevelopment, operatorMail } from './mail.server.mjs'
-import branding from './branding.json'
+import { branding } from './branding'
 import { installationThemePath } from './installation-theme'
 
 const theme = { href: installationThemePath, productName: branding.name, accentColor: branding.primaryColor }

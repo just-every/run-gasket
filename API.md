@@ -475,7 +475,8 @@ user holds protect their linked request intake and uploaded work originals.
 ## Register custom fields
 
 Owners and maintenance leads define fields at `/app/settings/fields` or with
-`POST /api/gasket/customfield.save`. Supply `name`, `entityType` (`asset`,
+`POST /api/gasket/customfield.save`. Read definitions and their generated IDs
+with `GET /api/gasket/custom-fields`. Supply `name`, `entityType` (`asset`,
 `location` or `part`), `type` (`text`, `number`, `single`, `multiple`, `date`,
 `boolean` or `link`), and `scope` (`organization`, `site` or `category`). Category
 scope names one asset or part `category`. Number fields require `unit` and accept
@@ -505,6 +506,7 @@ recheck record access. The asset register and CSV downloads use the same
 `field` and `value` match. Omitting `value` shows the selected field on the
 register without filtering rows. `/app/assets.csv`, `/app/parts.csv` and
 `/app/locations.csv` include custom values, units and archived definitions.
+The Assets page shows current field values below each asset name.
 CSV downloads require history-export permission and neutralize spreadsheet
 formulas.
 
@@ -561,7 +563,10 @@ Catch-up refuses an event with completed effects to avoid repeating them.
 It reads retained source snapshots or explicitly labelled current fields of
 older recent requests, checks proposed effects and conflicts, and writes no
 work, notices, purchases, audit or execution rows. Paused-rule previews are
-allowed. `rules.control` with `catchUp: true` and a retained `event` retries an
+allowed. Event capture starts after the first rule is published, even while
+that rule is paused. To preview on a new installation, publish a paused
+revision and create a matching sample record. `rules.control` with
+`catchUp: true` and a retained `event` retries an
 untouched paused or failed source under the revision supplied; repeated catch-up
 keeps the source identity. Health shows pauses, events, executions and errors.
 External delivery remains unavailable. The conservative author, access and
