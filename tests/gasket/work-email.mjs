@@ -24,7 +24,10 @@ export async function workEmailJourney() {
     const reviewer = await add('reviewer', 'supervisor')
     const lead = await add('planner', 'lead')
     const ownerId = (await h.api('me', owner)).id
-    const tick = (minutes = 0) => h.scheduled('*/15 * * * *', midnight + minutes * minute)
+    const tick = async (minutes = 0, scheduledMinutes = minutes) => {
+      await h.setClockInstant(midnight + minutes * minute)
+      return h.scheduled('*/15 * * * *', midnight + scheduledMinutes * minute)
+    }
     const work = (id, cookie = owner) => h.api(`work/${id}`, cookie)
     const ledger = (cookie = tech.cookie) => h.api('work-email', cookie)
     const page = async cookie => (await h.raw('/app/notices', { cookie })).text()
@@ -35,6 +38,9 @@ export async function workEmailJourney() {
       quietStart: '22:00', quietEnd: '06:00' }
 
     await h.api('work-email', undefined, undefined, 401)
+    const otherSite = { cookie: tech.cookie, headers: { 'x-gasket-site': 'foreign-site' } }
+    assert.equal((await h.raw('/api/gasket/work-email', otherSite)).status, 404)
+    assert.equal((await h.raw('/api/gasket/workemail.preference', { ...otherSite, body: prefs })).status, 404)
     await h.api('workemail.preference', tech.cookie, { ...prefs, member: next.id }, 400)
     assert.equal((await h.api('workemail.preference', tech.cookie, { ...prefs, quietEnd: '24:00' }, 400)).error, 'invalid_quiet_hours')
     assert.equal((await h.submit('workemail.preference', tech.cookie, prefs, '/app/notices')).searchParams.get('notice'), 'Saved.')
@@ -57,7 +63,7 @@ export async function workEmailJourney() {
     assert.equal((await ledger(next.cookie)).deliveries.length, 0)
     await tick(345)
     assert.equal(mailFor(generated).length, 0)
-    await tick(360)
+    await tick(360, 345) // A late cron event uses the current local time.
     await tick(360)
     assert.equal(mailFor(disabled).length, 0)
     assert.equal(mailFor(generated).length, 1)
@@ -67,7 +73,9 @@ export async function workEmailJourney() {
     const link = new URL(message.text.match(/https:\/\/\S+/)[0])
     assert.equal(link.origin, h.origin)
     assert.equal(link.pathname, `/app/work/${generated}`)
-    assert.equal((await h.raw(link.pathname)).status, 303)
+    const signedOut = await h.raw(link.pathname)
+    assert.equal(signedOut.status, 303)
+    assert.equal(new URL(signedOut.headers.get('location'), h.origin).searchParams.get('returnTo'), link.pathname)
     assert.equal((await h.raw(link.pathname, { cookie: tech.cookie })).status, 200)
     assert.equal((await readDelivery(generated, 'generated')).state, 'accepted')
     assert.equal((await work(generated)).acknowledged_at, null)
@@ -135,6 +143,17 @@ export async function workEmailJourney() {
     await tick(450)
     assert.deepEqual(await readDelivery(order, 'returned', next.cookie), rejection)
     assert.deepEqual(h.mails, [], 'no event resubmits after restarting the worker')
+
+    const handedOff = (await h.api('workorder.create', lead.cookie, { ...create, assignee: next.id })).id
+    await h.api('workorder.assign', lead.cookie, { workOrder: handedOff, assignee: tech.id })
+    await tick(465)
+    assert.deepEqual(mailFor(handedOff).map(mail => mail.to), [[tech.email]])
+    assert.equal((await readDelivery(handedOff, 'assigned', next.cookie)).state, 'excluded')
+    const revoked = (await h.api('workorder.create', lead.cookie, { ...create, assignee: next.id })).id
+    await h.api('access.end', owner, { member: next.id })
+    await tick(480)
+    assert.equal(mailFor(revoked).length, 0, 'ending access prevents queued mail from being submitted')
+    await h.api('work-email', next.cookie, undefined, 401)
   } finally {
     await h?.close()
     await disk.remove()

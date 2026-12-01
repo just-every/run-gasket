@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "135ddabf8f56bfe27fec8c9eafddac912d576dcad8596b3559761f667ed457b6",
+      "sha256": "17551276d976b150220a1bc239294c600e9e5981e2b5e3ac2198b7da38d02274",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4f95bfd64260302b1ec257c8582a0b6f416e32463f51d08d06c28c9a92a72e9c",
+      "sha256": "1d550dee51a1acdb4d525292dd5ebfaf41f1923e3ffa2147e29435d742258512",
       "executable": false
     },
     "DEMO.md": {
@@ -1256,7 +1256,7 @@
       "executable": false
     },
     "scripts/installer/archive-policy.mjs": {
-      "sha256": "97b3d3d79f962eb1b3cad4d93bd8ec9151852dea07eefb70ae78d3869b5cc477",
+      "sha256": "f6592d8eb963ecaccdea80c709bb1b1e38bd486171b4bc2ecc5282db954314f3",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -2056,7 +2056,7 @@
       "executable": false
     },
     "src/gasket/rules-actions.ts": {
-      "sha256": "5e6c62843cd26d3f816166800c07b6d83d07bcdb23818faea5b8a7c2f6fc62fd",
+      "sha256": "4d51602d0b8b9ce65a3f3f455d5900d3d3dfd64ff6e373f45c627f44b00a1b48",
       "executable": false
     },
     "src/gasket/rules-definition.ts": {
@@ -2076,7 +2076,7 @@
       "executable": false
     },
     "src/gasket/scheduler.ts": {
-      "sha256": "b98b305b5eebe52346cf2ced1c4a346e3ed84a64a290eb5f9a413e97d2be3a89",
+      "sha256": "a0fd7e68cc7a04b6384a3d9735258f936b6ef65dce01e292744989122d51dd87",
       "executable": false
     },
     "src/gasket/schedules.ts": {
@@ -2444,7 +2444,7 @@
       "executable": false
     },
     "src/gasket/work-email.ts": {
-      "sha256": "90c3243bb44cf26a23eb87e514bf8663798cda015bdc950b8af721a6c8a655a3",
+      "sha256": "3715fc319e2e816222f4e9109ea537c058ead6b2cc462e940caef3d65bf51cc1",
       "executable": false
     },
     "src/gasket/work-fields.ts": {
@@ -5000,7 +5000,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "7f4f5eef3de0f4008ee5bf4b36711e67d5e26eda417b0537f0e6437288bbbb3d",
+      "sha256": "f4877b025ded38806d85fc72f6b4277973221f7564aab554b73429159a6f6e57",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {
@@ -5056,7 +5056,7 @@
       "executable": false
     },
     "tests/gasket/rule-sources.mjs": {
-      "sha256": "83744b583481bb01f6208c819014cf548db3b709a48203915b34d31e9ab0406d",
+      "sha256": "af0766aecec1fe2ebf892be245894d9e103c850fd9d0c56dbec199bc81989589",
       "executable": false
     },
     "tests/gasket/rules-browser.mjs": {
@@ -5104,7 +5104,7 @@
       "executable": false
     },
     "tests/gasket/work-email.mjs": {
-      "sha256": "3df206ba77f0a72c23caf3cfffe9979a330856bd7512f14bb1ccf68cc31b4c6d",
+      "sha256": "6152543237b1869e726b38674ca4e0f2b12156abfff1810cf5d6544795de3254",
       "executable": false
     },
     "tests/gasket/work-pagination.mjs": {

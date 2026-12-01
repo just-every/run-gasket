@@ -36,6 +36,15 @@ export async function recoveryJourney() {
     const checklist = (await h.api('checklist.create', owner, { name: 'Recovery inspection', items: ['Listen for noise'] })).id
     const today = (await h.api('me', owner)).today
     const member=(await h.api('me',owner)).id
+    const emailWork = title => h.api('workorder.create', owner, { asset, title, due: today, assignee: member })
+    const mailed = (await emailWork('Email accepted before backup')).id
+    await h.scheduled('*/15 * * * *')
+    assert.equal((await h.api('work-email', owner)).deliveries.find(row => row.work === mailed).state, 'accepted')
+    await h.api('workemail.preference', owner, { assigned: true, returned: true, quietStart: '00:00', quietEnd: '23:59' })
+    const deferred = (await emailWork('Email held before backup')).id
+    await h.scheduled('*/15 * * * *')
+    const sourceEmail = await h.api('work-email', owner)
+    assert.equal(sourceEmail.deliveries.find(row => row.work === deferred).state, 'deferred')
     const qualification={member,name:'Recovery training',expires:today,reference:'synthetic-gasket-retired-reference',remind:true,remindDays:1}
     await h.api('planning.qualification',owner,qualification)
     const expiryGrant=(await h.api('automation',owner)).rules.find(r=>r.id==='expiry')
@@ -115,7 +124,18 @@ export async function recoveryJourney() {
     await writeFile(damaged, bytes.subarray(0, Math.floor(bytes.length / 2)))
     await assert.rejects(corruptTarget.rer('import', '--input', damaged, '--yes'))
     // A clean import succeeds after the rejected corrupt attempt.
-    await corruptTarget.rer('import', '--input', archive, '--yes')
+    const importResult = await corruptTarget.rer('import', '--input', archive, '--yes')
+    assert.match(importResult, /gk_work_email_deliveries imported with state="excluded"/)
+    assert.match(importResult, /gk_work_email_deliveries imported with reason="inactive_restore"/)
+    const roundTrip = join(corruptTarget.root, 'exports', 'round-trip.rer')
+    await corruptTarget.rer('export', '--output', roundTrip)
+    const reexport = (await readFile(roundTrip, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+    const emailRows = (archiveRecords, table) => archiveRecords.flatMap(record => record.items ?? [])
+      .filter(item => item.kind === 'row' && item.table === table).map(item => item.row)
+      .sort((a, b) => (a.id ?? a.member_id).localeCompare(b.id ?? b.member_id))
+    assert.deepEqual(emailRows(reexport, 'gk_work_email_preferences'), emailRows(records, 'gk_work_email_preferences'))
+    assert.deepEqual(emailRows(reexport, 'gk_work_email_deliveries'), emailRows(records, 'gk_work_email_deliveries').map(row =>
+      ['queued', 'deferred'].includes(row.state) ? { ...row, state: 'excluded', reason: 'inactive_restore' } : row))
     await target.rer('import', '--input', archive, '--yes')
     const restored = await harness({ vars: h.vars, installation: target })
     try {
@@ -186,8 +206,13 @@ export async function recoveryJourney() {
       assert.equal(connector.paused, true)
       const before = await restored.api('work?state=open', signed)
       assert.ok(before.some(row => row.id === accepted.id))
-      const restoredEmail = (await restored.api('work-email', signed)).deliveries.find(row => row.work === accepted.id)
-      assert.deepEqual([restoredEmail.state, restoredEmail.reason], ['excluded', 'inactive_restore'])
+      const restoredEmail = await restored.api('work-email', signed)
+      assert.deepEqual(restoredEmail.preferences, sourceEmail.preferences)
+      assert.deepEqual(restoredEmail.deliveries.find(row => row.work === mailed), sourceEmail.deliveries.find(row => row.work === mailed))
+      for (const id of [accepted.id, deferred]) {
+        const delivery = restoredEmail.deliveries.find(row => row.work === id)
+        assert.deepEqual([delivery.state, delivery.reason], ['excluded', 'inactive_restore'])
+      }
       const mailCount = restored.mails.length
       await restored.scheduled('*/15 * * * *')
       assert.deepEqual(await restored.api('work?state=open', signed), before, 'restored PMs create no work')

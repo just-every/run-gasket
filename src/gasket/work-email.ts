@@ -106,13 +106,15 @@ function isQuiet(settings: Preferences | null, clock: string) {
 async function finish(env: Bindings, id: string, state: string, reason: string | null, provider?: string, receipt?: string | null) {
   await stmt(env, `UPDATE gk_work_email_deliveries SET state = ?, reason = ?, provider = ?,
     provider_message_id = ?, finished_at = ? WHERE id = ? AND state = 'unconfirmed'`,
-  state, reason, provider ?? null, receipt ?? null, now(), id).run()
+  state, reason, provider ?? null, receipt ?? null, Date.now(), id).run()
 }
 
-async function dispatchWorkEmail(env: Bindings, delivery: Delivery, zone: string, at: number) {
+async function dispatchWorkEmail(env: Bindings, delivery: Delivery, zone: string) {
   const settings = await preference(env, delivery.recipient_id)
   const revision = settings?.revision ?? 0
   const disabled = (JSON.parse(settings?.disabled_events ?? '[]') as Event[]).includes(delivery.event)
+  // Cron may arrive late or spend time on other jobs before reaching this delivery.
+  const at = Date.now()
   const quiet = !disabled && isQuiet(settings, localNow(zone, at).slice(11))
   const state = disabled ? 'suppressed' : quiet ? 'deferred' : 'unconfirmed'
   const reason = disabled ? 'event_disabled' : quiet ? 'quiet_hours' : 'submission_unconfirmed'
@@ -165,10 +167,10 @@ async function dispatchWorkEmail(env: Bindings, delivery: Delivery, zone: string
   await finish(env, delivery.id, result.status, result.code ?? null, result.provider, result.providerMessageId)
 }
 
-export async function dispatchWorkEmails(env: Bindings, zone: string, at: number) {
+export async function dispatchWorkEmails(env: Bindings, zone: string) {
   const queued = await all<Delivery>(env, `SELECT id, work_order_id, work_version, recipient_id, event FROM gk_work_email_deliveries
-    WHERE ${WAITING} AND available_at <= ? ORDER BY available_at, created_at, id LIMIT 50`, at)
-  for (const delivery of queued) await dispatchWorkEmail(env, delivery, zone, at)
+    WHERE ${WAITING} AND available_at <= ? ORDER BY available_at, created_at, id LIMIT 50`, Date.now())
+  for (const delivery of queued) await dispatchWorkEmail(env, delivery, zone)
 }
 
 interface DeliveryView {

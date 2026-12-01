@@ -5,6 +5,7 @@ import { all, guard, insist, newId, now, one, stmt, NEXT_NUMBER, type Row } from
 import { addDays, today } from './dates'
 import { assigneeFits, handoffStatements } from './crew'
 import { workOrderDetail } from './work'
+import { enqueueRescheduledEmail, enqueueWorkEmail } from './work-email'
 import type { RuleAction, RuleEvent } from './rules-definition'
 export async function prepareAction(env:Bindings,actor:Actor,event:RuleEvent,facts:Row,a:RuleAction,provenance:Row) {
  const work=facts.work,request=event.entityType==='request'?facts.record:null,target=work??request
@@ -45,7 +46,12 @@ export async function prepareAction(env:Bindings,actor:Actor,event:RuleEvent,fac
   if(target.status!==a.value) { update('status',a.value);if(work)events.push({trigger:'work.status_changed',entityType:'work',entityId:work.id}) }
   output.value=a.value
  }
- if(a.type==='due') { editable();const due=addDays(today(actor.zone,event.at??now()),a.days!);update('due_date',due);output.due=due }
+ if(a.type==='due') {
+  editable()
+  const due=addDays(today(actor.zone,event.at??now()),a.days!)
+  if(work) statements.push(enqueueRescheduledEmail(env,work.id,due))
+  update('due_date',due);output.due=due
+ }
  if(a.type==='procedure') {
   editable();insist(work,'rule_action_needs_work',409)
   insist(!work.checklist_revision_id,'procedure_already_attached',409)
@@ -67,7 +73,9 @@ export async function prepareAction(env:Bindings,actor:Actor,event:RuleEvent,fac
   editable();insist(work && work.assignee_id===actor.id,'rule_owner_must_hold_work',403)
   const detail=await workOrderDetail(env,actor,work.id)
   insist(!detail.missing.length,'not_ready_for_review',409,{missing:detail.missing})
-  statements.push(guard(env,'downtime_open','NOT EXISTS(SELECT 1 FROM gk_downtime WHERE work_order_id=? AND ended_on IS NULL)',work.id),stmt(env,"UPDATE gk_work_orders SET status='submitted',version=version+1,submitted_at=?,submitted_version=? WHERE id=?",now(),work.version,work.id))
+  statements.push(guard(env,'downtime_open','NOT EXISTS(SELECT 1 FROM gk_downtime WHERE work_order_id=? AND ended_on IS NULL)',work.id),
+   stmt(env,"UPDATE gk_work_orders SET status='submitted',version=version+1,submitted_at=?,submitted_version=? WHERE id=?",now(),work.version,work.id),
+   enqueueWorkEmail(env,'review_ready',work.id))
   events.push({trigger:'work.status_changed',entityType:'work',entityId:work.id});output.status='submitted'
  }
  if(a.type==='notify') {
