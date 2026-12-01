@@ -20,6 +20,7 @@ import { outcomeJourney } from './outcomes.mjs'
 import { agentOutcomePolicyJourney } from './agent-outcome-policy.mjs'
 import { agentRunJourney } from './agent-runs.mjs'
 import { intervalJourney } from './intervals.mjs'
+import { agentIntervalPolicyJourney } from './agent-interval-policy.mjs'
 import { conditionalWorkspaceJourney } from './intervals-browser.mjs'
 import { partCatalogJourney } from './part-catalog.mjs'
 // Gasket's first-release clauses (ACCEPTANCE.md GAS-01 to GAS-13), each through
@@ -64,7 +65,7 @@ const independent = new Map([
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
-  [outcomeJourney, 'reports'], [agentOutcomePolicyJourney, 'workspace'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
+  [outcomeJourney, 'reports'], [agentOutcomePolicyJourney, 'workspace'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentIntervalPolicyJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
 const shard = process.env.GASKET_FLOWS_SHARD ?? 'all'
@@ -2574,6 +2575,7 @@ try {
   await check('AGENT-009 granted, budgeted and revocable model runs', agentRunJourney)
 
   await check('AGENT-003 evidence-backed PM interval changes', intervalJourney)
+  await check('AGENT-003 company-policy PM interval approval', agentIntervalPolicyJourney)
   await check('ADMIN-011 conditional workspace save recovery', conditionalWorkspaceJourney)
 
   await check('AGENT-005 overdue work through verified closure', agentFollowUpJourney)

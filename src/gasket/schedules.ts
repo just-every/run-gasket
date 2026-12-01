@@ -154,7 +154,10 @@ export async function advanceStatements(env: Bindings, scheduleId: string, today
     nextDate = nextAllowed(nominal, policy, closed)
   }
   const nextMeter = schedule.meter_id && schedule.every_units ? addMeter(meterNowValue ?? schedule.next_due_meter ?? '0', schedule.every_units) : null
-  return [stmt(env, 'UPDATE gk_schedules SET nominal_date = ?, next_due_date = ?, next_due_meter = ?, revision = revision + 1 WHERE id = ?', nominal, nextDate, nextMeter, schedule.id)]
+  return [
+    guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_schedules WHERE id=? AND revision=?)', schedule.id, schedule.revision),
+    stmt(env, 'UPDATE gk_schedules SET nominal_date = ?, next_due_date = ?, next_due_meter = ?, revision = revision + 1 WHERE id = ?', nominal, nextDate, nextMeter, schedule.id),
+  ]
 }
 
 export async function scheduleList(env: Bindings, actor: Actor) {

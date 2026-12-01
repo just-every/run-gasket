@@ -23,10 +23,11 @@ const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge
 type Kind = typeof KINDS[number]
 // Merge proposals are additive: existing outcome foreign keys keep their original parent.
 const proposalTable = (kind: Kind) => kind === 'merge' ? 'gk_merge_proposals' : 'gk_proposals'
+// An agent-prepared or policy-held interval proposal uses the Agents decision door.
 const policyInterval = (id: string) => `(EXISTS(SELECT 1 FROM gk_audit a WHERE a.subject=${id}
   AND a.action='proposal.prepare' AND json_type(a.detail,'$.preparedBy.agent')='object')
-  OR EXISTS(SELECT 1 FROM agent_door_approvals a WHERE a.state IN ('pending','executing')
-    AND json_extract(a.saved,'$.tool')='gasket.proposals.apply_interval' AND json_extract(a.saved,'$.args.proposal')=${id}))`
+  OR EXISTS(SELECT 1 FROM agent_door_approvals a WHERE json_extract(a.saved,'$.tool')='gasket.proposals.apply_interval'
+    AND json_extract(a.saved,'$.args.proposal')=${id}))`
 
 const decisionAuthority = `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?
   AND m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead'
@@ -189,8 +190,13 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     return { id: proposal.id, status: 'rejected' }
   }
   insist(input.text('hash', { max: 64 }) === proposal.payload_hash, 'proposal_changed', 409)
-  if (proposal.kind === 'interval' && !agentContext()) {
-    insist(!(await one(env, `SELECT 1 WHERE ${policyInterval('?1')}`, proposal.id)), 'interval_policy_approval_required', 409)
+  const intervalApproval = proposal.kind === 'interval' && agentContext()
+  if (proposal.kind === 'interval') {
+    if (intervalApproval) {
+      insist(agentPolicyFence()?.disposition === 'approval' && intervalApproval.approvers.some(person => person.id === actor.id), 'independent_decision_required', 403)
+    } else {
+      insist(!(await one(env, `SELECT 1 FROM gk_proposals p WHERE p.id=? AND ${policyInterval('p.id')}`, proposal.id)), 'interval_policy_approval_required', 409)
+    }
   }
   const payload = JSON.parse(proposal.payload_json) as Record<string, string>
   const basis = await basisOf(env, proposal.kind, payload, actor)
@@ -206,8 +212,8 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     ...(proposal.kind === 'corrective' ? correctiveFence(env, proposal) : []),
     ...(proposal.kind === 'interval' ? [
       guard(env, 'proposal_changed', `EXISTS(SELECT 1 FROM gk_proposals WHERE id=? AND status='pending' AND kind='interval'
-        AND payload_hash=? AND payload_json=? AND basis_json=?)`, proposal.id, proposal.payload_hash, proposal.payload_json, proposal.basis_json),
-      ...(!agentContext() ? [guard(env, 'interval_policy_approval_required',
+        AND prepared_by=? AND payload_hash=? AND payload_json=? AND basis_json=?)`, proposal.id, proposal.prepared_by, proposal.payload_hash, proposal.payload_json, proposal.basis_json),
+      ...(!intervalApproval ? [guard(env, 'interval_policy_approval_required',
         `EXISTS(SELECT 1 FROM gk_proposals p WHERE p.id=? AND NOT ${policyInterval('p.id')})`, proposal.id)] : []),
     ] : []),
     guard(env, 'decision_authority_ended', decisionAuthority, actor.id),
@@ -248,7 +254,9 @@ export async function applyIntervalProposal(env: Bindings, actor: Actor, input: 
   if (policy.disposition !== 'approval') return { id: proposal.id, status: 'pending', result: null }
   for (const mark of ctx.approvers) {
     if (mark.id === proposal.prepared_by || !await one(env, `SELECT 1 WHERE ${decisionAuthority}`, mark.id)) continue
-    return decide(env, { ...actor, id: mark.id }, Input.of({ proposal: proposal.id, hash: proposal.payload_hash, decision: 'approve' }))
+    return decide(env, { ...actor, id: mark.id }, Input.of({
+      proposal: proposal.id, hash: proposal.payload_hash, decision: 'approve', note: 'Approved through company policy',
+    }))
   }
   insist(false, 'independent_decision_required', 403)
 }
@@ -303,8 +311,9 @@ export async function applyCorrectiveProposal(env: Bindings, actor: Actor, input
   return { id: proposal.id, status: 'approved', result: result.id }
 }
 
-export async function proposalList(env: Bindings, _actor: Actor) {
-  const rows = await all(env, `SELECT p.*, CASE WHEN p.kind='interval' THEN ${policyInterval('p.id')} ELSE 0 END AS policy_approval,
+export async function proposalList(env: Bindings, _actor: Actor, { includePolicyApproval = false } = {}) {
+  const policyColumn = includePolicyApproval ? `CASE WHEN p.kind='interval' THEN ${policyInterval('p.id')} ELSE 0 END AS policy_approval,` : ''
+  const rows = await all(env, `SELECT p.*, ${policyColumn}
     COALESCE((SELECT json_extract(a.detail,'$.preparedBy.label') FROM gk_audit a WHERE a.subject=p.id AND a.action='proposal.prepare' ORDER BY a.seq LIMIT 1),m.name) AS prepared_by_name, d.name AS decided_by_name FROM gk_all_proposals p LEFT JOIN gk_members m ON m.id = p.prepared_by LEFT JOIN gk_members d ON d.id = p.decided_by
     ORDER BY p.status = 'pending' DESC, p.prepared_at DESC LIMIT 200`)
   return Promise.all(rows.map(async row => ({ ...row, ...(row.kind === 'corrective' && row.status === 'approved' && !row.decided_by && row.decision_note === 'Applied under company policy' ? { status: 'applied' } : {}), ...(row.kind === 'reassign' ? { source: await sha256Hex(row.basis_json) } : {}), payload: JSON.parse(row.payload_json), basis: JSON.parse(row.basis_json), payload_json: undefined, basis_json: undefined })))

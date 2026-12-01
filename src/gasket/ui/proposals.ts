@@ -12,7 +12,7 @@ const KIND: Record<string, string> = { merge: 'Duplicate part merge', interval: 
 const LABELS: Record<string, string> = { source: 'Duplicate part', canonical: 'Keep as canonical part', reason: 'Merge reason', outcome: 'Outcome comparison', schedule: 'Schedule', from: 'Evidence from', to: 'Evidence through', peers: 'Peer assets', rollbackPlan: 'Rollback plan', rollbackOf: 'Original approval', workOrder: 'Work order', asset: 'Asset', checklist: 'Checklist', title: 'Title', everyDays: 'Every (days)', meter: 'Meter', everyUnits: 'Every (units)', firstDue: 'First due', firstDueMeter: 'First due at', assignee: 'Maintainer', description: 'Details', due: 'Due', part: 'Part', counted: 'Counted', note: 'Note' }
 
 export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
-  const rows = await proposalList(env, actor)
+  const rows = await proposalList(env, actor, { includePolicyApproval: true })
   // Show the records a proposal names by their business names; the ids stay in Details.
   const [registerNames, workNames, scheduleNames] = await Promise.all([
     all(env, `SELECT id, tag || ' ' || name AS label FROM gk_assets UNION ALL SELECT id, number || ' ' || name FROM gk_parts

@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 55 | 52 | 37 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 55 | 59 | 37 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1882,7 +1882,7 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 
 #### AGENT-003 — Propose evidence-backed PM interval changes
 
-Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012 · Rules D-2
+Core · push-further · **done** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012 · Rules D-2
 
 **Requirement.** The agent compares failures, readings, completed/late PMs, actual costs, downtime and operating exposure to propose interval changes with a cohort comparison, uncertainty and expected effect. It preserves OEM/legal/site minima as hard constraints and binds each proposed maintenance-standard change to its exact version and rollback plan. The change carries commitment; the company policy decides execution, including a reliability lead’s approval under the held policy. The maintenance rules and calculations are specified in [Maintenance semantics](docs/maintenance-semantics.md#agent-003).
 
@@ -1890,8 +1890,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 1. Give comparable assets different failure histories and OEM minimum intervals, inspect a cited proposed change and expected trade-off, reject an unsupported extension and under the held company policy approve a constrained revision.
 2. Change the source history and verify stale approval is refused.
 
-**Evidence.** `tests/gasket/intervals.mjs` — "intervalJourney"
-**Gap.** A public-door journey computing commitment and executing a standard change under company policy is missing. The cited journeys show fixed independent proposal gate, cohorts, constraints, stale-source refusal and rollback.
+**Evidence.** `tests/gasket/intervals.mjs` — "intervalJourney": cited cohort and trade-off, hard bounds, unsupported extension, changed source and rollback. `tests/gasket/agent-interval-policy.mjs` — "agentIntervalPolicyJourney": public MCP and native approval page and API prove commitment classification, independent lead approval of the exact saved proposal and evidence, blocked policy and stale-source refusal, one retained change, preserved issued work and revised future calendar and counter cadence. Both journeys run in Verify.
+**Gap.** None.
 
 #### AGENT-004 — Measure whether reliability actually improves
 
@@ -2019,7 +2019,7 @@ Agent surface · target · **partial** · From new · Cites BASE-AGENT-006, BASE
 4. Inspect usage-priced model cost separately from provider invoices, and an unknown charge as a reservation.
 
 **Evidence.** `agent-surface.json`; `src/gasket/agent-door`; `tests/gasket/agent-native-journey.mjs`; 30 October 2026 normal GASKET_VERIFY_SHARD=foundation pnpm exec rer verify --non-interactive on rer 0.2.91 with Base 2135c394939f4a737adabdc8003b0e667b31ac5a: 1,376/1,376 BASE-AGENT points and native specialist journey, exit 0; native product probe at 1440 and 390; `tests/gasket/agent-procedure-revisions.mjs` — "Revision-bound procedure amendments": public MCP allowing and held policies, native target and source attribution, bound instructions, immutable earlier revisions, issued-work pins, stale-source and changed-content refusal, current authority, Pause, consent and completed replay; loaded by `tests/gasket/agent-native-journey.mjs` in required foundation verification
-**Gap.** First immutable procedure publication is commitment; purchasing/money and the complete bound-revision/value decision journeys remain unimplemented.  The added procedure-amendment proof is limited to existing primary-site step instructions and does not close that full-clause gap. Purchasing and valued-stock money adapters, cost-policy changes, purchase offers carrying both money and commitment under both company policies, maintenance sign-off, interval-standard and qualification-exception decisions, model-cost and provider-invoice reconciliation, and unknown-charge reservations remain unproved. Operational additional-site scope, broader delegation, provider and account qualification, native, offline and device qualification and shared Base changes remain omitted. ADMIN-002 custody approval and the existing Base hold remain unchanged.
+**Gap.** First immutable procedure publication is commitment; purchasing/money and the complete bound-revision/value decision journeys remain unimplemented.  The added procedure-amendment proof is limited to existing primary-site step instructions and does not close that full-clause gap. Purchasing and valued-stock money adapters, cost-policy changes, purchase offers carrying both money and commitment under both company policies, maintenance sign-off and qualification-exception decisions, model-cost and provider-invoice reconciliation, and unknown-charge reservations remain unproved. Operational additional-site scope, broader delegation, provider and account qualification, native, offline and device qualification and shared Base changes remain omitted. ADMIN-002 custody approval and the existing Base hold remain unchanged.
 
 #### SURFACE-004 — Authority, custody and operating-service classes
 

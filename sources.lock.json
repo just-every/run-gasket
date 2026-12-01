@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "872f392536d1af284f99d84aa6ba49c79605626fe6aa67ce1fe0ba64ba36fb0f",
+      "sha256": "6a64fb09b2724e3037929408798704479f16edf81b179352e1500d808d14aaac",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "41dfda66522c3c2ca521e74fd95c40a2aa21bb7fcad4e9ea14fad59bb5d1e816",
+      "sha256": "2ed819bdb596d3b3d647e17f9e0bee343aadc69029b026c972d79770d9e90d33",
       "executable": false
     },
     "DEMO.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "66591ebf19b6197fd706cc964c3a5892cf3983b30f370658801e8ec5a41ce47c",
+      "sha256": "d0a3ea9152687c0f33075e43a69c91652eee3a997fb76b0edbddba41a8afe248",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/maintenance-semantics.md": {
-      "sha256": "3566aabb637a1b636090cbe47d3149539dd5fa46e37beaa720160b5c687a5c8f",
+      "sha256": "69073e5199b9969cbfa624f47e83e4bda9dc28928951e56df2965f3fb96ce1c4",
       "executable": false
     },
     "docs/migration-sources.md": {
@@ -1459,6 +1459,10 @@
       "sha256": "bd891b9c7f638a053e2de1db41f61dd14317094222dbc95494670baa83dd3dde",
       "executable": false
     },
+    "src/gasket/agent-door/intervals.ts": {
+      "sha256": "e2c712288a55a6ed8d9803d87b808b6b12e1bfd995051d64a91c6a1716c61eaa",
+      "executable": false
+    },
     "src/gasket/agent-door/native.ts": {
       "sha256": "c9d965c0a9c1818887fd394f78ebef13b094762f98487829239ded8f80cabf52",
       "executable": false
@@ -1900,7 +1904,7 @@
       "executable": false
     },
     "src/gasket/proposals.ts": {
-      "sha256": "7dcdf9654dca1f85bdd8274300ca524510f137a4b47d8658514097003dd52960",
+      "sha256": "fd272b75c92bfc199aeac6ddd89270e907e051dcdf896dbb65a8f6fde691b071",
       "executable": false
     },
     "src/gasket/purchase-authority.ts": {
@@ -2076,7 +2080,7 @@
       "executable": false
     },
     "src/gasket/schedules.ts": {
-      "sha256": "48446a55161432e2ae4f0141c778a0230ab0c453e2608d15c8838668b8d520da",
+      "sha256": "59a8525a9c01195357017b7429aae12e2364f82a455fb683f514f6c4bdac008d",
       "executable": false
     },
     "src/gasket/search.ts": {
@@ -2316,7 +2320,7 @@
       "executable": false
     },
     "src/gasket/ui/proposals.ts": {
-      "sha256": "1a17142a2cc368ee3b09698d8bc312e874e9f27b1f1f12aa456eb29bef9709fb",
+      "sha256": "e953835f5fbf00abfb6f66ac5c8569b51c5dcc37fdbeb9ae95168bd50378b676",
       "executable": false
     },
     "src/gasket/ui/purchase-approval.ts": {
@@ -4787,6 +4791,10 @@
       "sha256": "bb2c81baf53b6be1342ffb4f0b59759348c6aa24d1aea8cdd95f36ec1ad57414",
       "executable": false
     },
+    "tests/gasket/agent-interval-policy.mjs": {
+      "sha256": "392e028fbebcfae0dbae9231ee91474cc153b30ebb8063ef639e1602f9d8e23d",
+      "executable": false
+    },
     "tests/gasket/agent-native-journey.mjs": {
       "sha256": "f612df518dddffa5554044e50580f6398feb6f5071e735fa0aebca2cfb691808",
       "executable": false
@@ -4860,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "ec8f42b2eff020ab06255ba44d0da4c08a174f7dd31b84376ca4e198ecf156e0",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {

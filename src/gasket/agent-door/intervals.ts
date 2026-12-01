@@ -18,7 +18,7 @@ export function intervalTools(env: Bindings): ToolDefinition[] {
     inputSchema: object({ proposal: { ...text, maxLength: 100 }, hash: { ...text, pattern: '^[a-f0-9]{64}$' } }),
     outputSchema: object({ id: text, status: { type: 'string', enum: ['pending', 'approved'] }, result: { type: ['string', 'null'] } }),
     async classify(args, ctx, completed) {
-      await resolve(args, ctx, !completed)
+      await resolve(args, ctx, !completed && !ctx.approvers.length)
       return [{ class: 'commitment', facts: { measure: 0, currency: 'USD', counterparty: 'internal' } }]
     },
     async target(args, ctx) {
@@ -26,7 +26,7 @@ export function intervalTools(env: Bindings): ToolDefinition[] {
       return { kind: 'schedule', id: basis.schedule.id }
     },
     async summary(args, ctx) {
-      const { proposal, payload, basis } = await resolve(args, ctx)
+      const { proposal, payload, basis } = await resolve(args, ctx, Boolean(ctx.approvers.length))
       const { schedule, change, citations } = basis
       const cadence = (days: number | null, units: string | null) =>
         [days === null ? null : `every ${days} days`, units === null ? null : `every ${units} meter units`].filter(Boolean).join(' / ')
