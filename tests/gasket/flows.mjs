@@ -6,6 +6,7 @@ import { privateFileLinksJourney } from './private-file-links.mjs'
 import { siteAccessJourney } from './site-access.mjs'
 import { reportSchedulesJourney } from './report-schedules.mjs'
 import { genericMigrationJourney } from './generic-migration.mjs'
+import { upkeepMigrationJourney } from './upkeep-migration.mjs'
 import { apiJourney } from './api.mjs'
 import { safetyJourney } from './safety.mjs'
 import { qualificationPlanningJourney, calendarPlanningJourney } from './planning.mjs'
@@ -58,7 +59,7 @@ const independent = new Map([
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
-  [requiredMigrationJourney,'inventory-1'],
+  [requiredMigrationJourney,'inventory-1'], [upkeepMigrationJourney, 'inventory-3'],
   [safetyJourney,'inventory-3'],
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
@@ -2583,6 +2584,7 @@ try {
   await check('REPORT-009 definitions and data quality', async () => { await metricsJourney(h, cookie, ids) })
 
   await check('Weekly report delivery and recipient authorization', reportSchedulesJourney)
+  await check('MIG-003 UpKeep file move-in', upkeepMigrationJourney)
   await check('2,000-row spreadsheet migration and source reconciliation', requiredMigrationJourney)
   await check('REPORT-010 work PDF and bulk ZIP', workPdfJourney)
   let laborContext

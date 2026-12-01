@@ -1,6 +1,7 @@
-// Move in from MaintainX: upload, dry run, apply, and the journal with undo.
+// Move-in uploads and journals. UpKeep shares the reviewed spreadsheet flow.
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
+import { all } from '../core'
 import { showInstant } from '../dates'
 import type { Input } from '../input'
 import { importJobs, previewImport } from '../movein/maintainx'
@@ -13,6 +14,16 @@ const STATE: Record<string, string> = { completed: 'Completed', undone: 'Undone'
 
 export async function moveInPage(env: Bindings, actor: Actor, url: URL) {
   const jobs = await importJobs(env, actor)
+  const checklists = await all(env, 'SELECT id,name FROM gk_checklists ORDER BY name,id')
+  const upkeep = card('Upload UpKeep exports', h`<p>Import assets first, then work orders and calendar PMs. Upload one CSV or XLSX export at a time. PMs stay paused for cutover.</p>
+    <form method="post" action="/app/move-in/spreadsheet-preview" enctype="multipart/form-data" class="gk-form">
+      ${hidden('provider', 'upkeep')}
+      ${select('UpKeep records in this file', 'entity', [{ value: 'assets', label: 'Assets' }, { value: 'work', label: 'Open and completed work orders' }, { value: 'pms', label: 'Calendar PM schedules' }], 'assets')}
+      ${fileField('UpKeep export', 'spreadsheet', { required: true, accept: '.csv,.xlsx' })}
+      ${select('Slash date order', 'dateFormat', [{ value: 'MDY', label: 'Month first' }, { value: 'DMY', label: 'Day first' }], 'MDY')}
+      ${select('Default checklist for PMs without one', 'defaultChecklist', checklists.map(c => ({ value: c.id, label: c.name })), '', { required: false, blank: 'Choose as needed in preview' })}
+      <div class="gk-actions"><button type="submit">Preview UpKeep export</button></div>
+    </form>`, { id: 'upkeep' })
   const upload = card('Upload MaintainX exports', h`<form method="post" action="/app/move-in/preview" enctype="multipart/form-data" class="gk-form">
     ${fileField('Asset export (CSV)', 'assets', { required: true, accept: '.csv', hint: 'Reporting → Export Data → Assets, all columns.' })}
     ${fileField('Part export (CSV)', 'parts', { accept: '.csv', hint: 'Optional. Reporting → Export Data → Parts.' })}
@@ -22,7 +33,7 @@ export async function moveInPage(env: Bindings, actor: Actor, url: URL) {
     <div class="gk-actions"><button type="submit">Dry run</button></div></form><p class="gk-hint">A dry run reads the files and writes nothing.</p>`, { id: 'upload' })
   const journal = card('Move-in journal', jobs.length ? table(['Applied', 'State'], jobs.map(job => [h`${showInstant(job.appliedAt, actor.zone)}<span class="gk-sub">${job.by ?? '—'} · ${showNumber(job.effects)} record${job.effects === 1 ? '' : 's'}</span>`,
     h`${tag(STATE[job.state] ?? job.state)}${job.state === 'completed' ? (job.blockers.length ? h`<span class="gk-sub">Undo blocked: ${job.blockers.length} record(s) were edited or built on since</span>` : form('import.job', '/app/move-in', h`${hidden('job', job.id)}${hidden('action', 'undo')}`, 'Undo this move-in', { secondary: true, layout: 'gk-inline' })) : ''}`]), 'Move-ins', { wrap: [1] }) : h`<p class="gk-muted">Nothing moved in yet.</p>`, { id: 'journal' })
-  return page(env, 'Move in', actor, h`<h1>Move in</h1><p class="gk-lede">Review a spreadsheet or MaintainX export before anything is written. Undo remains available until records are edited or built on.</p>${await genericUpload(env,actor)}<div class="gk-columns"><div class="gk-col-main">${upload}</div><div class="gk-col-side">${journal}</div></div>`, { url })
+  return page(env, 'Move in', actor, h`<h1>Move in</h1><p class="gk-lede">Review a spreadsheet, UpKeep export or MaintainX export before applying it. Undo remains available until records are edited or built on.</p>${upkeep}${await genericUpload(env,actor)}<div class="gk-columns"><div class="gk-col-main">${upload}</div><div class="gk-col-side">${journal}</div></div>`, { url })
 }
 
 export async function previewPage(env: Bindings, actor: Actor, input: Input, url: URL) {

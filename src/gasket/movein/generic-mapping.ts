@@ -32,7 +32,7 @@ function reference(text:string,rows:Row[],keys:string[],explicit:Record<string,s
   insist(matches.length===1,`Unknown or ambiguous ${label}: ${text}`)
   return matches[0]
 }
-export function mapWorkRow(cells:Record<string,string>,context:MappingContext):{kind:'open'|'history';native:Record<string,Json>;customValues:Record<string,Json>} {
+export function mapWorkRow(cells:Record<string,string>,context:MappingContext,sourceSystem:'Spreadsheet'|'UpKeep'='Spreadsheet'):{kind:'open'|'history';native:Record<string,Json>;customValues:Record<string,Json>} {
   const header=Object.keys(cells),read=columns(header),values=Object.values(cells),get=(key:string)=>read.get(values,key)
   const {actor,order}=context,history=/^(completed|closed|done)$/i.test(get('Status'))
   insist(history||/^(open|in_progress)$/i.test(get('Status')),'Status must be open, in_progress or completed')
@@ -60,7 +60,7 @@ export function mapWorkRow(cells:Record<string,string>,context:MappingContext):{
     insist(completed&&completed<=localNow(actor.zone),'A valid nonfuture completion is required')
     const costs:Record<string,Json>={}
     for(const [key,column]of [['partsCents','Parts cost USD'],['laborCents','Labor cost USD'],['otherCents','Other cost USD']]){const amount=cents(get(column));insist(amount!==undefined,`Invalid USD amount: ${column}`);costs[key]=amount}
-    return {kind:'history',customValues:{},native:{asset:asset!.id,sourceRef:get('Source ID'),title,kind:type,description:get('Description')||null,completedOn:completed,completedBy:get('Completed by')||null,assignedTo:get('Assignee')||null,categories:null,recurrence:null,failureMode:null,...costs,sourceSystem:'Spreadsheet',details:{customValues:fields,team:get('Team')||null,consumption:get('Historical consumption')||null}}}
+    return {kind:'history',customValues:{},native:{asset:asset!.id,sourceRef:get('Source ID'),title,kind:type,description:get('Description')||null,completedOn:completed,completedBy:get('Completed by')||null,assignedTo:get('Assignee')||null,categories:sourceSystem==='UpKeep'?get('Category')||null:null,recurrence:null,failureMode:null,...costs,sourceSystem,details:{customValues:fields,team:get('Team')||null,consumption:get('Historical consumption')||null}}}
   }
   const assignee=reference(get('Assignee'),context.members,['id','email','name'],context.userMapping,'assignee')
   const team=reference(get('Team'),context.teams,['id','name'],context.teamMapping,'team')

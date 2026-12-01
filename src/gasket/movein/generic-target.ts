@@ -9,7 +9,7 @@ async function custom(db: D1Database, kind: string, id: string) {
     : kind === 'open' ? (await db.prepare('SELECT field_id,value,1 AS revision FROM gk_work_field_values WHERE work_order_id=? ORDER BY field_id').bind(id).all<any>()).results : []
   return { values: Object.fromEntries(rows.map(r=>[r.field_id,type ? JSON.parse(r.value) : r.value])), changed: rows.some(r=>r.revision!==1) }
 }
-export function genericTargets(importer: string): D1TargetAdapter {
+export function genericTargets(importer: string, provider: 'spreadsheet' | 'upkeep' = 'spreadsheet'): D1TargetAdapter {
   return {
     async read(db,destination,kind,id) {
       const row = await db.prepare('SELECT * FROM gk_spreadsheet_rows WHERE id=? AND kind=?').bind(id,kind).first<any>()
@@ -31,7 +31,7 @@ export function genericTargets(importer: string): D1TargetAdapter {
     },
     write(row) {
       const v=row.value as any,id=row.targetId,kind=row.targetKind,type=entity(kind),at=now()
-      const writes=[...nativeWrite(kind,id,v.native,row.revision),sql('INSERT INTO gk_spreadsheet_rows(id,kind,source_id,source_json,import_revision) VALUES(?,?,?,?,?)',id,kind,v.sourceId,JSON.stringify(v.source),row.revision)]
+      const writes=[...nativeWrite(kind,id,v.native,row.revision,provider),sql('INSERT INTO gk_spreadsheet_rows(id,kind,source_id,source_json,import_revision) VALUES(?,?,?,?,?)',id,kind,v.sourceId,JSON.stringify(v.source),row.revision)]
       if(type)writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'custom_field_changed',NOT EXISTS(SELECT 1 FROM gk_custom_fields f WHERE f.entity_type=? AND f.retired=0 AND f.required=1 AND (f.scope!='category' OR f.category=? COLLATE NOCASE) AND NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE e.key=f.id))`,type,v.native.category??null,JSON.stringify(v.customValues)))
       for(const [field,value]of Object.entries(v.customValues)) {
         if(type)writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'custom_field_changed',EXISTS(SELECT 1 FROM gk_custom_fields WHERE id=? AND entity_type=? AND retired=0 AND (scope!='category' OR category=? COLLATE NOCASE))`,field,type,v.native.category??null),sql('INSERT INTO gk_custom_values(entity_type,entity_id,field_id,value,revision,changed_by,changed_at) VALUES(?,?,?,?,1,?,?)',type,id,field,JSON.stringify(value),importer,at),sql('INSERT INTO gk_custom_history(entity_type,entity_id,field_id,value,revision,changed_by,changed_at) VALUES(?,?,?,?,1,?,?)',type,id,field,JSON.stringify(value),importer,at))
