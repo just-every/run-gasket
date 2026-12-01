@@ -241,6 +241,9 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
 
 async function pageResponse(env: Bindings, actor: Actor, request: Request, url: URL): Promise<Response> {
   const path = url.pathname
+  if (request.method === 'POST' && path === '/app/move-in/limble/preview') {
+    return limblePreviewPage(env, actor, await Input.from(request), url)
+  }
   const receiptId = path.match(/^\/app\/save-receipts\/([a-f0-9-]{36})$/i)?.[1]
   if (receiptId && request.method === 'GET') {
     const receipt = await readSave(env, actor, receiptId)
@@ -248,7 +251,6 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     return page(env, 'Save receipt', actor, h`<h1>Save receipt</h1><p role="status">${saveMessage(receipt)}</p><p>Action: ${receipt.action}</p><p><a href="${receipt.destination || '/app'}">Inspect saved records</a></p>`, { url })
   }
   if (request.method === 'POST') {
-    if (path === '/app/move-in/limble/preview') return limblePreviewPage(env, actor, await Input.from(request), url)
     const previews: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
       '/app/parts/catalog-preview': { name: 'catalog.review', run: (bindings,member,input) => catalogPreviewPage(bindings,member,input,url) },
       '/app/move-in/preview': { name: 'movein.review', run: (bindings,member,input) => previewPage(bindings,member,input,url) },

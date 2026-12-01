@@ -11,9 +11,9 @@ export { limbleOriginal }
 const PATH = '/app/move-in/limble'
 
 function upload(defaultLocation = '') {
-  return card('Upload the asset list', h`<form method="post" action="${PATH}/preview" enctype="multipart/form-data" class="gk-form">
+  return card('Upload the asset list', h`<form method="post" action="${PATH}/preview" enctype="multipart/form-data" class="gk-form" data-gk-preview>
     ${hidden('returnTo', PATH)}
-    ${fileField('Limble asset list', 'assets', { required: true, accept: '.csv,.xlsx', hint: 'In Limble, open Manage Assets → Bulk Actions → Update and download List of Assets.' })}
+    ${fileField('Limble asset list', 'assets', { required: true, accept: '.csv,.xlsx', hint: 'In Limble, open Manage Assets → Bulk Actions → Update Assets and download List of Assets.' })}
     ${field('Default location', 'defaultLocation', { value: defaultLocation, required: false, attrs: 'maxlength="160"', hint: 'Used for rows without a Location column value.' })}
     <div class="gk-actions"><button type="submit">Preview Limble assets</button></div>
   </form>`, { id: 'limble' })

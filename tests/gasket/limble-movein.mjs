@@ -125,8 +125,8 @@ export async function limbleMoveInJourney() {
       assert.equal((await company.api('assets', owner)).length, 13)
       const blockedPage = await company.raw(pagePath, { cookie: lead })
       assert.equal(blockedPage.status, 200)
-      const journal = (await blockedPage.text()).split('Limble journal').at(-1)
-      assert.match(journal, /LIM-740211[^<]*Later Gasket records depend on this asset/)
+      const journal = (await blockedPage.text()).split('Limble journal').at(-1).replace(/<[^>]*>/g, '')
+      assert.match(journal, /LIM-740211: Later Gasket records depend on this asset/)
 
       assert.equal((await company.api('limble.job', owner, { job: laterJob.job, action: 'undo' })).state, 'undone')
       assert.equal((await company.api('assets', owner)).length, 12)
