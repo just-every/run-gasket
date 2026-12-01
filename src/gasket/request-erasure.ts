@@ -42,7 +42,7 @@ export async function eraseRequest(env: Bindings, actor: Actor, input: Input) {
       stmt(env, "UPDATE gk_work_orders SET title='Erased operator fault',description=NULL WHERE id=? AND EXISTS(SELECT 1 FROM gk_requests WHERE id=? AND status='converted')", r.work_order_id, id),
       stmt(env, "UPDATE gk_audit SET detail='{}' WHERE subject=? AND action='workorder.create' AND EXISTS(SELECT 1 FROM gk_requests WHERE id=? AND status='converted')", r.work_order_id, id),
     ] : []),
-    stmt(env, "UPDATE gk_requests SET description='',contact='',requester_id=NULL,assignee_id=NULL,team_id=NULL,answers_json='{}',form_json='[]',status='declined',erased_at=?,version=version+1 WHERE id=?", now(), id),
+    stmt(env, "UPDATE gk_requests SET description='',contact='',requester_id=NULL,escalation_assignee_id=NULL,escalation_team_id=NULL,answers_json='{}',form_json='[]',status='declined',erased_at=?,version=version+1 WHERE id=?", now(), id),
   ], { actor: actor.id, action: 'request.erase', subject: id, detail: { erased: true } })
   return { id, result }
 }

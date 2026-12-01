@@ -584,7 +584,7 @@ CT policy ruling, 27 October 2026: APPROVE WITH RIDERS owner-only custody of pla
 
 *Tier:* Core · *Cites:* BASE-ROLE-001
 
-**Requirement.** Leads can route an overdue request to an assigned triager and an existing maintenance team. The chase job sends a linked in-app notice once per overdue clock to each recipient with current triage access at that site. Revocation hides the notice and blocks its triage link. Requester groups and additional operational sites are inherited from ADMIN-004 and ADMIN-002. Unauthorized recipients receive no request data.
+**Requirement.** Leads can route an overdue request to an assigned triager and an existing maintenance team. Escalation routing preserves any standing-rule assignment. Requests without an explicit escalation route follow their saved response policy. The chase job sends a linked in-app notice once per overdue clock to each recipient with current triage access at that site. Revocation hides the notice and blocks its triage link. Requesters retain access to their own reports under REQ-004. Requester groups and additional operational sites are inherited from ADMIN-004 and ADMIN-002. Unauthorized recipients receive no request data.
 
 **Acceptance.**
 1. Route an overdue request to assigned staff and an authorized group; inspect the named escalation and its retained request link.
@@ -1912,7 +1912,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `REQ-005` | Response targets and escalation | target | done | `tests/gasket/requests.mjs` — "requestResponseJourney" |  |
 | `REQ-006` | Email and Google Forms intake | target | missing |  | No maintenance inbound email or Google Forms connector. |
 | `REQ-007` | Request reporting and operator adoption | target | done | `tests/gasket/requests.mjs` — "requestReportJourney" |  |
-| `REQ-008` | Escalation to assigned staff and groups | target | partial | `tests/gasket/requests.mjs` — "requestEscalationJourney": leads route overdue requests from the request page; scheduler retries preserve one linked notice per eligible recipient; role revocation hides notices and closes the request doors. | Assigned-triager and maintenance-team routing is covered at the operational site. Requester groups and additional operational sites remain with ADMIN-004 and ADMIN-002. |
+| `REQ-008` | Escalation to assigned staff and groups | target | partial | `tests/gasket/requests.mjs` — "requestEscalationJourney": leads route overdue requests without overwriting standing assignments; scheduler retries preserve one linked notice per eligible recipient and clock; revocation hides notices and denies their triage links; installation export and import retain routing and notice records. | Assigned-triager and maintenance-team routing is covered at the operational site. Requester groups and additional operational sites remain with ADMIN-004 and ADMIN-002. |
 | `PLAN-001` | Priority, lifecycle and reusable work templates | target | done | `tests/gasket/flows.mjs` — "PLAN-001 work priority and reusable templates" |  |
 | `PLAN-002` | Teams, trades and accountable assignments | target | done | `tests/gasket/flows.mjs` — "PLAN-002 teams, trades and accountable assignments" |  |
 | `PLAN-003` | Calendar and workload scheduling | target | done | `tests/gasket/planning.mjs` — "calendarPlanningJourney" |  |

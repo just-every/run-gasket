@@ -18,6 +18,7 @@ const eligibleTriagers = `SELECT m.id,m.name FROM gk_members m JOIN oa_operators
 const activeTriager = `${eligibleTriagers} AND m.id=?`
 const clockKinds = ['acknowledgment','resolution'] as const
 const decisions = ['assess','ask_details','approve','decline','abandon','duplicate']
+export const requestEscalationLink = (id: string) => `/app/requests/${id}/triage`
 export async function responsePolicy(env:Bindings,actor:Actor,input:Input) {
   triager(actor)
   const urgency=input.text('urgency'),afterHours=input.text('afterHours')
@@ -112,7 +113,7 @@ export async function routeRequestEscalation(env: Bindings, actor: Actor, input:
       AND NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=r.work_order_id AND w.closed_at IS NOT NULL))`, id, version, clock.revision),
     guard(env, 'request_triage_access_changed', `EXISTS(${activeTriager}) AND EXISTS(${activeTriager})`, actor.id, assignee),
     guard(env, 'team_not_found', 'EXISTS(SELECT 1 FROM gk_teams WHERE id=?)', team),
-    stmt(env, 'UPDATE gk_requests SET assignee_id=?,team_id=?,version=version+1 WHERE id=?', assignee, team, id),
+    stmt(env, 'UPDATE gk_requests SET escalation_assignee_id=?,escalation_team_id=?,version=version+1 WHERE id=?', assignee, team, id),
   ], {actor:actor.id,action:'request.route',subject:id,detail:{assignee,team}})
   return {id}
 }
@@ -128,15 +129,15 @@ export async function runRequestEscalations(env: Bindings) {
       // Read the route and all recipient permissions at the point the job writes.
       await commit(env, [
         stmt(env, `INSERT INTO gk_request_escalations(request_id,kind,recipient_id,owner_id,created_at,automation_job_id,automation_rule_revision,team_id)
-          SELECT r.id,?,recipient.id,?,?,?,?,r.team_id
+          SELECT r.id,?,recipient.id,?,?,?,?,r.escalation_team_id
           FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id
           CROSS JOIN (${eligibleTriagers}) recipient
           WHERE r.id=? AND r.version=? AND r.erased_at IS NULL AND c.revision=?
             AND EXISTS(${activeTriager})
             AND (?='acknowledgment' OR NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=r.work_order_id AND w.closed_at IS NOT NULL))
-            AND (recipient.id=r.assignee_id
-              OR EXISTS(SELECT 1 FROM gk_team_members tm WHERE tm.team_id=r.team_id AND tm.member_id=recipient.id)
-              OR (r.assignee_id IS NULL AND r.team_id IS NULL AND recipient.id=?))
+            AND (recipient.id=r.escalation_assignee_id
+              OR EXISTS(SELECT 1 FROM gk_team_members tm WHERE tm.team_id=r.escalation_team_id AND tm.member_id=recipient.id)
+              OR (r.escalation_assignee_id IS NULL AND r.escalation_team_id IS NULL AND recipient.id=?))
           ON CONFLICT(request_id,kind,recipient_id) DO NOTHING`,
           kind, owner, now(), authority.job, authority.revision, request.id, request.version, clock.revision, owner, kind, escalation),
         stmt(env, `INSERT INTO gk_audit(at,actor,action,subject,detail)
@@ -160,5 +161,5 @@ export async function responseNotices(env: Bindings, actor: Actor) {
     ORDER BY e.created_at DESC,r.number,e.kind`, actor.id, actor.id)
 }
 export async function responseInputs(env:Bindings) {
-  return {requests:await all(env,`SELECT r.id,r.status,r.created_at,r.work_order_id,r.assignee_id,r.team_id,w.closed_at,c.revision,c.policy_json FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.erased_at IS NULL`),events:await all(env,'SELECT request_id,kind,at FROM gk_request_events'),pauses:await all(env,'SELECT request_id,revision,kind,at FROM gk_request_clock_events')}
+  return {requests:await all(env,`SELECT r.id,r.status,r.created_at,r.work_order_id,r.escalation_assignee_id,r.escalation_team_id,w.closed_at,c.revision,c.policy_json FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.erased_at IS NULL`),events:await all(env,'SELECT request_id,kind,at FROM gk_request_events'),pauses:await all(env,'SELECT request_id,revision,kind,at FROM gk_request_clock_events')}
 }

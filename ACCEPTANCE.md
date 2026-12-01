@@ -682,13 +682,13 @@ Core · target · **done**
 
 Core · target · **partial** · Cites BASE-ROLE-001
 
-**Requirement.** Leads can route an overdue request to an assigned triager and an existing maintenance team. The chase job sends a linked in-app notice once per overdue clock to each recipient with current triage access at that site. Revocation hides the notice and blocks its triage link. Requester groups and additional operational sites are inherited from ADMIN-004 and ADMIN-002. Unauthorized recipients receive no request data.
+**Requirement.** Leads can route an overdue request to an assigned triager and an existing maintenance team. Escalation routing preserves any standing-rule assignment. Requests without an explicit escalation route follow their saved response policy. The chase job sends a linked in-app notice once per overdue clock to each recipient with current triage access at that site. Revocation hides the notice and blocks its triage link. Requesters retain access to their own reports under REQ-004. Requester groups and additional operational sites are inherited from ADMIN-004 and ADMIN-002. Unauthorized recipients receive no request data.
 
 **Acceptance.**
 1. Route an overdue request to assigned staff and an authorized group; inspect the named escalation and its retained request link.
 2. Remove a recipient’s triage or site access and retry; inspect refusal with no request data exposed.
 
-**Evidence.** `tests/gasket/requests.mjs` — "requestEscalationJourney": leads route overdue requests from the request page; scheduler retries preserve one linked notice per eligible recipient; role revocation hides notices and closes the request doors.
+**Evidence.** `tests/gasket/requests.mjs` — "requestEscalationJourney": leads route overdue requests without overwriting standing assignments; scheduler retries preserve one linked notice per eligible recipient and clock; revocation hides notices and denies their triage links; installation export and import retain routing and notice records.
 **Gap.** Assigned-triager and maintenance-team routing is covered at the operational site. Requester groups and additional operational sites remain with ADMIN-004 and ADMIN-002.
 
 ### Work planning and coordination

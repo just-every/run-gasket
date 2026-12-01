@@ -352,6 +352,7 @@ const pages: Record<string, Page> = {
   requestReport:(env,actor,url)=>requestReportPage(env,actor,url),
   requestReportCsv:async (env,actor,url)=>new Response(await requestReportCsv(env,actor,url),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="requests.csv"','cache-control':'private, no-store','x-content-type-options':'nosniff'}}),
   requestPortals:(env,actor,url)=>requestSettingsPage(env,actor,url), requests:(env,actor,url)=>requestsPage(env,actor,url), request:(env,actor,url,id)=>requestPage(env,actor,url,id), requestFile:(env,actor,_url,id)=>requestFile(env,actor,id),
+  requestTriage:guarded(actor => can(actor, 'work.assign'), requestPage),
   partMerge:(env,actor,url)=>partMergePage(env,actor,url),
   partPhoto:(env,actor,_url,id)=>partPhoto(env,actor,id),
   vendorFollowUp: (env,actor,url) => vendorFollowUpPage(env,actor,url),

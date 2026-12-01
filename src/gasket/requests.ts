@@ -80,12 +80,17 @@ export async function requestQueue(env:Bindings,actor:Actor,url:URL) {
     ORDER BY CASE r.impact WHEN 'stopped' THEN 0 WHEN 'reduced' THEN 1 ELSE 2 END,CASE r.urgency WHEN 'emergency' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,r.created_at,r.number`,impact,impact,status,status,urgency,urgency,criticality,criticality,target,target)
 }
 export async function requestDetail(env:Bindings,actor:Actor,id:string) {
-  const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,(SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id WHERE r.id=?`,id)
+  const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,
+    (SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,
+    (SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person,
+    (SELECT name FROM gk_teams WHERE id=r.escalation_team_id) AS escalation_team,
+    (SELECT name FROM gk_members WHERE id=r.escalation_assignee_id) AS escalation_assignee
+    FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id WHERE r.id=?`,id)
   insist(row,'request_not_found',404)
   const lead=can(actor,'work.assign')
   insist(lead || row.requester_id===actor.id,'forbidden',403)
   const {submission_key:_,fingerprint:__,...safe}=row
-  if(!lead) for(const key of ['assignee_id','team_id','routed_person','routed_team'])delete safe[key]
+  if(!lead) for(const key of ['escalation_assignee_id','escalation_team_id','escalation_assignee','escalation_team'])delete safe[key]
   return {...safe,answers:JSON.parse(row.answers_json),form:JSON.parse(row.form_json),
     files:await all(env,'SELECT id,field_key,filename,media_type,size,sha256 FROM gk_request_files WHERE request_id=? ORDER BY id',id),
     timeline:await all(env,'SELECT e.kind,e.text,e.at,m.name AS actor FROM gk_request_events e LEFT JOIN gk_members m ON m.id=e.actor WHERE request_id=? ORDER BY seq',id),

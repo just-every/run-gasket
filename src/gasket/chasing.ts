@@ -17,7 +17,7 @@ import { all, commit, insist, newId, now, one, stmt, type Row } from './core'
 import { NOTICE_UNREAD, noticeLink } from './comments'
 import { addDays, daysBetween, isDate } from './dates'
 import type { Input } from './input'
-import { responseNotices } from './request-response'
+import { requestEscalationLink, responseNotices } from './request-response'
 
 export const DEFAULT_RULE = { number: 0, remind_before_days: 1, response_within_days: 1, lead_after_days: 2, supervisor_after_days: 5 }
 const KINDS = ['parts', 'access', 'skill', 'production']
@@ -132,7 +132,7 @@ export const notices = async (env: Bindings, actor: Actor) => {
     id: `request:${row.request_id}:${row.kind}:${row.recipient_id}`,
     kind: 'request_escalation',
     text: `R-${row.number} · ${row.kind} overdue${row.team ? ` · ${row.team}` : ''}`,
-    link: `/app/requests/${row.request_id}`,
+    link: requestEscalationLink(row.request_id),
     unread: false,
     created_at: row.created_at,
   }))

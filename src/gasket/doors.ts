@@ -77,6 +77,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/costing$', 'costing'], ['^/app/costing\\.csv$', 'costingCsv'],
   ['^/app/labels$', 'labels'],
   ['^/app/request-portals$', 'requestPortals'], ['^/app/requests$', 'requests'], ['^/app/requests/([\\w-]+)$', 'request'], ['^/app/request-files/([\\w-]+)$', 'requestFile'],
+  ['^/app/requests/([\\w-]+)/triage$', 'requestTriage'],
   ['^/app/part-photos/([\\w-]+)$','partPhoto'],
   ['^/app/parts/merge$','partMerge'],
   ['^/app/vendor-follow-up$', 'vendorFollowUp'],

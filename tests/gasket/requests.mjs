@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { harness, file } from './harness.mjs'
+import { installation } from './installation.mjs'
 import { png } from './fixtures.mjs'
 import { draftPrivacy } from './request-draft-privacy.mjs'
 import { photoPrivacy, installationLimit, erasePrivateRequest } from './request-privacy.mjs'
@@ -624,20 +626,33 @@ export async function requestEscalationJourney() {
     const team = (await h.api('team.create', cookie.lead, {
       name:'Pump response', trade:'Mechanical', member:[teammate,maintainer],
     })).id
+    const standingTeam = (await h.api('team.create', cookie.lead, {
+      name:'Pump repairs', trade:'Mechanical', member:[maintainer],
+    })).id
+    const assignment = await h.api('rules.save', cookie.owner, {
+      name:'Assign pump faults', trigger:'request.submitted', priority:10, reason:'Assign pump repair intake',
+      conditions:[{field:'asset',op:'eq',value:fixture.asset}], actions:[{type:'assign',team:standingTeam,person:maintainer}],
+    })
+    await h.api('rules.control', cookie.owner, {rule:assignment.id,revision:assignment.revision,paused:false,reason:'Apply reviewed intake rule'})
     await h.api('request.responsePolicy', cookie.lead, {
-      urgency:'high', acknowledgmentMinutes:1, resolutionMinutes:480, owner, escalation:owner,
+      urgency:'high', acknowledgmentMinutes:1, resolutionMinutes:3, owner, escalation:owner,
       afterHours:'elapsed', weekdays:['1','2','3','4','5'], opens:540, closes:1020,
     })
     const description = 'Private fault for team escalation'
-    await post({...payload, description})
-    const {id,number,version} = (await h.api('requests',cookie.lead)).find(row => row.description === description)
+    await post({...payload, description},cookie['team lead'])
+    const fallbackDescription = 'Fault with a standing-rule assignment only'
+    await post({...payload,submissionKey:randomUUID(),description:fallbackDescription})
+    const queue = await h.api('requests',cookie.lead)
+    const {id,number,version} = queue.find(row => row.description === description)
+    const fallbackId = queue.find(row => row.description === fallbackDescription).id
     const action = {request:id,version,assignee,team}
-    const link = `/app/requests/${id}`
+    const requestPath = `/app/requests/${id}`
+    const link = `${requestPath}/triage`
     await h.api('request.route', cookie.lead, action, 409)
     const at = initial + 120_000
     await h.stop()
     h = await harness({installation:fixture.h.installation,vars:fixture.h.vars,clockInstant:at})
-    const run = () => h.scheduled('*/15 * * * *', at)
+    const run = (instant=at) => h.scheduled('*/15 * * * *', instant)
     await h.api('request.route', cookie.other, action, 403)
     await h.api('request.route', cookie.lead, {...action,assignee:maintainer}, 400)
     await h.api('request.route', cookie.lead, {...action,team:randomUUID()}, 404)
@@ -645,16 +660,21 @@ export async function requestEscalationJourney() {
     const session = await browserContext(h, cookie.lead)
     browser = session.browser
     const {page} = session
-    assert.equal((await page.goto(h.origin+link)).status(), 200)
+    assert.equal((await page.goto(h.origin+requestPath)).status(), 200)
     await page.getByLabel('Assigned triager').selectOption(assignee)
     await page.getByLabel('Maintenance team').selectOption(team)
     await Promise.all([page.waitForURL(/notice=/),page.getByRole('button',{name:'Route overdue request'}).click()])
-    assert.match(await page.locator('main').innerText(), /Routed to Pump response/)
+    assert.match(await page.locator('main').innerText(), /Escalation route: Pump response · lead/)
     await h.api('request.route', cookie.lead, action, 409)
 
     const detail = () => h.api(`requests/${id}`,cookie.owner)
     const ownNotices = async who => (await h.api('notices',who)).filter(row => row.link === link)
-    assert.equal((await detail()).clock.notices.length, 0)
+    const routed = await detail()
+    assert.equal(routed.assignee_id,maintainer)
+    assert.equal(routed.team_id,standingTeam)
+    assert.equal(routed.escalation_assignee_id,assignee)
+    assert.equal(routed.escalation_team_id,team)
+    assert.equal(routed.clock.notices.length, 0)
     await Promise.all([run(),run()])
     const delivered = (await detail()).clock.notices
     assert.deepEqual(delivered.map(row => row.recipient_id).sort(), [assignee,teammate].sort())
@@ -668,9 +688,9 @@ export async function requestEscalationJourney() {
     assert.equal((await ownNotices(cookie.lead)).length, 1, 'the assigned triager receives a notice outside the team')
     assert.equal((await ownNotices(cookie['team lead'])).length, 1)
     for (const who of [cookie.owner,cookie.other,cookie['late lead']]) assert.deepEqual(await ownNotices(who), [])
-    const requesterView = await h.api(`requests/${id}`,cookie.tech)
-    assert.equal(requesterView.clock, null)
-    for (const key of ['assignee_id','team_id','routed_person','routed_team']) assert.equal(Object.hasOwn(requesterView,key),false)
+    const fallback = await h.api(`requests/${fallbackId}`,cookie.owner)
+    assert.equal(fallback.team_id,standingTeam)
+    assert.deepEqual(fallback.clock.notices.map(row => [row.recipient_id,row.team_id]), [[owner,null]])
     await page.goto(h.origin+'/app/notices')
     await page.getByRole('link',{name:`R-${number} · acknowledgment overdue · Pump response`}).click()
     assert.equal(new URL(page.url()).pathname, link)
@@ -687,11 +707,19 @@ export async function requestEscalationJourney() {
     const noticePage = await h.raw('/app/notices',{cookie:cookie['team lead']})
     assert.equal(noticePage.status, 200)
     assert.ok(!(await noticePage.text()).includes(link))
-    for (const path of [link,`/api/gasket/requests/${id}`]) {
-      const denied = await h.raw(path,{cookie:cookie['team lead']})
+    for (const [path,who] of [[link,cookie['team lead']],[requestPath,cookie.tech],[`/api/gasket/requests/${id}`,cookie.tech]]) {
+      const denied = await h.raw(path,{cookie:who})
       assert.equal(denied.status, 403)
       const text = await denied.text()
       assert.ok(!text.includes(description) && !text.includes('Pump response'))
+    }
+    const requesterView = await h.api(`requests/${id}`,cookie['team lead'])
+    assert.equal(requesterView.description,description,'the original requester keeps access to their report')
+    assert.equal(requesterView.clock, null)
+    assert.equal(requesterView.assignee_id,maintainer)
+    assert.equal(requesterView.team_id,standingTeam)
+    for (const key of ['escalation_assignee_id','escalation_team_id','escalation_assignee','escalation_team']) {
+      assert.equal(Object.hasOwn(requesterView,key),false)
     }
     const retained = (await detail()).clock.notices
     assert.equal(retained.length, 3)
@@ -699,9 +727,47 @@ export async function requestEscalationJourney() {
     const audit = (await h.api('audit?action=request.escalation',cookie.owner)).rows.filter(row => row.action === 'request.escalation' && row.subject === id)
     assert.deepEqual(audit.map(row => JSON.parse(row.detail).recipient).sort(),[assignee,teammate,late].sort())
 
+    const resolutionAt = initial + 240_000
+    await run(resolutionAt)
+    await run(resolutionAt)
+    const archivedDetail = await detail()
+    assert.deepEqual(archivedDetail.clock.notices.filter(row => row.kind === 'resolution').map(row => row.recipient_id).sort(),[assignee,late].sort())
+    const archivedNotices = await ownNotices(cookie.lead)
+    assert.equal(archivedNotices.length,2)
+
+    await browser.close()
+    browser = undefined
+    const archive = join(h.installation.root,'exports','request-escalation.rer')
+    await h.stop()
+    await h.installation.rer('export','--output',archive)
+    const empty = await installation()
+    try {
+      await empty.rer('import','--input',archive,'--yes')
+      const restored = await harness({installation:empty,vars:h.vars,clockInstant:at})
+      try {
+        const restoredOwner = await restored.signIn(h.vars.OWNER_EMAIL)
+        assert.equal((await restored.raw('/setup',{cookie:restoredOwner,form:new URLSearchParams({confirm:'yes'})})).status,303)
+        assert.deepEqual(await restored.api(`requests/${id}`,restoredOwner),archivedDetail)
+        for (const photo of archivedDetail.files) {
+          const response = await restored.raw(`/app/request-files/${photo.id}`,{cookie:restoredOwner})
+          assert.equal(response.status,200)
+          assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),photo.sha256)
+        }
+        const restoredLead = await restored.signIn('lead@example.test')
+        const restoredNotices = (await restored.api('notices',restoredLead)).filter(row => row.link === link)
+        assert.deepEqual(restoredNotices,archivedNotices)
+        assert.equal((await restored.raw(link,{cookie:restoredLead})).status,200)
+      } finally { await restored.close() }
+    } finally { await empty.remove() }
+    h = await harness({installation:fixture.h.installation,vars:fixture.h.vars,clockInstant:at})
+
     await h.api('request.erase',cookie.owner,{request:id,version:(await detail()).version,confirm:true})
     assert.deepEqual(await ownNotices(cookie.lead),[])
-    assert.equal((await detail()).clock,null)
+    const erased = await detail()
+    assert.equal(erased.clock,null)
+    assert.equal(erased.escalation_team_id,null)
+    assert.equal(erased.escalation_assignee_id,null)
+    assert.equal(erased.team_id,standingTeam)
     const routeAudit = (await h.api('audit?action=request.route',cookie.owner)).rows.find(row => row.subject === id)
     assert.deepEqual(JSON.parse(routeAudit.detail),{})
     console.log('REQ-008 requestEscalationJourney: route form, eligible team recipients, linked notices, retry deduplication, revocation and erasure passed')
