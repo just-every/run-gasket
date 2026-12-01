@@ -67,7 +67,7 @@ const dueText = (due: string, today: string) => due === today ? 'Today' : daysBe
 const person = (name: string | null) => name ? h`<span class="gk-person-cell"><span class="gk-avatar" aria-hidden="true">${initials(name)}</span><span>${name}</span></span>` : h`<span class="gk-muted">Not assigned</span>`
 
 function workTable(rows: any[], today: string, alert: string | null, bulkSelection: boolean) {
-  return h`<table class="gk-work-table${bulkSelection ? ' gk-work-selectable' : ''}"><caption class="gk-visually-hidden">Work orders</caption><thead><tr><th scope="col">WO</th><th scope="col">Asset</th><th scope="col">Task</th><th scope="col">Assigned</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
+  return h`<table class="gk-work-table"><caption class="gk-visually-hidden">Work orders</caption><thead><tr><th scope="col">WO</th><th scope="col">Asset</th><th scope="col">Task</th><th scope="col">Assigned</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
     <tbody>${rows.map(row => h`<tr${row.id === alert ? raw(' class="gk-row-alert"') : ''}>
       <td data-label="WO" class="gk-num"><span class="gk-wo-selection">${bulkSelection && isOpen(row.status) ? h`<input type="checkbox" name="selection" value="${row.id}:${row.version}" aria-label="Select ${woNumber(row.number)} ${row.title}">` : ''}<a class="gk-wo" href="/app/work/${row.id}">${woDigits(row.number)}</a></span></td>
       <td data-label="Asset">${row.asset_id ? h`<a class="gk-asset-cell" href="/app/assets/${row.asset_id}">${machine({ name: row.asset_name, category: row.asset_category })}<span>${row.asset_name}</span></a>` : h`<span class="gk-asset-cell">${machine({ name: row.asset_name, category: null })}<span>${row.asset_name}<span class="gk-sub">Location, no asset</span></span></span>`}</td>
@@ -142,8 +142,9 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const continuation = new URLSearchParams(selection.searchParams)
   continuation.set('cursor', result.next ?? '')
   const first = new URLSearchParams(selection.searchParams); first.delete('cursor')
+  const bulkBack = new URLSearchParams([...first].filter(([key]) => ['state', 'mine', 'team', 'tab', 'limit', 'all'].includes(key)))
   const list = rows.length ? workTable(rows, actor.today, today.exception?.order.id ?? null, bulkSelection) : empty
-  const tableBody = bulkSelection ? h`<form method="post" action="/app/work/bulk-preview" data-gk-preview id="work-bulk">${list}${workBulkControls(await assignable(env), here(first.toString()))}</form>` : list
+  const tableBody = bulkSelection ? h`<form method="post" action="/app/work/bulk-preview" data-gk-preview id="work-bulk">${list}${workBulkControls(await assignable(env), here(bulkBack.toString()))}</form>` : list
   const exportParams = new URLSearchParams(selection.searchParams); exportParams.delete('cursor'); exportParams.set('snapshot', result.start)
   const more = h`<nav class="gk-more-rows" aria-label="Work pages"><span role="status">${result.total ? result.offset + 1 : 0}–${result.offset + rows.length} of ${result.total} work orders</span> ${result.offset ? h`<a href="${here(first.toString())}">First page</a> ` : ''}${result.next ? h`<a href="${here(continuation.toString())}">Next page</a>` : ''}</nav>${filtered ? h`<p><a href="/app/work.csv?${exportParams.toString()}">Download work CSV</a> · Up to 2,000 matching work orders. Larger or changed lists are refused; accepted work and files are preserved.</p>` : ''}`
 

@@ -119,7 +119,7 @@ strong, b { font-weight: 650; }
 .gk-work-table th { text-align: left; color: #56617b; font-size: 14px; line-height: 18px; font-weight: 650; height: 46px; padding: 0 10px; }
 .gk-work-table th:nth-child(1) { width: 70px; } .gk-work-table th:nth-child(2) { width: 23%; }
 .gk-work-table th:nth-child(4) { width: 17%; } .gk-work-table th:nth-child(5) { width: 96px; } .gk-work-table th:nth-child(6) { width: 18%; }
-.gk-work-selectable th:first-child { width: 100px; }
+:where(#work-bulk) .gk-work-table th:first-child { width: 100px; }
 .gk-wo-selection { display: inline-flex; gap: 8px; align-items: center; }
 .gk-wo-selection input { width: 18px; height: 18px; margin: 0; accent-color: var(--gk-accent); }
 .gk-bulk-controls { border-top: 1px solid var(--gk-hairline); padding: 14px 18px; }

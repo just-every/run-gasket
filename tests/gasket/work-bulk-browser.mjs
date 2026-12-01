@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium, expect } from '@playwright/test'
 import { addDays, today } from '../../src/gasket/dates.ts'
-import { zone } from './clock.mjs'
+import { now, zone } from './clock.mjs'
 import { harness } from './harness.mjs'
 
 export async function workBulkBrowserJourney() {
@@ -18,7 +18,7 @@ export async function workBulkBrowserJourney() {
     const lead = await member('lead', 'Mara Chen')
     const tech = await member('maintainer', 'Luis Ortega')
     const work = id => h.api(`work/${id}`, lead.cookie)
-    const day = today(zone), newDue = addDays(day, 6), concurrentDue = addDays(day, 4)
+    const day = today(zone, now()), newDue = addDays(day, 6), concurrentDue = addDays(day, 4)
     const { id: asset } = await h.api('asset.create', lead.cookie, { tag: 'BULK-01', name: 'Press 3', location: 'Line 1' })
     const { id: checklist } = await h.api('checklist.create', lead.cookie, { name: 'Press check', items: ['Check belt tension'] })
     const { id: schedule } = await h.api('schedule.create', lead.cookie, { asset, checklist, title: 'Monthly press check', everyDays: 30, firstDue: day, assignee: tech.id })

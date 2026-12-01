@@ -916,7 +916,7 @@
       "executable": false
     },
     "public/gasket.css": {
-      "sha256": "e401bfe3c86322abb6df6658875900bc31b0be1d1801c0a1d721eed5b9420197",
+      "sha256": "2ee53c1a4dfd1e840ff6e50fc03c0d6db9ec5b50482b2bdf3b77e37c06660c98",
       "executable": false
     },
     "public/label-scan.js": {
@@ -2408,7 +2408,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "42d67d572612b378272d6d1da1d2d6c18b97f087d691c83002e86418282569ee",
+      "sha256": "e8adcbbd44b33c83a27ff248bc87bd6c697683fddce14d955482382e670e280e",
       "executable": false
     },
     "src/gasket/valuation.ts": {
@@ -5088,7 +5088,7 @@
       "executable": false
     },
     "tests/gasket/work-bulk-browser.mjs": {
-      "sha256": "d76a17493345845102e1392e2f540b6224dfd10c645932335fc74bdafed21092",
+      "sha256": "5a50b716a4861ad970024960721d5dd33ec2d7d396fdf7b28ade13aa280021f5",
       "executable": false
     },
     "tests/gasket/work-costing-browser.mjs": {
