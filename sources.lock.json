@@ -1788,19 +1788,19 @@
       "executable": false
     },
     "src/gasket/movein/generic-mapping.ts": {
-      "sha256": "6fb486d4fb94531a43697eb63332348f5a4d2073ec37f511e9d794b6a008b1d4",
+      "sha256": "1b3cab595ed9bb25b1df8eb7982931ee6d0c8d04268266c683245b88cecccc25",
       "executable": false
     },
     "src/gasket/movein/generic-native.ts": {
-      "sha256": "c2a91a2482c74c6e44bb6e9566bddbb36c4f02488475ba404cccb51fdfb9ac9a",
+      "sha256": "1896fb86b7d1fcf947fffeeb61552fef577ad89fb388e8032a5e42a966b6d171",
       "executable": false
     },
     "src/gasket/movein/generic-target.ts": {
-      "sha256": "4fb0f4526e2285ae76924d9cc1ecdeb28dccf6cba11126f29b72fcf744021963",
+      "sha256": "579f31af9542085ff8e5e334c8bfaf2cbc5a4d69fd8a31802e609e867c658da0",
       "executable": false
     },
     "src/gasket/movein/generic.ts": {
-      "sha256": "995c5762109152605f246ff8bd9c8d4a773a9faf8f66946c55952aacc1cdabf4",
+      "sha256": "3cbd6029e9c50fd1bf46b735e2e1445ec56ab7f483401a1430f4bdd006eb2e12",
       "executable": false
     },
     "src/gasket/movein/maintainx-custom.ts": {
@@ -1821,6 +1821,10 @@
     },
     "src/gasket/movein/target.ts": {
       "sha256": "969512004d92b08ee94da4893ac66d8925f2785a9f4334c26aa956eb00a3ebd2",
+      "executable": false
+    },
+    "src/gasket/movein/upkeep.ts": {
+      "sha256": "a1b2858b4d7d20463bad498070a0718dcb97dda389ee2d3b86e424de518235d8",
       "executable": false
     },
     "src/gasket/nested.ts": {
@@ -2244,7 +2248,7 @@
       "executable": false
     },
     "src/gasket/ui/generic-movein.ts": {
-      "sha256": "bd500550f69a86bd97ea1a00cee38655d9cdb3a2c5e7ca1e9afffe06b60d1d9c",
+      "sha256": "173fa7eb56e51c23aab6718e6c2150e1c988fb744c821c1f4f4bcead16b1156a",
       "executable": false
     },
     "src/gasket/ui/html.ts": {
@@ -2280,7 +2284,7 @@
       "executable": false
     },
     "src/gasket/ui/movein.ts": {
-      "sha256": "c6f056af74b6c9ad493cd2474ac0f6ded45cf7928087c0b3415d81a19c125ab2",
+      "sha256": "236c4056f284d9a44420d9e26b9f31ebfc40ee880b978aeb081fa155fba5090a",
       "executable": false
     },
     "src/gasket/ui/nested.ts": {
@@ -2380,7 +2384,7 @@
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "1d98c570ac9b8d5cdf99605d4ad28c8efe0efd05245d8bae02da4482b2cf1868",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -2400,7 +2404,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "95ce2342b82ba27f38bf013ee5b9ffabb717e84601821b81af4e9e15760e159c",
+      "sha256": "ed0c2c7934eb5b2983e213e4776890ee34e7692e8abd25c6e8b0f9f07af233cf",
       "executable": false
     },
     "src/gasket/valuation.ts": {
@@ -4860,7 +4864,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "445d727cd2fa83066460834342c8d7d86314e9789c5ad4c6f911b86733979dd1",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -5069,6 +5073,10 @@
     },
     "tests/gasket/spend.mjs": {
       "sha256": "2e9d75522cb3f28e9d512f6416d019be4d1e84719691b22b9716b5ab60e447fd",
+      "executable": false
+    },
+    "tests/gasket/upkeep-migration.mjs": {
+      "sha256": "fca33a652c9d5cbd177df1c46d7bdac91e95c29095bae413e8d1d288f3dfc8c6",
       "executable": false
     },
     "tests/gasket/vendor-follow-up-browser.mjs": {

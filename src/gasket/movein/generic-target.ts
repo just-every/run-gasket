@@ -9,10 +9,13 @@ async function custom(db: D1Database, kind: string, id: string) {
     : kind === 'open' ? (await db.prepare('SELECT field_id,value,1 AS revision FROM gk_work_field_values WHERE work_order_id=? ORDER BY field_id').bind(id).all<any>()).results : []
   return { values: Object.fromEntries(rows.map(r=>[r.field_id,type ? JSON.parse(r.value) : r.value])), changed: rows.some(r=>r.revision!==1) }
 }
-export function genericTargets(importer: string): D1TargetAdapter {
+export function genericTargets(importer: string, namespace = 'spreadsheet'): D1TargetAdapter {
+  // Preserve the existing UNIQUE(kind,source_id) while keeping provider IDs separate.
+  const storedKind = (kind: string) => namespace === 'upkeep' ? `upkeep:${kind}` : kind
+  const scope = namespace === 'upkeep' ? "kind LIKE 'upkeep:%'" : "kind NOT LIKE 'upkeep:%'"
   return {
     async read(db,destination,kind,id) {
-      const row = await db.prepare('SELECT * FROM gk_spreadsheet_rows WHERE id=? AND kind=?').bind(id,kind).first<any>()
+      const row = await db.prepare('SELECT * FROM gk_spreadsheet_rows WHERE id=? AND kind=?').bind(id,storedKind(kind)).first<any>()
       if (!row) return
       const actual = await readNative(db,kind,id)
       if (!actual) return
@@ -27,11 +30,11 @@ export function genericTargets(importer: string): D1TargetAdapter {
       const match=nativeMatch(kind,id,kind==='assets'?{...v.native,customValues:v.customValues}:v.native,row.revision),type=entity(kind)
       const table=type?'gk_custom_values':'gk_work_field_values',where=type?'entity_type=? AND entity_id=?':'work_order_id=?',args=type?[type,id]:[id]
       const values=JSON.stringify(Object.fromEntries(Object.entries(v.customValues).map(([key,value])=>[key,type?JSON.stringify(value):value])))
-      return sql(`EXISTS(SELECT 1 FROM gk_spreadsheet_rows WHERE id=? AND kind=? AND source_id IS ? AND source_json IS ? AND import_revision IS ?) AND (${match.sql}) AND (SELECT COUNT(*) FROM ${table} WHERE ${where})=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE NOT EXISTS(SELECT 1 FROM ${table} WHERE ${where} AND field_id=e.key AND value=e.value))`,id,kind,v.sourceId,JSON.stringify(v.source),row.revision,...match.params??[],...args,Object.keys(v.customValues).length,values,...args)
+      return sql(`EXISTS(SELECT 1 FROM gk_spreadsheet_rows WHERE id=? AND kind=? AND source_id IS ? AND source_json IS ? AND import_revision IS ?) AND (${match.sql}) AND (SELECT COUNT(*) FROM ${table} WHERE ${where})=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE NOT EXISTS(SELECT 1 FROM ${table} WHERE ${where} AND field_id=e.key AND value=e.value))`,id,storedKind(kind),v.sourceId,JSON.stringify(v.source),row.revision,...match.params??[],...args,Object.keys(v.customValues).length,values,...args)
     },
     write(row) {
       const v=row.value as any,id=row.targetId,kind=row.targetKind,type=entity(kind),at=now()
-      const writes=[...nativeWrite(kind,id,v.native,row.revision),sql('INSERT INTO gk_spreadsheet_rows(id,kind,source_id,source_json,import_revision) VALUES(?,?,?,?,?)',id,kind,v.sourceId,JSON.stringify(v.source),row.revision)]
+      const writes=[...nativeWrite(kind,id,v.native,row.revision,namespace),sql('INSERT INTO gk_spreadsheet_rows(id,kind,source_id,source_json,import_revision) VALUES(?,?,?,?,?)',id,storedKind(kind),v.sourceId,JSON.stringify(v.source),row.revision)]
       if(type)writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'custom_field_changed',NOT EXISTS(SELECT 1 FROM gk_custom_fields f WHERE f.entity_type=? AND f.retired=0 AND f.required=1 AND (f.scope!='category' OR f.category=? COLLATE NOCASE) AND NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE e.key=f.id))`,type,v.native.category??null,JSON.stringify(v.customValues)))
       for(const [field,value]of Object.entries(v.customValues)) {
         if(type)writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'custom_field_changed',EXISTS(SELECT 1 FROM gk_custom_fields WHERE id=? AND entity_type=? AND retired=0 AND (scope!='category' OR category=? COLLATE NOCASE))`,field,type,v.native.category??null),sql('INSERT INTO gk_custom_values(entity_type,entity_id,field_id,value,revision,changed_by,changed_at) VALUES(?,?,?,?,1,?,?)',type,id,field,JSON.stringify(value),importer,at),sql('INSERT INTO gk_custom_history(entity_type,entity_id,field_id,value,revision,changed_by,changed_at) VALUES(?,?,?,?,1,?,?)',type,id,field,JSON.stringify(value),importer,at))
@@ -42,13 +45,16 @@ export function genericTargets(importer: string): D1TargetAdapter {
     },
     remove(_destination,kind,id) {
       const type=entity(kind)
-      return [...type?[sql('DELETE FROM gk_custom_values WHERE entity_type=? AND entity_id=?',type,id)]:[],...nativeRemove(kind,id),sql('DELETE FROM gk_spreadsheet_rows WHERE id=? AND kind=?',id,kind)]
+      return [...type?[sql('DELETE FROM gk_custom_values WHERE entity_type=? AND entity_id=?',type,id)]:[],...nativeRemove(kind,id),sql('DELETE FROM gk_spreadsheet_rows WHERE id=? AND kind=?',id,storedKind(kind))]
     },
     async list(db,destination) {
       const rows:TargetRow[]=[]
-      for(const r of (await db.prepare('SELECT id,kind FROM gk_spreadsheet_rows ORDER BY id').all<any>()).results){const row=await this.read(db,destination,r.kind,r.id);if(row)rows.push(row)}
+      for(const r of (await db.prepare(`SELECT id,kind FROM gk_spreadsheet_rows WHERE ${scope} ORDER BY id`).all<{ id: string; kind: string }>()).results){
+        const kind = r.kind.replace(/^upkeep:/, '')
+        const row=await this.read(db,destination,kind,r.id);if(row)rows.push(row)
+      }
       return rows
     },
-    matchesCount:count=>sql('(SELECT COUNT(*) FROM gk_spreadsheet_rows)=?',count),
+    matchesCount:count=>sql(`(SELECT COUNT(*) FROM gk_spreadsheet_rows WHERE ${scope})=?`,count),
   }
 }

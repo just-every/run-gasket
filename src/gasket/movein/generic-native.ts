@@ -35,9 +35,9 @@ export function nativeMatch(kind: string, id: string, value: Record<string, any>
   }
   return sql(`EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND ${OPEN.map(key=>`${key} IS ?`).join(' AND ')})`,id,...OPEN.map(key=>value[key]??null))
 }
-export function nativeWrite(kind: string, id: string, value: Record<string, any>, revision: string): D1Sql[] {
+export function nativeWrite(kind: string, id: string, value: Record<string, any>, revision: string, source: string): D1Sql[] {
   if(kind==='locations'||kind==='pms')return extraWrite(kind,id,value)
-  if (kind === 'open') return [sql("INSERT INTO gk_guard(code,ok) SELECT 'asset_changed',? IS NULL OR EXISTS(SELECT 1 FROM gk_assets WHERE id=? AND retired_at IS NULL)",value.asset_id,value.asset_id),sql(`INSERT INTO gk_work_orders(id,number,${OPEN.join(',')},created_via) VALUES(?,${NEXT_NUMBER},${OPEN.map(()=>'?').join(',')},'spreadsheet')`,id,...OPEN.map(key=>value[key]??null))]
+  if (kind === 'open') return [sql("INSERT INTO gk_guard(code,ok) SELECT 'asset_changed',? IS NULL OR EXISTS(SELECT 1 FROM gk_assets WHERE id=? AND retired_at IS NULL)",value.asset_id,value.asset_id),sql(`INSERT INTO gk_work_orders(id,number,${OPEN.join(',')},created_via) VALUES(?,${NEXT_NUMBER},${OPEN.map(()=>'?').join(',')},?)`,id,...OPEN.map(key=>value[key]??null),source)]
   if(kind==='history')return [sql("INSERT INTO gk_guard(code,ok) SELECT 'asset_changed',EXISTS(SELECT 1 FROM gk_assets WHERE id=? AND retired_at IS NULL)",value.asset),...KINDS.work.write(value,id,revision)]
   return KINDS[nativeKind(kind)].write(value,id,revision,'spreadsheet')
 }
