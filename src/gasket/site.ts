@@ -114,9 +114,11 @@ export async function inviteRequester(env: Bindings, actor: Actor, input: Input,
   const previous = existing && await one(env, 'SELECT id, ended_at FROM gk_requester_access WHERE operator_id=?', existing.id)
   insist(!previous || previous.ended_at !== null, 'already_has_access', 409)
   const returnTo = `/request/${portal}`, sessionsAfter = now()
-  if (!existing || existing.status === 'invited') await auth.invite(request, { email, displayName: name, role: 'member', returnTo })
+  const cancelled = previous && existing?.status === 'inactive' && await one(env, 'SELECT 1 FROM oa_invitation_cancellations WHERE operator_id=?', existing.id)
+  if (!existing || existing.status === 'invited' || cancelled) await auth.invite(request, { email, displayName: name, role: 'member', returnTo })
   else {
-    insist(previous && existing.status === 'active', 'already_has_access', 409)
+    insist(previous, 'already_has_access', 409)
+    if (existing.status === 'inactive') await auth.setOperatorStatus(request, existing.id, 'active')
     await auth.requestMagicLink(request, { email, returnTo })
   }
   const operator = existing ?? await operatorByEmail(env, request, email)
@@ -124,8 +126,9 @@ export async function inviteRequester(env: Bindings, actor: Actor, input: Input,
   const id = previous?.id ?? newId(), authority = capabilitySql(actor.sessionId, 'site.manage')
   await commit(env, [guard(env, 'access_ended', authority.sql, ...authority.params),
     guard(env, 'private_portal_required', `EXISTS(${privatePortal} AND id=?)`, portal),
-    guard(env, 'already_has_access', `NOT EXISTS(SELECT 1 FROM gk_members WHERE email=? OR operator_id=?)
-      AND NOT EXISTS(SELECT 1 FROM gk_requester_access WHERE operator_id=? AND ended_at IS NULL)`, email, operator.id, operator.id),
+    guard(env, 'already_has_access', `EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='member' AND status!='inactive')
+      AND NOT EXISTS(SELECT 1 FROM gk_members WHERE email=? OR operator_id=?)
+      AND NOT EXISTS(SELECT 1 FROM gk_requester_access WHERE operator_id=? AND ended_at IS NULL)`, operator.id, email, operator.id, operator.id),
     stmt(env, `INSERT INTO gk_requester_access (id, operator_id, portal_id, name, sessions_after) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(operator_id) DO UPDATE SET portal_id=excluded.portal_id, name=excluded.name, ended_at=NULL, sessions_after=excluded.sessions_after`,
     id, operator.id, portal, name, sessionsAfter)],
@@ -139,6 +142,9 @@ export async function revokeRequester(env: Bindings, actor: Actor, input: Input)
   const authority = capabilitySql(actor.sessionId, 'site.manage')
   await commit(env, [guard(env, 'access_ended', authority.sql, ...authority.params),
     guard(env, 'access_ended', 'EXISTS(SELECT 1 FROM gk_requester_access WHERE id=? AND ended_at IS NULL)', id),
+    // Native status changes invalidate sessions and unconsumed links by version.
+    // For pending invitations the Base cancellation ledger also preserves the need for fresh acceptance.
+    stmt(env, "UPDATE oa_operators SET status='inactive' WHERE role='member' AND id=(SELECT operator_id FROM gk_requester_access WHERE id=?)", id),
     stmt(env, 'UPDATE gk_requester_access SET ended_at=?, sessions_after=? WHERE id=?', endedAt, endedAt, id)],
     { actor: actor.id, action: 'access.requesterrevoke', subject: id })
   return { id, status: 'ended' }

@@ -23,18 +23,26 @@ export async function requesterAccessJourney() {
     assert.equal(invited.searchParams.get('notice'), 'Saved.')
     await h.api('access.give', cookie.owner, { name: invite.name, email, role: 'maintainer' }, 409)
 
-    const confirmNewestMail = async () => {
-      const mail = h.mails.findLast(message => message.to.includes(email))
+    const newestLink = (address = email) => {
+      const mail = h.mails.findLast(message => message.to.includes(address))
       const link = mail?.text.match(/https:\/\/\S+/)?.[0]
       assert.ok(link, 'native sign-in email reached the invited address')
-      const url = new URL(link), token = url.searchParams.get('token')
+      const url = new URL(link)
       assert.equal(url.pathname, '/auth/confirm')
-      assert.ok(Boolean(token), 'native confirmation link was issued')
-      assert.equal((await h.raw(url.pathname + url.search)).status, 200)
-      const confirmed = await h.raw('/auth/confirm', { body: { token } })
-      assert.equal(confirmed.status, 303)
+      assert.ok(url.searchParams.has('token'), 'native confirmation link was issued')
+      return url
+    }
+    const confirm = async (url, status = 303) => {
+      const confirmed = await h.raw('/auth/confirm', { body: { token: url.searchParams.get('token') } })
+      assert.equal(confirmed.status, status)
+      if (status !== 303) return
       assert.equal(confirmed.headers.get('location'), portalPath)
       return confirmed.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    }
+    const confirmNewestMail = async () => {
+      const url = newestLink()
+      assert.equal((await h.raw(url.pathname + url.search)).status, 200)
+      return confirm(url)
     }
     const requester = await confirmNewestMail()
     assert.equal((await h.raw('/app', { cookie: requester })).headers.get('location'), '/app/requests')
@@ -104,19 +112,37 @@ export async function requesterAccessJourney() {
     await post({ ...payload, target: otherTarget, submissionKey: randomUUID() }, requester, 403, otherPortal)
     assert.equal((await h.raw('/api/gasket/requests', { cookie: requester, headers: { 'x-gasket-site': 'other' } })).status, 403)
 
-    const [event] = (await h.api('audit?action=access.requesterinvite', cookie.owner)).rows
+    const secondary = 'another@external.example.test'
+    const second = await h.api('access.requesterInvite', cookie.owner, { ...invite, email: secondary })
+    const cancelledLink = newestLink(secondary)
+    await h.api('access.requesterRevoke', cookie.owner, { requester: second.id })
+    await h.api('access.requesterInvite', cookie.owner, { ...invite, email: secondary })
+    await confirm(cancelledLink, 400)
+    const another = await confirm(newestLink(secondary))
+    assert.deepEqual(await h.api('requests', another), [])
+    await h.api(`requests/${own.id}`, another, undefined, 404)
+    assert.equal((await h.raw(`/app/request-files/${detail.files[0].id}`, { cookie: another })).status, 404)
+    assert.equal((await h.raw(receipt, { cookie: another })).status, 404)
+
+    assert.equal((await h.raw('/auth/magic-link', { body: { email, returnTo: portalPath } })).status, 202)
+    const staleLink = newestLink()
+    const event = (await h.api('audit?action=access.requesterinvite', cookie.owner)).rows.find(row => row.subject !== second.id)
     await h.api('access.requesterRevoke', cookie.lead, { requester: event.subject }, 403)
     const revoked = await h.submit('access.requesterRevoke', cookie.owner, { requester: event.subject }, '/app/access')
     assert.equal(revoked.searchParams.get('notice'), 'Saved.')
-    for (const path of [portalPath, receipt, '/app/requests', `/app/requests/${own.id}`, `/app/request-files/${detail.files[0].id}`, `/api/gasket/v1/requests/${own.id}`]) {
-      assert.equal((await h.raw(path, { cookie: requester })).status, 403, path.startsWith(portalPath) ? 'private portal or receipt' : path)
+    for (const path of [portalPath, '/app/requests', `/app/requests/${own.id}`, `/app/request-files/${detail.files[0].id}`]) {
+      assert.equal((await h.raw(path, { cookie: requester })).status, 303)
     }
-    await post({ ...payload, submissionKey: randomUUID() }, requester, 403)
-    const signedInAgain = await h.signIn(email)
-    await h.api('requests', signedInAgain, undefined, 403)
+    assert.equal((await h.raw(receipt, { cookie: requester })).status, 404)
+    await h.api(`v1/requests/${own.id}`, requester, undefined, 401)
+    assert.equal((await h.raw('/auth/session', { cookie: requester })).status, 401)
+    await post({ ...payload, submissionKey: randomUUID() }, requester, 401)
+    const mailCount = h.mails.length
+    assert.equal((await h.raw('/auth/magic-link', { body: { email } })).status, 202)
+    assert.equal(h.mails.length, mailCount)
     await h.api('access.requesterInvite', cookie.owner, invite)
-    await h.api('requests', requester, undefined, 403)
-    await h.api('requests', signedInAgain, undefined, 403)
+    await h.api('requests', requester, undefined, 401)
+    await confirm(staleLink, 400)
     assert.equal((await h.api('requests', await confirmNewestMail()))[0].id, own.id)
     console.log('ADMIN-004 email invitation, private fault portal, own-request status and photos, internal record refusal and immediate revocation passed')
   } finally {

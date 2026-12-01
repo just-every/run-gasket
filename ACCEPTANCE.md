@@ -282,7 +282,7 @@ Core · target · **partial** · Cites BASE-ROLE-001
 3. The requester and the contractor are refused a work order's and an asset's internal comments and comment photos (PLAN-006) by URL and API.
 4. A requester and a contractor are refused work creation at the web, API and app doors (FIELD-009).
 
-**Evidence.** `tests/gasket/requester-access.mjs` — requesterAccessJourney: owner invitation into one authenticated portal, native email confirmation, browser fault submission, own status and attachment access, URL and API refusal of other reports and internal records, revoked-session refusal and sign-in on reinvitation.
+**Evidence.** `tests/gasket/requester-access.mjs` — requesterAccessJourney: owner invitation into one authenticated portal, native email confirmation, browser fault submission, own status and attachments, URL and API refusal of other reports and internal records, and revocation of existing sessions and pending email links across reinvitation. `tests/gasket/recovery.mjs` — recoveryJourney: the installation archive preserves requester grants, private receipts and request evidence while requiring fresh sign-in.
 **Gap.** Email request-only access is available for one private portal on the primary site. Mobile-number and SMS sign-in, contractor identity and expiring named-work grants, external conversations, requester groups, and native app proof remain open.
 
 #### ADMIN-005 — Enterprise identity lifecycle

@@ -76,9 +76,15 @@ export async function recoveryJourney() {
     const retainedReservations = (await h.api(`work/${accepted.id}`, owner)).reservations
     const portal = (await h.api('request.portal', owner, { name: 'Recovery intake', fields: [] })).id
     const intakeTarget = (await h.api('request.target', owner, { portal, kind: 'asset', asset, name: 'Recovery pump', publishConsent: true })).id
-    assert.equal((await h.raw(`/request/${portal}`, { cookie: owner, body: { target: intakeTarget, submissionKey: randomUUID(), description: 'synthetic-gasket-private-fault', urgency: 'normal', contact: 'synthetic-gasket-private-contact', photo: file('request.png', png, 'image/png') } })).status, 303)
+    const requesterEmail = 'recovery-requester@external.example.test'
+    const requesterGrant = await h.api('access.requesterInvite', owner, { name: 'Recovery requester', email: requesterEmail, portal })
+    const requester = await h.signIn(requesterEmail)
+    const submitted = await h.raw(`/request/${portal}`, { cookie: requester, body: { target: intakeTarget, submissionKey: randomUUID(), description: 'synthetic-gasket-private-fault', urgency: 'normal', contact: 'synthetic-gasket-private-contact', photo: file('request.png', png, 'image/png') } })
+    assert.equal(submitted.status, 303)
+    const requestReceipt = submitted.headers.get('location')
     const request = (await h.api('search?kind=request&q=synthetic-gasket-private-fault', owner)).rows[0].id
     const photo = (await h.api(`requests/${request}`, owner)).files[0].id
+    const requesterView = await h.api(`requests/${request}`, requester)
     const mismatched = (await h.api('asset.create', owner, { tag: 'synthetic-gasket-mismatch', name: 'Different recovery model', serial: 'R-150', model: 'P-250', location: 'Plant' })).id
     await h.api('bom.revise', owner, { ...applicability, asset: mismatched })
     const refusedWork = (await h.api('workorder.create', owner, { asset: mismatched, title: 'Restored model refusal', due: today, assignee: member })).id
@@ -100,6 +106,8 @@ export async function recoveryJourney() {
     assert.ok(!bytes.includes(Buffer.from(subscription.secret)), 'the one-time signing key is absent')
     assert.ok(!bytes.includes(Buffer.from(credential.token)), 'service bearer secrets are absent from exports')
     const records = bytes.toString().trim().split('\n').map(line => JSON.parse(line))
+    const grants = records.flatMap(record => record.items ?? []).filter(item => item.kind === 'row' && item.table === 'gk_requester_access')
+    assert.deepEqual(grants.map(({ row }) => [row.id, row.portal_id, row.name, row.ended_at]), [[requesterGrant.id, portal, 'Recovery requester', null]])
     for(const table of ['gk_print_packs','gk_print_previews','gk_print_entries','gk_conversations','gk_messages','gk_message_reads']) assert.ok(records[0].tables.some(row=>row.name===table),'the archive inventories direct messaging records')
     const archivedMessages=records.flatMap(record=>record.items??[]).filter(item=>item.kind==='row'&&item.table==='gk_messages')
     assert.deepEqual(archivedMessages.map(item=>item.row.body).sort(),['synthetic-gasket-recovery-message','synthetic-gasket-recovery-reply'])
@@ -123,6 +131,12 @@ export async function recoveryJourney() {
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
       assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
       assert.deepEqual(Buffer.from(await (await restored.raw(`/app/request-files/${photo}`, { cookie: signed })).arrayBuffer()), png, 'restored original attachment bytes reconcile')
+      assert.equal((await restored.raw(requestReceipt)).status, 404, 'restored requester receipts stay private')
+      await restored.api(`requests/${request}`, requester, undefined, 401)
+      const restoredRequester = await restored.signIn(requesterEmail)
+      assert.deepEqual(await restored.api(`requests/${request}`, restoredRequester), requesterView)
+      assert.equal((await restored.raw(requestReceipt, { cookie: restoredRequester })).status, 200)
+      assert.deepEqual(Buffer.from(await (await restored.raw(`/app/request-files/${photo}`, { cookie: restoredRequester })).arrayBuffer()), png)
       assert.equal((await restored.api('service-credentials', signed)).find(row => row.id === credential.id).revoked_at, 0)
       assert.deepEqual(await modelFacts(restored, signed), retainedModels, 'inactive restore preserves model identity history and both BOM restriction revisions with attribution')
       assert.deepEqual((await restored.api(`work/${accepted.id}`, signed)).reservations, retainedReservations, 'inactive restore preserves approved substitute commitments')

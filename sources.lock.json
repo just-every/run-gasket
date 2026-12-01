@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c2c15fa109133922771d30ece94a10561983be2df0ee8e29ab611ec20e1936ad",
+      "sha256": "d06e802a3c20abca5dc11f5957eb644f2043dd0d0c3e61634559ffd654d3f513",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "fab1de72d27da5d10da02959cddb0431427c912d13dd0886303416373f47233f",
+      "sha256": "df0db73a633b43ee0d8d66c8e10604c5122820df5356144f5d2b422834dfd698",
       "executable": false
     },
     "DEMO.md": {
@@ -2108,7 +2108,7 @@
       "executable": false
     },
     "src/gasket/site.ts": {
-      "sha256": "1d37e705a85e024818b533cbc15be48a0e7edcf0042c341e7d716b5efd86c304",
+      "sha256": "73a4324a4123361f85e54703ff1b7ed7f55fd8732c3634864658c46fed27603c",
       "executable": false
     },
     "src/gasket/spans.ts": {
@@ -4988,7 +4988,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "50608229c02f03cbedf68f68dae213e2d3abee22350fbade948cdaa45198cf3f",
+      "sha256": "47ba77489036d4bb4892c6a13f4c9c51d21118c176de0cd6a71882a6d1fcd4f8",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {
@@ -5040,7 +5040,7 @@
       "executable": false
     },
     "tests/gasket/requester-access.mjs": {
-      "sha256": "408503ed1224587895fc4b04708c5ab17df01679f01dcc4a65c3339d2e82715b",
+      "sha256": "1451a9a9a6b9ad5d9427f75cd015e0c34bf16dcd8c8048169f093dd0772bbea9",
       "executable": false
     },
     "tests/gasket/requests.mjs": {
