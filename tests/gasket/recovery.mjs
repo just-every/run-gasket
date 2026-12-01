@@ -310,7 +310,7 @@ export async function recoveryJourney() {
         await copyFile(later, journal)
         await chmod(journal, 0o600)
         await assert.rejects(fenced.rer('import', '--input', archive, '--journal', 'later-erasure.rer', '--yes'), /erasure_epoch/, 'a later erasure journal blocks an older archive before publication')
-        await fenced.rer('import', '--input', later, '--yes')
+        await fenced.rer('import', '--input', later, '--journal', 'later-erasure.rer', '--yes')
         const clean = await harness({ vars: h.vars, installation: fenced })
         try {
           const cleanOwner = await clean.signIn(h.vars.OWNER_EMAIL)

@@ -1280,7 +1280,7 @@
       "executable": false
     },
     "scripts/installer/recovery.mjs": {
-      "sha256": "b88db37ccf368e8acb865eea58ef6ee44bd16c680ec736399daf54ae3eb15b2b",
+      "sha256": "d41808f39e8c18e8aa53d743b38387633e689c81abd40953185c9f365ba6fcd7",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -5020,7 +5020,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "db3fe745077d14b23f12de2edab774fea1950bc447374e58c1e4eda963c5474a",
+      "sha256": "c31d68947ff37e1ddf09a8795e3c7b26e1388d69abde3cd874769bb042fe500e",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {

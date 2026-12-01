@@ -3,18 +3,33 @@ import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { RerError } from '@runeditrun/rer/errors'
 import { parseJsonc } from '@runeditrun/rer/jsonc'
 import { fileRecords } from '@runeditrun/rer/modules/portability/files'
+import { tombstone } from '@runeditrun/rer/modules/portability/journal'
+
+async function verifiedManifest(path) {
+  let manifest
+  for await (const record of fileRecords(path)) if (record.kind === 'manifest') manifest = record
+  return manifest
+}
+
+async function refuseOlderArchive(path, journal) {
+  // Keep the shared adapter's archive diagnostics and its checks during restore.
+  const [source, later] = await Promise.all([verifiedManifest(path), verifiedManifest(journal)]).catch(() => [])
+  if (!source || !later || later.product !== source.product || later.sourceIdentity !== source.sourceIdentity || later.epoch <= source.epoch) return
+  const checkpoint = await tombstone(source.sourceIdentity, 'rer_portability_state', { id: 1 })
+  if (later.journal.includes(checkpoint)) throw new RerError('restore_refused',
+    'Restore refused (erasure_epoch): the later archive records an erasure. Restore that archive or a newer one.', 4)
+}
 
 export function recoveryPortability(portability) {
   async function run(context, verb) {
+    if (verb === 'import' && context.journal) await refuseOlderArchive(context.path, context.journal)
     const result = await portability[verb](context)
     // Legacy recovery keeps the pinned adapter's explicit unverified-metadata audit.
     if (context.legacyRecovery) return result
-    let manifest
-    for await (const record of fileRecords(context.path)) {
-      if (record.kind === 'manifest') manifest = record
-    }
+    const manifest = await verifiedManifest(context.path)
     const { getPlatformProxy } = createRequire(join(context.root, 'package.json'))('wrangler')
     // Use only data bindings, just as the pinned archive adapter does.
     const original = parseJsonc(await readFile(join(context.root, 'wrangler.jsonc'), 'utf8'))
