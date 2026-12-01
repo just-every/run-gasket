@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "af681b8e08339c5da113a4123e9194443cd9638e96ab4000e4c0f6c1823abef3",
+      "sha256": "29ce529ccbedd84bcc1f46cf991519a86ebd299c9ffc8b6fcd885be8d876bd80",
       "executable": false
     },
     "agent-surface.json": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "ec9fda428cde9b5cf8b61380505c4084e1c08a08eff9257f976edd49469ec3c6",
+      "sha256": "a79f015e938f83034141053c76cc4385945ee9fd907a9263e213ff72d29962a3",
       "executable": false
     },
     "base-copies.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "9cdf7fe6fd647175b06c9296eaa5396024661b16ae848cf2b19aa94df3cc70cd",
+      "sha256": "c75c53ce38313f932299d121ff33778ef8b26c8fdd223843dd1017221f24ae01",
       "executable": false
     },
     "DEMO.md": {
@@ -316,7 +316,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "7e69e4822a0a9e9380db8f36bd894d0ea1ff2363766e95cc0d6c77831c5467f2",
+      "sha256": "0f8ec6fa853dc838ae3577b4f589004ed51b8df41ae960ff3e3d33f174433886",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -813,6 +813,10 @@
     },
     "migrations/core/0115_vibration_watches.sql": {
       "sha256": "4ccd9f8dde687280ab9f346568764d5b53f8abed1225a2699c5482b0fef82696",
+      "executable": false
+    },
+    "migrations/core/0116_vibration_manual_references.sql": {
+      "sha256": "1c2cb7d597adc7fcc99149af0f80641ee7d46174866cbb3e45423482f1888abe",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1528,7 +1532,7 @@
       "executable": false
     },
     "src/gasket/assets.ts": {
-      "sha256": "0b568a673716551a02284f6e575a630c1d63b4ac024c78d03052421d02fe0cd2",
+      "sha256": "5462fbae3befad7147ee5a05da368b27c040a07e2ad27f49cb5bb62126a331b2",
       "executable": false
     },
     "src/gasket/attachment-erasure.ts": {
@@ -1764,7 +1768,7 @@
       "executable": false
     },
     "src/gasket/meters.ts": {
-      "sha256": "493d5b075863033000892d82bc5a750cfb26cf16ac592c9c0e1edaf03cc784fb",
+      "sha256": "1fb7053bc2969e1f2dcff2ecc6bbbe9f2b5ec3d38119a6537fbb334c356270d5",
       "executable": false
     },
     "src/gasket/metric-definitions.ts": {
@@ -1904,7 +1908,7 @@
       "executable": false
     },
     "src/gasket/proposals.ts": {
-      "sha256": "cd6dca23b705cfd17e50909855863d6f88331216d1fde1e54c66d307527ac387",
+      "sha256": "dd0ef10ead030dfaf169eb673f4950740d8a68592e79f342b4122e8a55aafcfc",
       "executable": false
     },
     "src/gasket/purchase-authority.ts": {
@@ -1968,7 +1972,7 @@
       "executable": false
     },
     "src/gasket/reliability.ts": {
-      "sha256": "2ccd9f36c67ba4f7415de5177946278a67dde385d3a9d1f3d4321db9308c94a5",
+      "sha256": "5f8440030e70a927c0398c112a0a6e95291407d3a4e25308cc0ccc4fae1e2f5a",
       "executable": false
     },
     "src/gasket/replenishment-metrics.ts": {
@@ -2168,7 +2172,7 @@
       "executable": false
     },
     "src/gasket/ui/assets.ts": {
-      "sha256": "36a4d24a084bf6adb5f50cdb337eb3caddabf48d9eb3d9261cdddb8d585abed2",
+      "sha256": "2a48d6b8a62f1115603c7e26872511967de0536a058183b4938126b439c7ee7b",
       "executable": false
     },
     "src/gasket/ui/automation.ts": {
@@ -2320,7 +2324,7 @@
       "executable": false
     },
     "src/gasket/ui/proposals.ts": {
-      "sha256": "ae4b950a13c21530b4329516a3cd03c20252097e1acbed1d65487e7258fbadeb",
+      "sha256": "d55622a57c38f04d362eac95de69ca77b60dd5c772ee4d50547d4c7897755a46",
       "executable": false
     },
     "src/gasket/ui/purchase-approval.ts": {
@@ -2344,7 +2348,7 @@
       "executable": false
     },
     "src/gasket/ui/reliability.ts": {
-      "sha256": "0a8030cd4a40d733daec7d5f33b2670ca6ff7e644748f8728754254b099a48fc",
+      "sha256": "a7e24c9f501f9a0cfe13c9c736e32c6635b9a84f719a006aa051f985cd75721d",
       "executable": false
     },
     "src/gasket/ui/replenishment.ts": {
@@ -5084,7 +5088,7 @@
       "executable": false
     },
     "tests/gasket/vibration-warnings.mjs": {
-      "sha256": "d2865ae0babe4481ce7e190e0b311cc61d08d6639f948e5d57643484d35541b6",
+      "sha256": "3475dcea6232dbaafdc903c69e0d6cc9e5d02a6929c485bfee22c349e5420603",
       "executable": false
     },
     "tests/gasket/work-costing-browser.mjs": {
