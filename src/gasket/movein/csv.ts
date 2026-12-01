@@ -1,7 +1,7 @@
 // A bounded RFC 4180 CSV reader for incumbent exports (UTF-8, optional BOM).
 import { insist } from '../core'
 
-export type Table = { name: string; rows: string[][] }
+export type Table = { name: string; rows: string[][]; rowNumbers?: number[] }
 
 export function readCsv(bytes: Uint8Array, name = 'csv'): Table {
   let text = ''
@@ -25,15 +25,17 @@ export function readCsv(bytes: Uint8Array, name = 'csv'): Table {
   insist(!quoted, 'csv_unterminated_quote')
   if (field !== '' || row.length) { row.push(field); rows.push(row) }
   insist(rows.length <= 20_000, 'csv_too_many_rows')
-  return { name, rows: rows.filter(cells => cells.some(cell => cell.trim() !== '')) }
+  const populated = rows.flatMap((cells, index) => cells.some(cell => cell.trim() !== '') ? [{ cells, number: index + 1 }] : [])
+  return { name, rows: populated.map(row => row.cells), rowNumbers: populated.map(row => row.number) }
 }
+
+export const columnKey = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /** Reads cells by MaintainX's documented column names, matched case- and spacing-insensitively. */
 export function columns(header: string[]) {
-  const normal = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
-  const index = new Map(header.map((name, position) => [normal(name), position]))
+  const index = new Map(header.map((name, position) => [columnKey(name), position]))
   return {
-    has: (name: string) => index.has(normal(name)),
-    get: (cells: string[], name: string) => { const position = index.get(normal(name)); return position === undefined ? '' : (cells[position] ?? '').trim() },
+    has: (name: string) => index.has(columnKey(name)),
+    get: (cells: string[], name: string) => { const position = index.get(columnKey(name)); return position === undefined ? '' : (cells[position] ?? '').trim() },
   }
 }

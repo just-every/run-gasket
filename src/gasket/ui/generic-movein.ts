@@ -6,6 +6,12 @@ import { UPKEEP_ASSETS } from '../movein/upkeep-assets'
 import { backLink, card, fileField, form, h, hidden, select, table } from './html'
 import { page } from './shell'
 
+function upkeepSource(review: {sourceSha256: string; sourceOnlyColumns: string[]}) {
+  return card('UpKeep source file', h`<p>SHA-256 <code>${review.sourceSha256}</code></p>${review.sourceOnlyColumns.length
+    ? h`<p>These columns stay in the private reconciliation record.</p><ul>${review.sourceOnlyColumns.map(column => h`<li>${column}</li>`)}</ul>`
+    : ''}`)
+}
+
 export async function genericUpload(env:Bindings,actor:Actor){
   const {jobs}=await genericJobs(env,actor)
   const upkeep = card('Move in from UpKeep', h`
@@ -30,9 +36,12 @@ export async function genericPreviewPage(env:Bindings,actor:Actor,input:Input,ur
   const accepted=upkeep
     ?table(['UpKeep Asset ID','Tag','Name','Location'],p.accepted.slice(0,50).map(r=>[r.sourceId,String(r.native.tag),String(r.native.name),String(r.native.location)]),'Accepted UpKeep assets',{wrap:[2,3]})
     :table(['Source ID','Kind','Title or name'],p.accepted.slice(0,50).map(r=>[r.sourceId,r.kind,String(r.native.title??r.native.name)]),'Accepted spreadsheet rows',{wrap:[0,2]})
-  return page(env,title,actor,h`${backLink('/app/move-in','Move in')}<h1>${title}</h1><p class="gk-lede">${p.accepted.length} accepted · ${p.rejected.length} rejected. Nothing has been written.</p>${card('Rejected rows',p.rejected.length?table(['Source','Reason'],p.rejected.map(r=>[r.location,r.reason]),'Spreadsheet errors',{wrap:[0,1]}):h`<p>No rows rejected.</p>`)}${showMapping?card('Source mapping',h`<details><summary>${upkeep?'Map asset custom fields':'Map assets, assignees and teams'}</summary>${mapping}</details>`):''}${p.attention.length?card('Attention',table(['Source','Detail'],p.attention.map(r=>[r.location,r.reason]),'Import attention',{wrap:[0,1]})):''}${card('Accepted rows',accepted)}${card('Import scope',h`<ul>${p.gaps.map(gap=>h`<li>${gap}</li>`)}</ul>`)}${card('Apply reviewed rows',h`<p>Correct rejected rows in your file or change source mappings and preview again. Applying retains the reviewed rejections and imports only accepted rows. Large files continue from their saved checkpoint.</p>${form('spreadsheet.apply','/app/move-in',h`${Object.entries(p.carry).map(([key,value])=>hidden(key,value))}${hidden('fingerprint',p.fingerprint)}`,'Apply accepted rows')}`)}`,{url})
+  const acceptedHeading=p.accepted.length>50?'First 50 accepted rows':'Accepted rows'
+  return page(env,title,actor,h`${backLink('/app/move-in','Move in')}<h1>${title}</h1><p class="gk-lede">${p.accepted.length} accepted · ${p.rejected.length} rejected. Nothing has been written.</p>${card('Rejected rows',p.rejected.length?table(['Source','Reason'],p.rejected.map(r=>[r.location,r.reason]),'Spreadsheet errors',{wrap:[0,1]}):h`<p>No rows rejected.</p>`)}${showMapping?card('Source mapping',h`<details><summary>${upkeep?'Map asset custom fields':'Map assets, assignees and teams'}</summary>${mapping}</details>`):''}${p.attention.length?card('Attention',table(['Source','Detail'],p.attention.map(r=>[r.location,r.reason]),'Import attention',{wrap:[0,1]})):''}${card(acceptedHeading,accepted)}${p.upkeepReview?upkeepSource(p.upkeepReview):''}${card('Import scope',h`<ul>${p.gaps.map(gap=>h`<li>${gap}</li>`)}</ul>`)}${card('Apply reviewed rows',h`<p>Correct rejected rows in your file or change source mappings and preview again. Applying retains the reviewed rejections and imports only accepted rows. Large files continue from their saved checkpoint.</p>${form('spreadsheet.apply','/app/move-in',h`${Object.entries(p.carry).map(([key,value])=>hidden(key,value))}${hidden('fingerprint',p.fingerprint)}`,'Apply accepted rows')}`)}`,{url})
 }
 export async function reconciliationPage(env:Bindings,actor:Actor,url:URL,id:string){
   const result=await genericReconciliation(env,actor,id,url)
-  return page(env,'Import reconciliation',actor,h`${backLink('/app/move-in','Move in')}<h1>Import reconciliation</h1>${table(['Source ID','Kind','Current imported values'],result.rows.map(r=>[String((r.value as any)?.sourceId??'Removed'),r.kind,h`<details><summary>Inspect values</summary><pre class="gk-import-values">${JSON.stringify(r.value,null,2)}</pre></details>`]),'Reconciled rows',{wrap:[0,2]})}${result.next!==null?h`<a href="?after=${result.next}">Next rows</a>`:''}`,{url})
+  const review=result.review
+  const issues=review?[...review.rejected,...review.attention]:[]
+  return page(env,'Import reconciliation',actor,h`${backLink('/app/move-in','Move in')}<h1>Import reconciliation</h1>${review?h`<p>${review.filename}</p>`:''}${review?.upkeepReview?upkeepSource(review.upkeepReview):''}${issues.length?card('Reviewed issues',table(['Source','Detail'],issues.map(row=>[row.location,row.reason]),'Reviewed issues',{wrap:[0,1]})):''}${table(['Source ID','Kind','Current imported values'],result.rows.map(r=>[String((r.value as any)?.sourceId??'Removed'),r.kind,h`<details><summary>Inspect values</summary><pre class="gk-import-values">${JSON.stringify(r.value,null,2)}</pre></details>`]),'Reconciled rows',{wrap:[0,2]})}${result.next!==null?h`<a href="?after=${result.next}">Next rows</a>`:''}`,{url})
 }

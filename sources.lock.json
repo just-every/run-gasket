@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "1b7159ed2f05d91efbce5f8a95ad99eb900d8830e9c5532dd10b4e11f9d26075",
+      "sha256": "bc3b60a56c6e1c0dae74a290d8d70df0ab3fd9bd50bc332809a9333f990a6f4e",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "0896f3c51f36906aa2ed8f7b12d5b4ea0d6b248021ce03394bd794fcaebaee55",
+      "sha256": "49e19450f2d6d490418a00a856c70322a5119b6dfd7511cb10b4115f5b035877",
       "executable": false
     },
     "DEMO.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "98a5c156712b20a42b22fa41a2bdd8016d08c0f6609fdccdc1b344a6cb952002",
+      "sha256": "2fc43e5859886ecb48226d6f81893f8bac8f63188fc830e7707ce2c750e1b5cf",
       "executable": false
     },
     "LICENSE": {
@@ -1772,7 +1772,7 @@
       "executable": false
     },
     "src/gasket/movein/csv.ts": {
-      "sha256": "5fca36c2c960d89f6b21f1264876625f73ff5e20edd1713441e16dec32c4624d",
+      "sha256": "f39a622717bed9d5d29f6d4788cc3ae696bea5059c84a464884bd198d3c4a02f",
       "executable": false
     },
     "src/gasket/movein/custom-target.ts": {
@@ -1800,7 +1800,7 @@
       "executable": false
     },
     "src/gasket/movein/generic.ts": {
-      "sha256": "a6c430c31e8ab655a110cd6b2f5e2d6377057c895110909e89d72f8a58054a32",
+      "sha256": "943af1c4dcac0c6d765d573a323de17bce901ecdff215e868a7fc94d7a256e39",
       "executable": false
     },
     "src/gasket/movein/maintainx-custom.ts": {
@@ -1824,11 +1824,11 @@
       "executable": false
     },
     "src/gasket/movein/upkeep-assets.ts": {
-      "sha256": "b1dad3d7bbef67aea2a7cf53a749436656891f8755c8a4eb0210e6953e572f84",
+      "sha256": "cd3f5011344e85ce2155ab92ae791748b7d601be39424d301bd87d1039d00a18",
       "executable": false
     },
     "src/gasket/movein/upkeep-native.ts": {
-      "sha256": "e39e27e50d87e24ea719fbb80f1586605134674e0d1dc42338bf0551e46b77d3",
+      "sha256": "ce4df2a9bef370c2d3a6b062162976252b78a87db6dda027e76b85a3fe0604e4",
       "executable": false
     },
     "src/gasket/nested.ts": {
@@ -2252,11 +2252,11 @@
       "executable": false
     },
     "src/gasket/ui/generic-movein.ts": {
-      "sha256": "e6b98b4d9ec501524ecd193329dc796c724004eed26248fbc38ffb202e4bb98d",
+      "sha256": "6d93a7f22b322c3797b8afdf0a202687e2d8813964f61416ec5ae2864653d880",
       "executable": false
     },
     "src/gasket/ui/html.ts": {
-      "sha256": "557fc0d134e0489308e985057786b96d2e53f668e225f0a342907915faa79740",
+      "sha256": "59655fd1f75a586469bfd5969c6e98f403d2b5fdef75529534f34739de9dd5ab",
       "executable": false
     },
     "src/gasket/ui/icons.ts": {
@@ -5084,7 +5084,7 @@
       "executable": false
     },
     "tests/gasket/upkeep-import.mjs": {
-      "sha256": "a4430fd592edd26c42207a3bda2fac73a5d56dd31595d4e847fb81a5bbc298a0",
+      "sha256": "4d7e717a15c9a4092ecdb17051e075705df111ebc7ba988ec0f2149aaa9a9b8c",
       "executable": false
     },
     "tests/gasket/vendor-follow-up-browser.mjs": {

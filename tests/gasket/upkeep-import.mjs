@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { file, harness } from './harness.mjs'
@@ -25,7 +26,9 @@ export async function upkeepImportJourney() {
     form.set('spreadsheet', new File([csv], filename, { type: 'text/csv' }))
     const previewPage = await h.raw('/app/move-in/spreadsheet-preview', { cookie: importer, form })
     assert.equal(previewPage.status, 200)
-    assert.match(await previewPage.text(), /9 accepted · 11 rejected/)
+    const previewHtml = await previewPage.text()
+    assert.match(previewHtml, /9 accepted · 11 rejected/)
+    assert.match(previewHtml, /These columns stay in the private reconciliation record/)
 
     await h.api('spreadsheet.preview', null, upload, 401)
     await h.api('spreadsheet.preview', technician, upload, 403)
@@ -36,13 +39,16 @@ export async function upkeepImportJourney() {
     const preview = await h.api('spreadsheet.preview', importer, upload)
     assert.equal(preview.counts.input, 20)
     assert.equal(preview.accepted.length, 9)
+    assert.equal(preview.upkeepReview.sourceSha256, createHash('sha256').update(csv).digest('hex'))
+    assert.deepEqual(preview.upkeepReview.sourceOnlyColumns,
+      ['Check In Procedure', 'Check out Procedure', 'Purchase Price', 'Team Name', 'Track Check Ins/Outs', 'Useful Life', 'Worker Email'])
     assert.match(preview.attention.find(item => item.location === 'CSV row 15').reason, /Needs Repair/)
     const rejections = new Map(preview.rejected.map(row => [Number(row.location.split(' ').at(-1)), row.reason]))
     assert.equal(rejections.size, 11)
     for (const [row, message] of [
       [7, /tag already used/], [8, /Duplicate UpKeep Asset ID.*row 3/], [9, /Location Name is required/],
       [10, /Service Date must be a valid UpKeep date/], [11, /Missing123 is missing/], [12, /cycle/], [13, /cycle/],
-      [14, /UpKeep Asset ID/], [18, /UkA1000005 is missing or was rejected/], [20, /Service Date is before Purchase Date/], [21, /Name is required/],
+      [14, /UpKeep Asset ID/], [18, /UkA1000005 is missing, ambiguous or was rejected/], [20, /Service Date is before Purchase Date/], [21, /Name is required/],
     ]) assert.match(rejections.get(row), message)
     assert.deepEqual((await h.api('assets', owner)).map(row => row.id), [existing], 'preview writes no asset')
     assert.deepEqual((await h.api('spreadsheet-imports', owner)).jobs, [], 'preview writes no import job')
@@ -58,7 +64,10 @@ export async function upkeepImportJourney() {
     assert.equal(differentBytes.error, 'reviewed_fingerprint_changed')
     assert.deepEqual((await h.api('assets', owner)).map(row => row.id), [existing])
 
-    const first = await h.api('spreadsheet.apply', importer, apply)
+    const applyUrl = await h.submit('spreadsheet.apply', importer, apply, '/app/move-in')
+    assert.equal(applyUrl.pathname, '/app/move-in')
+    const [firstJob] = (await h.api('spreadsheet-imports', importer)).jobs
+    const first = {job:firstJob.id,state:firstJob.state}
     assert.equal(first.state, 'completed')
     const imported = new Map(preview.accepted.map(row => [row.sourceId, row.targetId]))
     const asset = id => h.api(`assets/${imported.get(id)}`, owner)
@@ -77,10 +86,15 @@ export async function upkeepImportJourney() {
     assert.match(status.notes, /Status: Needs Repair/)
     assert.equal(status.status, 'in_service')
     const reconciliation = await h.api(`spreadsheet-imports/${first.job}/rows`, importer)
+    assert.deepEqual(reconciliation.review.upkeepReview, preview.upkeepReview)
+    assert.deepEqual(reconciliation.review.rejected, preview.rejected)
     assert.deepEqual(new Set(reconciliation.rows.map(row => row.value.sourceId)), new Set(imported.keys()))
     const motorSource = reconciliation.rows.find(row => row.targetId === motor.id).value.source
     assert.equal(motorSource['Worker Email'], 'tech@example.test')
     assert.equal(motorSource['Purchase Date'], '03/07/2023')
+    const reconciledHtml = await (await h.raw(`/app/move-in/reconciliation/${first.job}`, { cookie: importer })).text()
+    assert.match(reconciledHtml, /Reviewed issues/)
+    assert.match(reconciledHtml, /Purchase Price/)
     assert.equal((await h.api('members', owner)).some(member => member.email === 'tech@example.test'), false)
     assert.deepEqual(await h.api('spreadsheet.apply', importer, apply), first, 'replaying the reviewed file returns its existing job')
     const reviewedAgain = await h.api('spreadsheet.preview', importer, upload)
@@ -107,6 +121,43 @@ export async function upkeepImportJourney() {
     const second = await h.api('spreadsheet.apply', importer, apply)
     assert.notEqual(second.job, first.job)
     assert.equal(second.state, 'completed')
+
+    const corrected = csv.split('\n').map(line => {
+      if (!line.startsWith('UkA1000005,')) return line
+      const cells = line.split(',')
+      cells[8] = 'Utilities Hall'
+      return cells.join(',')
+    }).join('\n').replace('Water treatment skid', 'Changed source skid name')
+    const correction = await h.api('spreadsheet.preview', importer, {
+      ...upload, spreadsheet: file(filename, corrected, 'text/csv'),
+    })
+    assert.deepEqual(new Set(correction.accepted.map(row => row.sourceId)), new Set(['UkA1000005','UkC1000012']))
+    assert.match(correction.rejected.find(row => row.location === 'csv row 5').reason, /already imported with different values/)
+    assert.equal(correction.attention.filter(row => row.reason.includes('already imported')).length, 8)
+    const correctionJob = await h.api('spreadsheet.apply', importer, { ...correction.carry, fingerprint: correction.fingerprint })
+    assert.equal(correctionJob.state, 'completed')
+    const fixedPump = correction.accepted.find(row => row.sourceId === 'UkA1000005').targetId
+    const fixedChild = correction.accepted.find(row => row.sourceId === 'UkC1000012').targetId
+    assert.equal((await h.api(`assets/${fixedChild}`, owner)).parent_id, fixedPump)
+    assert.equal((await asset('0000073201')).name, 'Water treatment skid')
+    assert.deepEqual(await h.api('spreadsheet.apply', importer, { ...correction.carry, fingerprint: correction.fingerprint }), correctionJob)
+    assert.equal((await undo(correctionJob.job)).state, 'undone')
+    assert.equal((await h.api('assets', owner)).length, 10)
+
+    const namePreview = await h.api('spreadsheet.preview', importer, {
+      ...upload, spreadsheet: file('Name-parents.csv', 'Asset ID,Name,Location Name,Parent Asset Name\nchild,Name-based child,Utilities Hall,Name-based parent\n\nparent,Name-based parent,Utilities Hall,\nunnamed,,Utilities Hall,\n'),
+    })
+    assert.deepEqual(namePreview.accepted.map(row => row.sourceId), ['parent','child'])
+    assert.equal(namePreview.accepted[1].native.parent, namePreview.accepted[0].targetId)
+    assert.equal(namePreview.rejected[0].location, 'csv row 5')
+    const nameJob = await h.api('spreadsheet.apply', importer, { ...namePreview.carry, fingerprint: namePreview.fingerprint })
+    const namedChild = namePreview.accepted[1].targetId
+    await h.api('asset.state', importer, { asset: namedChild, state: 'out_of_service', effectiveOn: '2027-03-07T08:00', reason: 'Locked out' })
+    const refused = await h.api('spreadsheet.job', importer, { job:nameJob.job, action:'undo' }, 409)
+    assert.equal(refused.error, 'native_edit_conflict')
+    assert.equal((await h.api(`assets/${namedChild}`, owner)).status, 'out_of_service')
+    assert.equal((await h.api(`assets/${namedChild}`, owner)).parent_id, namePreview.accepted[0].targetId)
+
     const nativeChild = (await h.api('asset.create', owner, {
       name: 'New local screen', tag: 'NEW-SCREEN', location: motor.location, level: 'component', parent: motor.id,
     })).id
