@@ -57,3 +57,19 @@ Preview writes nothing. It shows accepted native values, rejected rows and retai
 - Locations require a named enabled authenticated portal. Public portals are refused. PMs use the ordinary calendar and crew validators and an explicit `Active` value of yes or no. Importing a schedule does not generate work. Historical consumption is retained as source text: it never issues stock, creates work, or sends a notification.
 
 Original spreadsheets remain in the import kit's private journal. The import, templates and reconciliation require current move-in permission at every door. No delivery provider is used.
+
+## UpKeep exports
+
+In **More → Move in → Upload UpKeep exports**, choose Assets, Open and completed work orders, or Calendar PM schedules. Upload one CSV or one single-sheet XLSX per preview. Export the assets first and keep the UpKeep ID columns in the files. Keep IDs and barcodes as text in Excel to preserve leading zeros. Choose the slash date order used in your UpKeep account.
+
+| Export | Columns to include |
+| --- | --- |
+| Assets | `Asset ID`, `Name` and `Location Name`. `Barcode` becomes the Gasket tag, with `UK-` plus the Asset ID as a fallback. Serial number, category and description are carried when present. |
+| Work orders | `Work Order ID`, `Work Order Title`, `Work Order Status` and `Asset ID` or `Asset Name`. Open work can use a location name when no asset is specified. Open and In Progress need a due date and a created or start date. Complete needs a completion date and an asset. Separate completion date and time columns are combined in the site's clock. Parts, labor and additional USD costs appear in asset history for completed work. |
+| PM schedules | `Schedule ID`, `Work Order Name` or `PM Name`, `Schedule Type`, asset or location, `Next Due Date` or `Starts on Date`, and a day or week interval. Map the source checklist to an existing Gasket checklist. For rows with no checklist reference, select a default checklist. Every imported schedule stays paused regardless of the source's pause or first-work-order setting. |
+
+The preview lists unresolved links and rejected rows before you apply. Use **Source mapping** to match an asset, assignee, team or PM checklist to an existing Gasket record. Review the mapping again before applying. The spreadsheet journal's **Reconcile rows** shows the source ID, original cells, and current Gasket values for each imported row. Replaying a reviewed import adds no duplicate records. A later export shows IDs already imported and flags rows whose source values changed.
+
+This file import covers flat asset records, open and completed work, and day or week calendar PMs. Rows referencing asset parents or original files, unsupported work statuses, and PMs with meter triggers, multiple weekdays, month/day-of-month rules, end dates or inactive periods are listed for review. API extraction, attachment binaries, and the other UpKeep record classes are outside this file import.
+
+UpKeep publishes the source field names for these exports. [Assets](https://help.onupkeep.com/en/articles/4723801-how-to-import-or-update-assets) · [Work order export](https://help.onupkeep.com/en/articles/9736598-how-to-export-work-orders) · [Work history fields](https://help.onupkeep.com/en/articles/1746947-how-to-import-or-update-work-orders-and-work-order-history) · [PM schedules](https://help.onupkeep.com/en/articles/10128490-how-to-import-or-update-preventive-maintenance)

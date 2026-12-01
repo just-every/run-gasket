@@ -31,6 +31,7 @@ export async function upkeepMigrationJourney() {
   const h = await harness({ clockInstant: Date.parse('2027-01-10T12:00:00Z') })
   try {
     const owner = await h.owner()
+    await h.api('site.configure', owner, { name: 'Lakeside maintenance', timezone: 'UTC' })
     await h.api('access.give', owner, { name: 'Lee Planner', email: 'planner@example.test', role: 'lead' })
     await h.api('access.give', owner, { name: 'Sam Mechanic', email: 'tech@example.test', role: 'maintainer' })
     const lead = await h.signIn('planner@example.test'), tech = await h.signIn('tech@example.test')
@@ -51,8 +52,9 @@ export async function upkeepMigrationJourney() {
     }
 
     const home = await h.raw('/app/move-in', { cookie: lead })
-    assert.equal(home.status, 200)
-    assert.match(await home.text(), /Upload UpKeep exports[\s\S]*Preview UpKeep export/)
+    const homeHtml = await home.text()
+    assert.equal(home.status, 200, homeHtml.match(/<h1>[^<]*<\/h1>/)?.[0])
+    assert.match(homeHtml, /Upload UpKeep exports[\s\S]*Preview UpKeep export/)
     assert.equal((await h.raw('/app/move-in', { cookie: tech })).status, 403)
 
     const assetCsv = csv(assets), assetFile = 'upkeep-assets.csv'
