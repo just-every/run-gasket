@@ -29,7 +29,7 @@ import { costingPage } from './ui/costing'
 import { costingCsv } from './costing'
 import { labelsPage, scanPage } from './ui/labels'
 import { submitRequest, requestFile } from './requests'
-import { responseSettingsPage, requestPortalPage, requestReceiptPage, requestSettingsPage, requestsPage, requestPage } from './ui/requests'
+import { myRequestPage, myRequestsPage, responseSettingsPage, requestPortalPage, requestReceiptPage, requestSettingsPage, requestsPage, requestPage } from './ui/requests'
 import { catalogPreviewPage } from './ui/catalog-preview'
 import { partMergePage } from './ui/part-merge'
 import { partPhoto } from './part-photos'
@@ -216,7 +216,7 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
       response.headers.set('idempotency-replayed', String(kept.replayed))
       return response
     }
-    return json(await action(env, actor, await Input.from(request), request))
+    return json(await action(env, actor, await (path === 'request.reply' ? requestIntakeInput(request) : Input.from(request)), request))
   }
   if (versioned) {
     const download = path.match(/^(documents|evidence|signature-marks)\/([\w-]+)\/file$/)
@@ -257,7 +257,7 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     const action: typeof actions[string] | undefined = preview ? (bindings, member, input) => preview.run(bindings, member, input) : name && Object.hasOwn(actions, name) ? actions[name] : undefined
     if (!action) throw new GasketError('not_found', 404)
     const enhanced = request.headers.get('accept') === ['application', 'json'].join('/')
-    const input = await Input.from(request)
+    const input = await (name === 'request.reply' ? requestIntakeInput(request) : Input.from(request))
     const returnTo = safeReturnTo(input.text('returnTo', { optional: true, max: 300 }) || '/app', '/app')
     const id = saveId(input.text('__gk_save', { optional: true, max: 100 }))
     const receipt = `/app/save-receipts/${id}`
@@ -349,6 +349,7 @@ const pages: Record<string, Page> = {
   costing: (env,actor,url) => costingPage(env,actor,url),
   costingCsv: async (env,actor,url) => new Response(await costingCsv(env,actor,url), {headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="maintenance-costs.csv"','cache-control':'private, no-store','x-content-type-options':'nosniff'}}),
   labels:(env,actor,url)=>labelsPage(env,actor,url),
+  myRequests:(env,actor,url)=>myRequestsPage(env,actor,url), myRequest:(env,actor,url,id)=>myRequestPage(env,actor,url,id),
   requestReport:(env,actor,url)=>requestReportPage(env,actor,url),
   requestReportCsv:async (env,actor,url)=>new Response(await requestReportCsv(env,actor,url),{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="requests.csv"','cache-control':'private, no-store','x-content-type-options':'nosniff'}}),
   requestPortals:(env,actor,url)=>requestSettingsPage(env,actor,url), requests:(env,actor,url)=>requestsPage(env,actor,url), request:(env,actor,url,id)=>requestPage(env,actor,url,id), requestFile:(env,actor,_url,id)=>requestFile(env,actor,id),

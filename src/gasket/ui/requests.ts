@@ -4,9 +4,9 @@ import { responseNotices, responseSettings } from '../request-response'
 // The existing Gasket cards/forms, with no new visual identity.
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
-import { all, insist, newId } from '../core'
+import { all, insist, newId, type Row } from '../core'
 import { showInstant } from '../dates'
-import { confirmation, getPortal, intake, portalSettings, requestDetail, requestQueue, type RequestField } from '../requests'
+import { canFollowRequests, confirmation, getPortal, intake, myRequestDetail, myRequests, portalSettings, requestQueue, triageRequestDetail, type RequestField } from '../requests'
 import { area, backLink, card, checkbox, field, fileField, form, h, hidden, raw, select, table, tag } from './html'
 import { page } from './shell'
 
@@ -29,6 +29,7 @@ export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id
   const submissionKey=newId()
   const body=h`<p><img src="/brand/mark.svg" width="40" height="40" alt="Gasket"></p><h1>${p.name}</h1>
     <nav aria-label="${t('language')}">${actor?h`<a href="/app/settings/language">${t('languageSettings')}</a>`:h`<a href="${languageLink(url,'en-US')}" lang="en-US">English (US)</a> · <a href="${languageLink(url,'es-US')}" lang="es-US">Español (EE. UU.)</a>`}</nav><p class="gk-lede">${t('report')}</p><p>${t('emergency')}</p>
+    ${actor && canFollowRequests(actor) ? h`<p><a href="/app/my-requests">${t('myRequests')}</a></p>` : ''}
     ${target?h`<h2>${target.name}</h2>`:h`<p>${t('published')}</p>`}
     ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}" data-messages="${JSON.stringify(language.messages)}">
       ${hidden('submissionKey',submissionKey)}<noscript><p>${t('noScript')} <a href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeAgain')}</p></noscript><p><a data-request-receipt href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeRepeat')}</p>${target?hidden('target',target.id):actor?select(t('asset'),'target',targets.map(t=>({value:t.id,label:t.name})),'',{blank:t('choose')}):field(t('code'),'target',{hint:t('codeHint')})}
@@ -45,7 +46,7 @@ export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id
 export async function requestReceiptPage(env:Bindings,url:URL,id:string,key:string,request:Request,actor:Actor|null) {
   const language=await intakeLanguage(env,await displayLocale(env,actor,request)),t=language.text
   const number=await confirmation(env,id,key)
-  return languageCookie(await page(env,t('received'),null,h`<h1>${t('received')}</h1><p role="status">${t('confirmation',{number})}</p><p>${t('triage')}</p><p><a href="/request/${id}">${t('another')}</a></p>`,{url,language}),request,actor)
+  return languageCookie(await page(env,t('received'),null,h`<h1>${t('received')}</h1><p role="status">${t('confirmation',{number})}</p><p>${t('triage')}</p><p><a href="/request/${id}">${t('another')}</a>${actor && canFollowRequests(actor) ? h` · <a href="/app/my-requests">${t('myRequests')}</a>` : ''}</p>`,{url,language}),request,actor)
 }
 function languageLink(url:URL,locale:string) {
   const copy=new URL(url);copy.searchParams.set('language',locale);return copy.pathname+copy.search
@@ -70,19 +71,68 @@ export async function requestsPage(env:Bindings,actor:Actor,url:URL) {
     ${notices.length?card('Your request escalations',h`<p>Stored in-app notices; no external delivery claimed. Open the request to inspect its current clocks and retained ownership.</p><ul>${notices.map(n=>h`<li><a href="/app/requests/${n.request_id}">R-${n.number}</a> · ${n.kind} overdue · ${showInstant(n.created_at,actor.zone)}</li>`)}</ul>`):''}
     ${card('Intake queue',rows.length?table(['Request','Target','Urgency','Impact','Criticality','Status','Fault'],rows.map(r=>[h`<a href="/app/requests/${r.id}">R-${r.number}</a>`,r.target,r.urgency,r.impact,r.criticality??'—',r.status,r.description]),'Requests',{wrap:[1,6]}):h`<p>No requests match.</p>`)}`,{url})
 }
+export async function myRequestsPage(env: Bindings, actor: Actor, url: URL) {
+  const rows = await myRequests(env, actor)
+  const portals = await all(env, 'SELECT id,name FROM gk_request_portals WHERE enabled=1 ORDER BY name')
+  return page(env, 'My Requests', actor, h`<h1>My Requests</h1>
+    ${rows.length ? table(['Request','Target','Fault','Status','Submitted'], rows.map(r => [
+      h`<a href="/app/my-requests/${r.id}">R-${r.number}</a>`, r.target, r.description, tag(r.status), showInstant(r.created_at,actor.zone),
+    ]), 'My requests', {wrap:[1,2]}) : h`<p>You haven’t submitted any requests.</p>`}
+    ${portals.length ? card('Report a fault', h`<ul>${portals.map(p => h`<li><a href="/request/${p.id}">${p.name}</a></li>`)}</ul>`) : ''}`, {url})
+}
+
+function photoLinks(files: Row[], showDigest = false) {
+  return files.length ? h`<ul>${files.map(f => h`<li><a href="/app/request-files/${f.id}">${f.filename}</a>${showDigest ? h` · ${f.sha256}` : ''}</li>`)}</ul>` : ''
+}
+
+function replyForm(id: string, version: number, back: string, label: string, submit: string) {
+  return form('request.reply', back, h`${hidden('request',id)}${hidden('version',version)}
+    ${area(label,'text',{required:false})}
+    ${fileField('Photo','photo',{accept:'image/png,image/jpeg',hint:'Optional PNG or JPEG, up to 1.5 MB. Up to five photos across the request.'})}`, submit, {multipart:true})
+}
+
+const requesterEventLabels: Record<string, string> = {
+  submitted: 'Submitted', assess: 'Acknowledged', ask_details: 'Triage asked for details',
+  details_supplied: 'Details supplied', requester_message: 'Requester message', triage_message: 'Triage update',
+  approve: 'Planned', decline: 'Declined', abandon: 'Closed without repair',
+  duplicate: 'Linked to an existing fault report', work_created: 'Corrective work planned',
+}
+
+function timeline(events: Row[], actor: Actor, staff = false) {
+  return h`<ol>${events.map(event => h`<li><strong>${(staff ? null : requesterEventLabels[event.kind]) ?? event.kind.replace(/_/g,' ')}</strong> · ${showInstant(event.at,actor.zone)}
+    ${event.text ? h`<p>${event.text}</p>` : ''}${photoLinks(event.files,staff)}<span class="gk-sub">${event.actor || 'Contact as given'}</span></li>`)}</ol>`
+}
+
+export async function myRequestPage(env: Bindings, actor: Actor, url: URL, id: string) {
+  const r = await myRequestDetail(env, actor, id)
+  const canReply = !['Resolved','Declined'].includes(r.requesterStatus)
+  return page(env, `R-${r.number}`, actor, h`${backLink('/app/my-requests','Back to My Requests')}
+    <h1>R-${r.number} · ${r.target}</h1><p>${tag(r.requesterStatus)} · ${r.urgency}${r.status === 'needs_details' ? ' · Triage is waiting for your reply' : ''}</p>
+    ${card('Reported fault', h`<p>${r.description}</p><p>Contact as given (unverified): ${r.contact}</p>
+      ${r.form.map(f => h`<p><strong>${f.label}:</strong> ${r.answers[f.key] || (f.type==='photo' && r.files.some(photo => photo.field_key===f.key) ? 'See attached photo' : '—')}</p>`)}
+      ${photoLinks(r.files)}`)}
+    ${r.completion ? card('Completion summary', h`<p>${r.completion.summary}</p><p>Resolved ${showInstant(r.completion.at,actor.zone)}</p>`) : ''}
+    ${card('Request conversation', h`${timeline(r.timeline,actor)}
+      ${canReply ? replyForm(r.id,r.version,url.pathname,'Your reply',r.status==='needs_details' ? 'Supply requested details' : 'Send reply') : ''}`)}`, {url})
+}
+
 export async function requestPage(env:Bindings,actor:Actor,url:URL,id:string) {
-  const r=await requestDetail(env,actor,id)
-  const lead=can(actor,'work.assign'),back=`/app/requests/${r.id}`
-  const candidates=lead?(await requestQueue(env,actor,new URL('https://gasket.invalid'))).filter(c=>c.id!==r.id&&!c.duplicate_of&&!['declined','abandoned'].includes(c.status)):[]
-  return page(env,`R-${r.number}`,actor,h`${can(actor,'work.assign')?backLink('/app/requests','Back to requests'):''}<h1>R-${r.number} · ${r.target}</h1><p>${tag(r.status)} · ${r.urgency} · ${r.impact}</p>${lead && (r.routed_team || r.routed_person || r.due_date)?h`<p>Routed to ${r.routed_team ?? ''}${r.routed_person ? ` · ${r.routed_person}` : ''}${r.due_date ? ` · due ${r.due_date}` : ''}</p>`:''}${lead && r.work_order_id?h`<p><a class="gk-button" href="/app/work/${r.work_order_id}">Open linked corrective work</a></p>`:''}${lead && r.linked.length>1?h`<p>Linked reports: ${r.linked.map((l:any)=>h`<a href="/app/requests/${l.id}">R-${l.number}</a> `)}</p>`:''}
+  if (!can(actor,'work.assign')) return myRequestPage(env,actor,url,id)
+  const r=await triageRequestDetail(env,actor,id)
+  const back=`/app/requests/${r.id}`
+  const candidates=(await requestQueue(env,actor,new URL('https://gasket.invalid'))).filter(c=>c.id!==r.id&&!c.duplicate_of&&!['declined','abandoned'].includes(c.status))
+  return page(env,`R-${r.number}`,actor,h`${backLink('/app/requests','Back to requests')}<h1>R-${r.number} · ${r.target}</h1><p>${tag(r.status)} · ${r.urgency} · ${r.impact}</p>${(r.routed_team || r.routed_person || r.due_date)?h`<p>Routed to ${r.routed_team ?? ''}${r.routed_person ? ` · ${r.routed_person}` : ''}${r.due_date ? ` · due ${r.due_date}` : ''}</p>`:''}${r.work_order_id?h`<p><a class="gk-button" href="/app/work/${r.work_order_id}">Open linked corrective work</a></p>`:''}${r.linked.length>1?h`<p>Linked reports: ${r.linked.map((l:any)=>h`<a href="/app/requests/${l.id}">R-${l.number}</a> `)}</p>`:''}
     ${r.erased_at?h`<p role="status">Private request data erased.</p>`:''}
-    ${lead && r.clock?card('Response clocks',h`<p>Accountable owner: ${r.clock.ownerName}. Escalates to: ${r.clock.escalationName}.</p><p>Policy revision ${r.clock.policy.revision} · ${r.clock.policy.afterHours==='elapsed'?'24-hour elapsed clock':'Site business clock'} · ${r.clock.policy.zone}</p>${table(['Clock','Counted minutes','Target minutes','State'],[['Acknowledgment',r.clock.acknowledgment.elapsedMinutes.toFixed(1),r.clock.acknowledgment.targetMinutes,r.clock.acknowledgedAt?'Acknowledged':r.clock.acknowledgment.overdue?'Overdue':'Waiting'],['Resolution',r.clock.resolution.elapsedMinutes.toFixed(1),r.clock.resolution.targetMinutes,r.clock.resolvedAt?'Resolved':r.clock.resolution.overdue?'Overdue':'Waiting']])}${r.clock.paused?h`<p role="status">Paused: ${r.clock.pauseReason}. This request remains in the backlog.</p>`:''}${!r.clock.resolvedAt?form('request.clock',back,h`${hidden('request',r.id)}${hidden('revision',r.clock.revision)}${hidden('kind',r.clock.paused?'resume':'pause')}${field('Clock change reason','reason')}`,r.clock.paused?'Resume clocks':'Pause clocks'):''}${r.clock.notices.map((n:any)=>h`<p>${n.kind} overdue · ${n.recipient} · accountable owner ${n.owner} · ${showInstant(n.created_at,actor.zone)}${(n.kind==='acknowledgment'?r.clock.acknowledgedAt:r.clock.resolvedAt)?' · settled':' · retained escalation'}</p>`)}`):''}
+    ${r.clock?card('Response clocks',h`<p>Accountable owner: ${r.clock.ownerName}. Escalates to: ${r.clock.escalationName}.</p><p>Policy revision ${r.clock.policy.revision} · ${r.clock.policy.afterHours==='elapsed'?'24-hour elapsed clock':'Site business clock'} · ${r.clock.policy.zone}</p>${table(['Clock','Counted minutes','Target minutes','State'],[['Acknowledgment',r.clock.acknowledgment.elapsedMinutes.toFixed(1),r.clock.acknowledgment.targetMinutes,r.clock.acknowledgedAt?'Acknowledged':r.clock.acknowledgment.overdue?'Overdue':'Waiting'],['Resolution',r.clock.resolution.elapsedMinutes.toFixed(1),r.clock.resolution.targetMinutes,r.clock.resolvedAt?'Resolved':r.clock.resolution.overdue?'Overdue':'Waiting']])}${r.clock.paused?h`<p role="status">Paused: ${r.clock.pauseReason}. This request remains in the backlog.</p>`:''}${!r.clock.resolvedAt?form('request.clock',back,h`${hidden('request',r.id)}${hidden('revision',r.clock.revision)}${hidden('kind',r.clock.paused?'resume':'pause')}${field('Clock change reason','reason')}`,r.clock.paused?'Resume clocks':'Pause clocks'):''}${r.clock.notices.map((n:any)=>h`<p>${n.kind} overdue · ${n.recipient} · accountable owner ${n.owner} · ${showInstant(n.created_at,actor.zone)}${(n.kind==='acknowledgment'?r.clock.acknowledgedAt:r.clock.resolvedAt)?' · settled':' · retained escalation'}</p>`)}`):''}
     ${card('Reported fault',h`<p>${r.description}</p><p>Contact as given (unverified): ${r.contact}</p>${r.form.map((f:RequestField)=>h`<p><strong>${f.label}:</strong> ${r.answers[f.key] || (f.type==='photo'?'See attached photo':'—')}</p>`)}<ul>${r.files.map((f:any)=>h`<li><a href="/app/request-files/${f.id}">${f.filename}</a> · ${f.sha256}</li>`)}</ul>`)}
-    ${lead && !['converted','duplicate','declined','abandoned'].includes(r.status)?card('Triage',h`${form('request.triage',back,h`${hidden('request',r.id)}${hidden('version',r.version)}${select('Decision','decision',[{value:'assess',label:'Record assessment'},{value:'ask_details',label:'Ask for details (record in timeline)'},{value:'approve',label:'Approve for work'},{value:'decline',label:'Decline with reason'},{value:'abandon',label:'Mark abandoned (retain report)'}])}${select('Production impact','impact',['unknown','running','reduced','stopped'].map(value=>({value,label:value})),r.impact)}${area('Reason or question','reason')}`,'Record triage decision')}<p>Record the question here, then contact the operator through your normal channel.</p>${candidates.length?form('request.triage',back,h`${hidden('request',r.id)}${hidden('version',r.version)}${hidden('decision','duplicate')}${select('Original report','canonical',candidates.map(c=>({value:c.id,label:`R-${c.number} · ${c.description.slice(0,90)}`})))}${field('Why these reports describe the same fault','reason')}`,'Link as duplicate'):''}`):''}
-    ${lead && r.status==='approved'?card('Corrective work',h`<p>The original fault description, target, urgency, requester and all linked reports/photos will be retained without retyping.</p>${form('request.convert','/app/work/{id}',h`${hidden('request',r.id)}${hidden('version',r.version)}${field('Due','due',{type:'date',value:actor.today})}`,'Create one corrective order')}`):''}
-    ${r.requester_id===actor.id&&r.status==='needs_details'?card('Supply details',form('request.reply',back,h`${hidden('request',r.id)}${hidden('version',r.version)}${area('Your reply','text')}`,'Supply requested details')):''}
+    ${!['converted','duplicate','declined','abandoned'].includes(r.status)?card('Triage',h`${form('request.triage',back,h`${hidden('request',r.id)}${hidden('version',r.version)}${select('Decision','decision',[{value:'assess',label:'Record assessment'},{value:'ask_details',label:'Ask for details (record in timeline)'},{value:'approve',label:'Approve for work'},{value:'decline',label:'Decline with reason'},{value:'abandon',label:'Mark abandoned (retain report)'}])}${select('Production impact','impact',['unknown','running','reduced','stopped'].map(value=>({value,label:value})),r.impact)}${area('Reason or question','reason')}`,'Record triage decision')}<p>${r.requester_id ? 'Questions are visible to the requester in My Requests.' : 'For a public report, contact the operator through your normal channel.'}</p>${candidates.length?form('request.triage',back,h`${hidden('request',r.id)}${hidden('version',r.version)}${hidden('decision','duplicate')}${select('Original report','canonical',candidates.map(c=>({value:c.id,label:`R-${c.number} · ${c.description.slice(0,90)}`})))}${field('Why these reports describe the same fault','reason')}`,'Link as duplicate'):''}`):''}
+    ${r.status==='approved'?card('Corrective work',h`<p>The original fault description, target, urgency, requester and all linked reports/photos will be retained without retyping.</p>${form('request.convert','/app/work/{id}',h`${hidden('request',r.id)}${hidden('version',r.version)}${field('Due','due',{type:'date',value:actor.today})}`,'Create one corrective order')}`):''}
+    ${r.requester_id && canFollowRequests(actor) && !['declined','abandoned'].includes(r.status) && !['closed','cancelled'].includes(r.work_status)
+      ? card(r.requester_id===actor.id ? 'Reply' : 'Send an update to the requester', replyForm(r.id,r.version,back,
+        r.requester_id===actor.id ? 'Your reply' : 'Message for the requester',
+        r.requester_id===actor.id && r.status==='needs_details' ? 'Supply requested details' : 'Send update')) : ''}
     ${actor.role==='owner'&&!r.erased_at?card('Erase private request data',form('request.erase',back,h`${hidden('request',r.id)}${hidden('version',r.version)}${checkbox('Remove contact, photos, answers and details, including copied corrective fault details','confirm')}`,'Erase request data')):''}
-    ${card('Timeline',h`<ol>${r.timeline.map((e:any)=>h`<li><strong>${e.kind.replace(/_/g,' ')}</strong> · ${showInstant(e.at,actor.zone)}<p>${e.text}</p><span class="gk-sub">${e.actor || 'Contact as given'}</span></li>`)}</ol>`)}`,{url})
+    ${card('Timeline',timeline(r.timeline,actor,true))}`,{url})
 }
 
 export async function responseSettingsPage(env:Bindings,actor:Actor,url:URL) {

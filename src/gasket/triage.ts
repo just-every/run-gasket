@@ -1,15 +1,15 @@
 // Lead decisions retain every report and original file. Duplicate groups have
 // one root, never chains; all linking/conversion decisions use version guards.
 import type { Bindings } from '../auth.server'
-import type { Actor } from './actor'
+import { can, type Actor } from './actor'
 import { all, AUDIT_INSERT, commit, guard, insist, now, one, stmt } from './core'
 import { Input } from './input'
-import { requestDetail, triager } from './requests'
+import { canFollowRequests, requestPhoto, storeRequestPhoto, triageRequestDetail, triager } from './requests'
 import { createCorrective, doorOf } from './work'
 
 export async function triageRequest(env:Bindings,actor:Actor,input:Input) {
   triager(actor)
-  const r=await requestDetail(env,actor,input.text('request')),version=input.integer('version',{min:1})
+  const r=await triageRequestDetail(env,actor,input.text('request')),version=input.integer('version',{min:1})
   insist(r.version===version,'stale',409)
   const decision=input.text('decision'),reason=input.text('reason',{max:2000}),impact=input.text('impact',{optional:true}) || r.impact
   insist(['assess','ask_details','approve','decline','abandon','duplicate'].includes(decision),'invalid_triage_decision')
@@ -18,7 +18,7 @@ export async function triageRequest(env:Bindings,actor:Actor,input:Input) {
   const statements=[guard(env,'stale','EXISTS(SELECT 1 FROM gk_requests WHERE id=? AND version=?)',r.id,version)]
   let canonical:any=null
   if(decision==='duplicate') {
-    canonical=await requestDetail(env,actor,input.text('canonical'))
+    canonical=await triageRequestDetail(env,actor,input.text('canonical'))
     insist(canonical.id!==r.id && !canonical.duplicate_of && !['declined','abandoned'].includes(canonical.status),'invalid_duplicate',409)
     insist((r.asset_id && r.asset_id===canonical.asset_id) || (!r.asset_id && !canonical.asset_id && r.location===canonical.location),'different_fault_target',409)
     insist(!await one(env,'SELECT 1 FROM gk_requests WHERE duplicate_of=?',r.id),'duplicate_group_has_children',409)
@@ -35,19 +35,32 @@ export async function triageRequest(env:Bindings,actor:Actor,input:Input) {
   return {id:r.id}
 }
 export async function replyToRequest(env:Bindings,actor:Actor,input:Input) {
-  const r=await requestDetail(env,actor,input.text('request'))
-  insist(r.requester_id===actor.id,'not_your_request',403)
-  insist(r.status==='needs_details','request_not_awaiting_details',409)
-  const version=input.integer('version',{min:1}),text=input.text('text',{max:2000})
+  insist(canFollowRequests(actor), 'forbidden', 403)
+  const id = input.text('request')
+  const r = await one(env, `SELECT r.id,r.requester_id,r.status,r.version,w.status AS work_status
+    FROM gk_requests r LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.id=? AND r.erased_at IS NULL`, id)
+  insist(r?.requester_id && (r.requester_id===actor.id || can(actor,'work.assign')), 'forbidden', 403)
+  insist(!['declined','abandoned'].includes(r.status) && !['closed','cancelled'].includes(r.work_status), 'request_not_open', 409)
+  const version = input.integer('version',{min:1}), text = input.text('text',{optional:true,max:2000})
   insist(r.version===version,'stale',409)
-  await commit(env,[guard(env,'stale','EXISTS(SELECT 1 FROM gk_requests WHERE id=? AND version=? AND status=\'needs_details\')',r.id,version),
-    stmt(env,"UPDATE gk_requests SET status='new',version=version+1 WHERE id=?",r.id),
-    stmt(env,"INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,'details_supplied',?,?,?)",r.id,text,actor.id,now())],{actor:actor.id,action:'request.reply',subject:r.id,detail:{text}})
-  return {id:r.id}
+  const photo = await requestPhoto(input, 'photo', true)
+  insist(text || photo, 'request_reply_required')
+  const requester = r.requester_id === actor.id
+  const suppliedDetails = requester && r.status === 'needs_details'
+  const kind = requester ? (suppliedDetails ? 'details_supplied' : 'requester_message') : 'triage_message'
+  await commit(env, [
+    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_requests r LEFT JOIN gk_work_orders w ON w.id=r.work_order_id
+      WHERE r.id=? AND r.version=? AND (w.status IS NULL OR w.status NOT IN ('closed','cancelled')))`, id, version),
+    ...(photo ? [guard(env, 'too_many_photos', '(SELECT COUNT(*) FROM gk_request_files WHERE request_id=?)<5', id)] : []),
+    stmt(env, 'UPDATE gk_requests SET status=?,version=version+1 WHERE id=?', suppliedDetails ? 'new' : r.status, id),
+    stmt(env, 'INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,?,?,?,?)', id, kind, text, actor.id, now()),
+    ...(photo ? [storeRequestPhoto(env, id, photo, true)] : []),
+  ], {actor:actor.id,action:'request.reply',subject:id,detail:{text, photo:photo ? {id:photo.id, sha256:photo.sha256} : null}})
+  return {id}
 }
 export async function convertRequest(env:Bindings,actor:Actor,input:Input,request:Request) {
   triager(actor)
-  const r=await requestDetail(env,actor,input.text('request'))
+  const r=await triageRequestDetail(env,actor,input.text('request'))
   insist(!r.duplicate_of,'convert_canonical_request',409)
   if(r.work_order_id)return {id:r.work_order_id}
   insist(r.status==='approved','request_not_approved',409)

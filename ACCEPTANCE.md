@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -630,7 +630,7 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-INPUT-001
 
 #### REQ-004 — Requester status and two-way updates
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Requesters see submitted, acknowledged, planned, waiting, resolved or declined status for their own reports and exchange scoped comments/photos. Actual email/push delivery follows configured events; resolution links the completion summary while hiding rates, private notes and other requests. The requester conversation is its own; the team's internal comments on the work order and asset (PLAN-006) never appear in it. REQ-003 currently records attributable questions, replies and decisions on request timelines; this clause inherits their requester conversation/delivery under own-request scope before those external doors ship.
 
@@ -638,8 +638,8 @@ Core · target · **missing**
 1. Submit as an operator, receive acknowledgment, reply with a photo, observe a waiting-on-parts update and then a technician resolution.
 2. Inspect mailbox/push edge and portal privacy using another requester, and see none of the work order's internal comments (PLAN-006) in the portal.
 
-**Evidence.** None.
-**Gap.** No requester status page, conversation or lifecycle notifications.
+**Evidence.** `tests/gasket/requests.mjs` — requesterJourney follows an operator's report in My Requests from submission to acknowledgment, waiting for parts and reviewed resolution. It exercises photo replies in both directions, the shared completion summary, and refusal of another operator's direct page, API and attachment reads. Work and asset comments and private review text stay out of the requester view.
+**Gap.** Configured lifecycle email and push delivery remain unproved. The page uses existing signed-in human memberships at the primary site.
 
 #### REQ-005 — Response targets and escalation
 

@@ -139,7 +139,7 @@ async function requestScreens(f,requestId) {
   finally {await context.close();await browser.close()}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  const journeys={portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
+  const journeys={portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,requester:requesterJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
   const task=process.env.REQUEST_JOURNEY || 'all'
   assert.ok(task==='all' || Object.hasOwn(journeys,task),`Unknown request journey: ${task}`)
   for(const journey of task==='all'?Object.values(journeys):[journeys[task]])await journey()
@@ -376,6 +376,134 @@ export async function requestTriageJourney() {
   } finally {await context?.close();await browser?.close();await h.close()}
 }
 
+
+export async function requesterJourney() {
+  const {h,cookie,asset,payload,post}=await requestFixture()
+  let browser,context
+  try {
+    const {receipt}=await post()
+    await post({...payload,submissionKey:randomUUID(),description:'Other operator’s separate report'},cookie.other)
+    const requests=await h.api('requests',cookie.lead)
+    const request=requests.find(row=>row.description===payload.description)
+    const other=requests.find(row=>row.id!==request.id)
+    const apiPath=`requests/${request.id}`, staffPath=`/app/${apiPath}`, myPath=`/app/my-requests/${request.id}`
+    const detail=()=>h.api(apiPath,cookie.tech)
+    const triage=async (decision,reason,extra={})=>h.api('request.triage',cookie.lead,{
+      request:request.id,version:(await h.api(apiPath,cookie.lead)).version,decision,reason,...extra,
+    })
+    async function assertStatus(status) {
+      await page.goto(h.origin+myPath)
+      assert.ok(await page.locator('main').getByText(status,{exact:true}).first().isVisible(),status)
+      assert.equal((await detail()).requesterStatus,status)
+    }
+
+    ;({browser,context}=await browserContext(h,cookie.tech))
+    const page=await context.newPage()
+    await page.setViewportSize({width:390,height:900})
+    await page.goto(h.origin+receipt)
+    await page.getByRole('link',{name:'My Requests',exact:true}).click()
+    await page.getByRole('heading',{name:'My Requests',exact:true}).waitFor()
+    const row=page.getByRole('row').filter({hasText:payload.description})
+    assert.equal(await row.getByText('Submitted',{exact:true}).count(),1)
+    assert.equal(await page.getByText(other.description,{exact:true}).count(),0)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+    await row.getByRole('link',{name:`R-${request.number}`}).click()
+    await page.waitForURL(h.origin+myPath)
+
+    const assessment='Private assessment: procure against budget 3737'
+    await triage('assess',assessment)
+    await assertStatus('Acknowledged')
+    assert.ok(!(await page.locator('main').innerText()).includes(assessment))
+    const question='Which side of the guard is vibrating?'
+    await triage('ask_details',question)
+    await assertStatus('Waiting')
+    await page.getByText(question,{exact:true}).waitFor()
+    const awaiting=await detail()
+    await h.api('request.reply',cookie.tech,{request:request.id,version:awaiting.version,photo:file('forged.jpg','not an image','image/jpeg')},400)
+    assert.equal((await detail()).version,awaiting.version)
+    await h.api('request.reply',cookie.other,{request:request.id,version:awaiting.version,text:'Spoofed reply'},403)
+
+    const reply='The left guard vibrates during startup.'
+    await page.getByLabel('Your reply',{exact:true}).fill(reply)
+    await page.getByLabel('Photo',{exact:true}).setInputFiles({name:'vibration.png',mimeType:'image/png',buffer:png})
+    await page.getByRole('button',{name:'Supply requested details'}).click()
+    const replyPhoto=page.getByRole('link',{name:'vibration.png',exact:true})
+    await replyPhoto.waitFor()
+    const photoPath=await replyPhoto.getAttribute('href')
+    const staffReply=(await h.api(apiPath,cookie.lead)).timeline.find(event=>event.kind==='details_supplied')
+    assert.equal(staffReply.text,reply)
+    assert.equal(staffReply.actor,'tech')
+    assert.equal(staffReply.files[0].sha256,createHash('sha256').update(png).digest('hex'))
+    await h.api('request.reply',cookie.tech,{request:request.id,version:awaiting.version,text:reply},409)
+    for(const who of [cookie.tech,cookie.lead]) {
+      const download=await h.raw(photoPath,{cookie:who})
+      assert.equal(download.status,200)
+      assert.equal(download.headers.get('cache-control'),'private, no-store')
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()),png)
+    }
+
+    await triage('approve','Private scheduling details')
+    await assertStatus('Planned')
+    const work=(await h.api('request.convert',cookie.lead,{request:request.id,version:(await detail()).version})).id
+    const workPath=`work/${work}`, workPage=`/app/${workPath}`
+    await h.api('workorder.assign',cookie.lead,{workOrder:work,assignee:(await h.api('me',cookie.other)).id})
+    assert.ok(!(await h.api(workPath,cookie.other)).requestSources.flatMap(source=>source.files).some(photo=>photo.filename==='vibration.png'))
+    assert.equal((await h.raw(photoPath,{cookie:cookie.other})).status,403,'assignment does not expose conversation photos')
+    await h.api('workorder.assign',cookie.lead,{workOrder:work,assignee:(await h.api('me',cookie.lead)).id})
+    const waiting=(await h.api('workstatus.save',cookie.lead,{label:'Waiting on parts',role:['lead']})).id
+    await h.api('workorder.waiting',cookie.lead,{workOrder:work,status:waiting})
+    const update=await h.submit('request.reply',cookie.lead,{
+      request:request.id,version:(await detail()).version,text:'Waiting on parts. The replacement mount is on order.',
+      photo:new File([png],'replacement.png',{type:'image/png'}),
+    },staffPath)
+    assert.equal(update.pathname,staffPath)
+    assert.equal(update.searchParams.get('error'),null)
+    await assertStatus('Waiting')
+    await page.getByText('Waiting on parts. The replacement mount is on order.',{exact:true}).waitFor()
+    const triagePhotoPath=await page.getByRole('link',{name:'replacement.png',exact:true}).getAttribute('href')
+    assert.deepEqual(Buffer.from(await (await h.raw(triagePhotoPath,{cookie:cookie.tech})).arrayBuffer()),png)
+
+    const internalWork='Internal work comment about vendor rate 341 dollars.'
+    const internalAsset='Internal asset comment about a prior fault.'
+    const internalReview='Internal review reason about staffing.'
+    await h.api('comment.post',cookie.lead,{workOrder:work,body:internalWork})
+    await h.api('comment.post',cookie.lead,{asset,body:internalAsset})
+    await h.api('workorder.waiting',cookie.lead,{workOrder:work,status:''})
+    await h.api('workorder.submit',cookie.lead,{workOrder:work,version:(await h.api(workPath,cookie.lead)).version})
+    await assertStatus('Planned')
+    assert.equal((await detail()).completion,null,'submission for review is not resolution')
+    const summary='We replaced the motor mount and verified a quiet startup.'
+    const reviewPage=await (await h.raw(workPage,{cookie:cookie.owner})).text()
+    assert.match(reviewPage,/Completion summary for requesters/)
+    const review=await h.submit('workorder.review',cookie.owner,{
+      workOrder:work,version:(await h.api(workPath,cookie.owner)).version,decision:'approve',reason:internalReview,requesterSummary:summary,
+    },workPage)
+    assert.equal(review.searchParams.get('error'),null)
+    await assertStatus('Resolved')
+    await page.getByRole('heading',{name:'Completion summary'}).waitFor()
+    assert.ok(await page.getByText(summary,{exact:true}).isVisible())
+    const closed=await detail()
+    assert.equal(closed.completion.summary,summary)
+    assert.equal(closed.completion.at,(await h.api(workPath,cookie.owner)).closed_at)
+    const html=await page.locator('main').innerHTML(), json=JSON.stringify(closed)
+    for(const secret of [work,other.description,assessment,internalWork,internalAsset,internalReview,'Private scheduling details']) {
+      assert.ok(!html.includes(secret) && !json.includes(secret),`requester view keeps ${secret} private`)
+    }
+    const originalPath=`/app/request-files/${closed.files[0].id}`
+    for(const path of [myPath,staffPath,originalPath,photoPath,triagePhotoPath]) {
+      assert.equal((await h.raw(path,{cookie:cookie.other})).status,403,path)
+      assert.equal((await h.raw(path)).status,303,path)
+    }
+    await h.api(apiPath,cookie.other,undefined,403)
+    await h.api('request.reply',cookie.tech,{request:request.id,version:closed.version,text:'After resolution'},409)
+    const otherList=await (await h.raw('/app/my-requests',{cookie:cookie.other})).text()
+    assert.ok(otherList.includes(other.description) && !otherList.includes(payload.description))
+    await h.api('request.triage',cookie.lead,{request:other.id,version:other.version,decision:'decline',reason:'Private decline reason'})
+    assert.equal((await h.api(`requests/${other.id}`,cookie.other)).requesterStatus,'Declined')
+    assert.equal((await h.raw('/app/my-requests',{cookie:cookie.agent})).status,403)
+    console.log('REQ-004 My Requests, staged status, two-way photo replies, resolution summary and privacy passed')
+  } finally {await context?.close();await browser?.close();await h.close()}
+}
 
 // Reconcile every measure to ordinary intake, triage and work public doors.
 export async function requestReportJourney() {
