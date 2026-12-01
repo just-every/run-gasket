@@ -8,6 +8,7 @@
 // observes (calendar.ts); skips and deferrals are approved exceptions.
 import { runJob } from './automation-jobs'
 import type { Bindings } from '../auth.server'
+import { enqueueWorkEmail } from './work-email'
 import { requireCapability, type Actor } from './actor'
 import { closures, nextAllowed, policyFields, policyOf } from './calendar'
 import { CURRENT_REVISION } from './checklists'
@@ -117,6 +118,7 @@ export async function issueDue(env: Bindings, actor: Pick<Actor, 'id' | 'today'>
       SELECT ?, ${NEXT_NUMBER}, ?, ?, 'preventive', ?, ?, ${CURRENT_REVISION}, ?, ?, ?, ?, ?, ?, (SELECT trade FROM gk_teams WHERE id = ?), ?, 'open', ?, ?
       WHERE NOT EXISTS(SELECT 1 FROM gk_work_orders WHERE schedule_id = ? AND status NOT IN ('closed', 'cancelled'))`,
     id, schedule.asset_id, schedule.location, schedule.id, schedule.title, schedule.checklist_id, dueDate, byMeter && !schedule.trigger_when ? schedule.next_due_meter : null, byMeter ? reading : null, occurrence, schedule.assignee_id, schedule.team_id, schedule.team_id, schedule.estimate_minutes, actor.id, now(), schedule.id))
+    if (schedule.assignee_id) statements.push(enqueueWorkEmail(env, 'generated', id))
     statements.push(...toolStatements(env, id, schedule.tools))
     if (fired) statements.push(stmt(env, 'UPDATE gk_schedules SET trigger_fired_on = ?, revision = revision + 1 WHERE id = ?', fired.taken_on, schedule.id))
     created.push({ id, schedule: schedule.id, revision: schedule.revision, due: dueDate, reason: byDate && byMeter ? 'both' : byDate ? 'date' : 'meter', occurrence, ...(byMeter && reading ? { reading } : {}) })

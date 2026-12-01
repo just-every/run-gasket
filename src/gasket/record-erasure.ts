@@ -11,6 +11,7 @@ const workChildren: Record<string, string> = {
   gk_comment_mentions: 'comment_id IN (SELECT id FROM gk_comments WHERE work_order_id=?)',
   gk_comment_revisions: 'comment_id IN (SELECT id FROM gk_comments WHERE work_order_id=?)',
   gk_notices: 'work_order_id=?',
+  gk_work_email_deliveries: 'work_order_id=?',
   gk_comments: 'work_order_id=?', gk_results: 'work_order_id=?', gk_result_log: 'work_order_id=?',
   gk_evidence: 'work_order_id=?', gk_chase_responses: 'work_order_id=?', gk_blockers: 'work_order_id=?',
   gk_collaborators: 'work_order_id=?', gk_handoffs: 'work_order_id=?', gk_reservations: 'work_order_id=?',
@@ -20,6 +21,8 @@ const workChildren: Record<string, string> = {
   gk_work_requirements: 'work_order_id=?', gk_time_entries: 'work_order_id=?',
 }
 const userChildren: Record<string, string> = {
+  gk_work_email_preferences: 'member_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
+  gk_work_email_deliveries: 'recipient_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
   gk_site_memberships: 'member_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
   oa_provider_session_pins: 'session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',
   oa_provider_sessions: 'session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',

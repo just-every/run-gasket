@@ -68,6 +68,7 @@ export async function recoveryJourney() {
     const subscription = await h.api('webhook.subscribe', owner, { name: 'Recovery receiver', endpoint: 'https://receiver.example.test/recovery', events: ['work.changed'] })
     await h.api('webhook.control', owner, { subscription: subscription.id, revision: 1, paused: false, reason: 'Receiver confirmed' })
     const accepted = await h.api('workorder.create', owner, { asset, title: 'Accepted before backup', due: today, assignee: (await h.api('me', owner)).id })
+    assert.equal((await h.api('work-email', owner)).deliveries.find(row => row.work === accepted.id).state, 'queued')
     await h.api('workorder.reserve', lead, { workOrder: accepted.id, part: alternate, insteadOf: bearing, quantity: '2' })
     const retainedModels = await modelFacts(h, owner)
     assert.deepEqual([retainedModels.model, retainedModels.versions[0].value.model], ['P-175', 'P-150'])
@@ -185,6 +186,8 @@ export async function recoveryJourney() {
       assert.equal(connector.paused, true)
       const before = await restored.api('work?state=open', signed)
       assert.ok(before.some(row => row.id === accepted.id))
+      const restoredEmail = (await restored.api('work-email', signed)).deliveries.find(row => row.work === accepted.id)
+      assert.deepEqual([restoredEmail.state, restoredEmail.reason], ['excluded', 'inactive_restore'])
       const mailCount = restored.mails.length
       await restored.scheduled('*/15 * * * *')
       assert.deepEqual(await restored.api('work?state=open', signed), before, 'restored PMs create no work')

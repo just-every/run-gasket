@@ -13,10 +13,10 @@ import { requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { blockerStatements } from './chasing'
 import type { Input } from './input'
+import { RECORDERS } from './work-contributors'
+import { enqueueWorkEmail } from './work-email'
 
 const OPEN = "('open', 'in_progress', 'returned')"
-/** Every table that records work on a work order, with the column naming who recorded it. */
-export const RECORDERS = [['gk_safety_attestations', 'signer'], ['gk_time_entries', 'recorded_by'], ['gk_result_log', 'recorded_by'], ['gk_readings', 'entered_by'], ['gk_part_moves', 'actor'], ['gk_downtime', 'recorded_by'], ['gk_findings', 'recorded_by'], ['gk_evidence', 'uploaded_by'], ['gk_work_tools', 'recorded_by'], ['gk_annotations', 'created_by']]
 const ASSIGNABLE = "status = 'active' AND role IN ('owner', 'lead', 'maintainer')"
 
 async function team(env: Bindings, id: string) {
@@ -90,6 +90,7 @@ export function handoffStatements(env: Bindings, actor: Actor, order: Row, to: s
     // The accountable assignee is no longer also a collaborator.
     ...(to ? [stmt(env, 'UPDATE gk_collaborators SET removed_at = ?, removed_by = ? WHERE work_order_id = ? AND member_id = ? AND removed_at IS NULL', now(), actor.id, order.id, to)] : []),
     stmt(env, 'INSERT INTO gk_handoffs (id, work_order_id, from_id, to_id, from_shift, to_shift, note, by_id, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', newId(), order.id, order.assignee_id ?? null, to, order.shift ?? null, crew.shift, note, actor.id, now()),
+    ...(to && to !== order.assignee_id ? [enqueueWorkEmail(env, order.assignee_id ? 'reassigned' : 'assigned', order.id)] : []),
   ]
 }
 

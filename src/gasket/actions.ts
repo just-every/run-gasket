@@ -7,6 +7,7 @@ import { eraseRecord } from './record-erasure'
 import { createSite, updateSite, setSiteMembership } from './site-access'
 import { eraseQualification } from './qualification-erasure'
 import { saveReportSchedule } from './report-schedules'
+import { saveWorkEmailPreferences } from './work-email'
 import { createServiceCredential, revokeServiceCredential } from './service-auth'
 import { publishSafety, attestSafety } from './safety'
 import { saveQualification, savePlanningTool, retirePlanningResource, savePlanningWindow, removePlanningWindow, saveRequirements, planSlot } from './planning'
@@ -101,6 +102,7 @@ export const actions: Record<string, Handler> = {
   'language.default':(env,actor,input)=>saveLanguage(env,actor,input,true),
   'language.catalog':saveIntakeTranslation,
   'report.schedule': saveReportSchedule,
+  'workemail.preference': saveWorkEmailPreferences,
   'service.create': createServiceCredential, 'service.revoke': revokeServiceCredential,
   'safety.publish': (env,actor,input) => publishSafety(env,actor,input),
   'safety.attest': (env,actor,input) => attestSafety(env,actor,input),

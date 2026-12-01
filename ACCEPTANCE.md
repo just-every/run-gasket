@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -905,7 +905,7 @@ Core · target · **done** · Cites BASE-OPS-003, BASE-OPS-004
 
 #### PM-005 — Assignee and approver notifications
 
-Core · target · **missing** · Cites BASE-MAIL-001
+Core · target · **partial** · Cites BASE-MAIL-001
 
 **Requirement.** Generation, assignment, returned work, review request and due changes enqueue actual email and APNs/FCM mobile push to authorized people with record links. Each event/destination has delivery status, deduplication, per-person channel/event preferences and quiet hours, and escalation when delivery fails; notices render in each recipient's display language (ADMIN-013), and provider acceptance is distinct from human acknowledgment. Owners can mark an escalation mandatory so preferences cannot suppress it. Qualification expiry and renewal reminders under PLAN-010 use these same delivery channels and preferences.
 
@@ -914,8 +914,8 @@ Core · target · **missing** · Cites BASE-MAIL-001
 2. Turn off a technician's email for assignment events while keeping push and set quiet hours, assign work and inspect push delivered, email suppressed with the preference recorded as the reason, and a mandatory escalation still delivered during quiet hours.
 3. Induce a delivery failure and retry/restart; inspect visible failure and no duplicated business event.
 
-**Evidence.** None.
-**Gap.** In-app maintenance notices exist; assignment/review/due-change email and APNs/FCM delivery, event/destination lifecycle, channel preferences, quiet hours and mandatory escalation remain absent.
+**Evidence.** `tests/gasket/work-email.mjs` — workEmailJourney drives assigned PM generation, assignment, reassignment, due changes, review requests and returns through the emitted Worker. It checks the authenticated work link and acknowledgment, authorized recipients, per-event opt-out, site-local quiet hours, provider rejection on Notices and one submission per event and recipient across replay and restart. Work-order email uses the recipient’s English or Spanish display language.
+**Gap.** APNs/FCM, mandatory escalation, external alerts for other maintenance notices including qualification events, failure escalation and live-provider evidence remain open.
 
 #### PM-006 — Overdue escalation and blocker chasing
 

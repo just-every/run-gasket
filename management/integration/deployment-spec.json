@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_work_email_alerts.sql",
+      "sha256": "b1594fb94d9a9b9301be1866b2c9e9dd53d94d0f5f01fb6b925d9c24c67f5dac",
+      "sql": "CREATE TABLE gk_work_email_preferences (\n  member_id TEXT PRIMARY KEY REFERENCES gk_members(id),\n  disabled_events TEXT NOT NULL CHECK (json_valid(disabled_events) AND json_type(disabled_events) = 'array'),\n  quiet_start TEXT,\n  quiet_end TEXT,\n  revision INTEGER NOT NULL DEFAULT 1,\n  CHECK ((quiet_start IS NULL AND quiet_end IS NULL)\n    OR (quiet_start IS NOT NULL AND quiet_end IS NOT NULL AND quiet_start <> quiet_end))\n);\n\nCREATE TABLE gk_work_email_deliveries (\n  id TEXT PRIMARY KEY,\n  work_order_id TEXT NOT NULL REFERENCES gk_work_orders(id),\n  work_version INTEGER NOT NULL,\n  event TEXT NOT NULL CHECK (event IN ('generated', 'assigned', 'reassigned', 'rescheduled', 'returned', 'review_ready')),\n  recipient_id TEXT NOT NULL REFERENCES gk_members(id),\n  state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN (\n    'queued', 'deferred', 'suppressed', 'excluded', 'unconfirmed', 'accepted',\n    'rejected', 'rate_limited', 'uncertain', 'failed', 'development'\n  )),\n  reason TEXT,\n  provider TEXT,\n  provider_message_id TEXT,\n  created_at INTEGER NOT NULL,\n  available_at INTEGER NOT NULL,\n  finished_at INTEGER,\n  UNIQUE (work_order_id, work_version, event, recipient_id)\n);\nCREATE INDEX gk_work_email_pending ON gk_work_email_deliveries(available_at, created_at)\n  WHERE state IN ('queued', 'deferred');\nCREATE INDEX gk_work_email_recipient ON gk_work_email_deliveries(recipient_id, created_at DESC);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
