@@ -41,6 +41,7 @@ import { saveReplenishmentPolicy, saveReplenishmentEnvelope, approveReplenishmen
 // door (/app/do/NAME) and the JSON door (/api/gasket/NAME) agents use. Each
 // handler checks the actor's role itself.
 import { receivePurchaseOrder, inspectReceipt } from './receiving'
+import { approveSupplierBill, recordSupplierBill } from './supplier-bills'
 import { saveSpendPolicy, saveDelegation } from './purchase-policy'
 import { saveEmergencyOverride, releaseCommitment } from './purchase-authority'
 import { saveQuote } from './quotes'
@@ -128,6 +129,7 @@ export const actions: Record<string, Handler> = {
   'replenishment.envelope.approve': approveReplenishmentEnvelope, 'replenishment.envelope.revoke': revokeReplenishmentEnvelope,
   'vendor.rule': setFollowRule,
   'receipt.receive': receivePurchaseOrder, 'receipt.inspect': inspectReceipt,
+  'purchase.bill.record': recordSupplierBill, 'purchase.bill.approve': approveSupplierBill,
   'spend.policy': saveSpendPolicy, 'spend.delegate': saveDelegation, 'purchase.emergency': saveEmergencyOverride, 'purchase.release': releaseCommitment,
   'quote.save': (env, actor, input) => saveQuote(env, actor, input),
   'purchase.save': (env, actor, input) => savePurchaseOrder(env, actor, input),
