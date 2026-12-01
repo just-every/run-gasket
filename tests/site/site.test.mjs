@@ -16,11 +16,13 @@ const attrs = (html, name) => [...html.matchAll(new RegExp(`\\s${name}="([^"]*)"
 test('the run site builds, its primary action opens /run, and every link and file it names resolves', () => {
   execFileSync(join(root, 'node_modules/.bin/rer'), ['build', '--site'], { cwd: root, stdio: 'pipe' })
   const home = readFileSync(join(site, 'index.html'), 'utf8')
-  assert.match(home, /<a class="btn" href="\/run">/, 'the homepage leads with Run Gasket to /run')
+  const primaryLink = home.match(/<main\b[^>]*>[\s\S]*?(<a\b[^>]*>)/i)?.[1] ?? ''
+  assert.equal(attrs(primaryLink, 'href')[0], '/run', 'the first link in the homepage content opens /run')
   assert.doesNotMatch(home, /localhost|127\.0\.0\.1|\bRER_[A-Z]+/, 'the homepage shows no installation data')
   assert.ok(served('run'), '/run is built')
+  assert.ok(served('docs'), '/docs is built')
+  assert.ok(served('404'), 'the static host has a not-found page')
   const all = pages(site)
-  assert.ok(all.length > 3, 'the homepage, /run, the docs and the not-found page')
   for (const file of all) {
     const html = readFileSync(file, 'utf8'), where = relative(site, file)
     const refs = [...attrs(html, 'href'), ...attrs(html, 'src'), ...attrs(html, 'srcSet').flatMap(set => set.split(',').map(part => part.trim().split(/\s+/)[0]))]

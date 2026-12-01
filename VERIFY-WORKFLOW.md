@@ -1,5 +1,12 @@
 # Adopt the seed Verify workflow
 
+Gasket's Verify runs on branch pushes and manual dispatch. It counts each
+scheduled scenario once before starting the test jobs, including scenarios
+registered by the flow and request runners and the Node run-site tests.
+Run `node scripts/ci/check-test-budget.mjs --count` to print the count for
+`test-budget.json`. When adding a standalone CI scenario, update the counter
+as well as the recorded count.
+
 New foundation compositions and standalone reference exports receive
 `.github/workflows/verify.yml` and `.github/workflows/verify-nightly.yml` from
 Base's matching `export/` templates. They also receive the seed's

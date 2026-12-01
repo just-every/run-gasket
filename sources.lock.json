@@ -164,7 +164,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "531176efd0f5aee5a8bdf29f56d8bc96b87173819bf007c66f50fb6f1406acb6",
+      "sha256": "0a00ad45fa0d6f9927019769562800b5052ee45591c4a8f06d32dcd84afa49bd",
       "executable": false
     },
     ".gitignore": {
@@ -1097,6 +1097,10 @@
     },
     "scripts/build-deployment-spec.mjs": {
       "sha256": "5f8183d0d03052f9731b133e175f2b38f2ad90be8c078b5881f6d41a398a4fce",
+      "executable": false
+    },
+    "scripts/ci/check-test-budget.mjs": {
+      "sha256": "fbdc69d7d55400c1a56d894c6ba6fba5ec84f6df4ea822b9c77931357fe5de4e",
       "executable": false
     },
     "scripts/ci/chromium-probe.mjs": {
@@ -4767,6 +4771,10 @@
       "sha256": "8dec409b40985cad85a70daa20f9a7e45897be24657902e594335359386305a7",
       "executable": false
     },
+    "test-budget.json": {
+      "sha256": "899c3b3790a712d20b267465eec0d6fb67e7be6a94b5fe9ed6a87df1ef03950e",
+      "executable": false
+    },
     "tests/email-link.mjs": {
       "sha256": "f600116cbeeac5ee5bdf1e4beeb8039677d8359f54eda7099c36296b81dd8e57",
       "executable": false
@@ -4860,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "2f7ad2320da0c4706c7e59fb243bac9c7967677d2f95fd80b86d8a3045cbabf3",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -5112,7 +5120,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "745536a75af36be622ab1d7a30e8a7b88c191119462236f5f4d09b5ebbe1ae47",
+      "sha256": "022e17ed95f0d37893295567fc4ee0bc3a44d81728b2c75469ef4bf4009d07ff",
       "executable": false
     },
     "tsconfig.json": {
@@ -5120,7 +5128,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "97d25a60dabe02ab4c30efbe226c8967b8fbac25b39f61467c2ef5a26186261d",
+      "sha256": "4e0c1f6f9c6f3ca31bae9c604ee2b838fd22231684166c9a2dd8173dce0316bd",
       "executable": false
     },
     "vite.config.ts": {

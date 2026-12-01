@@ -1,0 +1,39 @@
+import { readdirSync, readFileSync } from 'node:fs'
+
+const root = new URL('../../', import.meta.url)
+const read = path => readFileSync(new URL(path, root), 'utf8')
+const count = (path, pattern) => [...read(path).matchAll(pattern)].length
+
+const requests = read('tests/gasket/requests.mjs').match(/\bconst journeys\s*=\s*\{([^{}]*)\}/)
+if (!requests) throw new Error('Could not find the request journey registry')
+
+const siteTests = readdirSync(new URL('tests/site/', root))
+  .filter(name => name.endsWith('.test.mjs'))
+  .reduce((total, name) => total + count(`tests/site/${name}`, /^\s*(?:test|it)(?:\.(?:skip|todo|only))?\s*\(/gm), 0)
+
+// Each independently run scenario counts once. Flow shards partition the same
+// registrations. Browser steps, dataset rows and assertions stay in their case.
+const suites = {
+  flows: count('tests/gasket/flows.mjs', /^\s*await\s+check\s*\(/gm),
+  requests: [...requests[1].matchAll(/\b\w+\s*:\s*\w+Journey\b/g)].length,
+  site: siteTests,
+  runtime: 1,
+  // Sign-in delivery, email changes, and the imported mail-off journey.
+  'email-link': 3,
+  // The populated migration proof and the stock proposal journey.
+  'agent-stock': 2,
+  'archive-recovery': 1,
+}
+const counted = Object.values(suites).reduce((total, cases) => total + cases, 0)
+console.log(`Gasket tests: ${counted} (${Object.entries(suites).map(([suite, cases]) => `${suite} ${cases}`).join(', ')})`)
+
+if (process.argv.includes('--count')) process.exit(0)
+
+const budget = JSON.parse(read('test-budget.json'))
+if (!Number.isInteger(budget.cap) || budget.cap < 1 || budget.cap > 200) {
+  throw new Error('test-budget.json must use a positive integer cap of 200 or fewer')
+}
+if (counted > budget.cap) throw new Error(`Gasket has ${counted} tests, above its cap of ${budget.cap}`)
+if (counted !== budget.counted) {
+  throw new Error(`Update test-budget.json to record the measured count of ${counted}`)
+}
