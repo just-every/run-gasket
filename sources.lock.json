@@ -832,7 +832,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "6f8905b675618d6bfff014a289314ad3fa2313ad97a3ccb3b590350b87cb87ea",
+      "sha256": "6dbb3d1c6e49df15f8091163ead5464ac35d15ce5bb081530aefe5e5e7f102e7",
       "executable": false
     },
     "package.json": {
@@ -4852,7 +4852,7 @@
       "executable": false
     },
     "tests/gasket/atlas-adoption.mjs": {
-      "sha256": "feded097fe75600167e1decd18bb1215fc46db171414f82b3dea1219ba0c135f",
+      "sha256": "585091da149904ea40ab1b0444c41a4201fb7bdbde1738039d44df01f51ba447",
       "executable": false
     },
     "tests/gasket/automation.mjs": {

@@ -19,7 +19,8 @@ async function readAtlas(h, owner, { asset, field, portal, target }) {
   const intake = await h.raw(`/request/${portal}?target=${target}`)
   assert.equal(intake.status, 200)
   const page = await intake.text()
-  assert.ok(page.includes(portalName) && page.includes(label))
+  assert.ok(page.includes(portalName), 'public portal shows the Atlas support name')
+  assert.ok(page.includes('Report a robot fault'), 'public portal shows the published robot label')
   const notices = await (await h.raw('/app/notices', { cookie: owner })).text()
   assert.match(notices, /escalate to leads after 1 day overdue.*supervisors after 3 days/)
 }
@@ -39,7 +40,7 @@ async function checkRole(h, maintainer, assigned, { privateWork, evidence, photo
 }
 
 const source = await harness()
-const fresh = await installation()
+let fresh
 try {
   const owner = await source.owner()
   const configure = { name: 'Berlin Integration Workshop', timezone: 'Europe/Berlin', leadDays: 7 }
@@ -85,6 +86,7 @@ try {
   await source.stop()
   const archive = join(source.installation.root, 'exports', 'atlas-robotics.rer')
   await source.installation.rer('export', '--output', archive)
+  fresh = await installation()
   await fresh.rer('import', '--input', archive, '--yes')
   const restored = await harness({ installation: fresh, vars: source.vars })
   try {
@@ -113,5 +115,5 @@ try {
   console.log('Atlas register, portal, chase rule, maintainer boundaries and fresh archive restore passed')
 } finally {
   await source.close()
-  await fresh.remove()
+  await fresh?.remove()
 }

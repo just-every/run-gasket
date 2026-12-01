@@ -77,8 +77,9 @@ Managed hosting supplies the RER mail relay URL, sender and private credential. 
 
 Use a register CSV such as `/app/assets.csv` for spreadsheets or a handoff to
 another system. Use the installation archive for recovery. The archive
-inventories portable D1 tables and R2 originals, including maintenance records,
-custom fields, audit attribution, portal and site settings, and member accounts.
+inventories portable D1 tables, including maintenance records, stored
+original attachments, custom fields, audit attribution, portal and site
+settings, and member accounts.
 Keep the company Git commit and private runtime configuration with the archive
 in protected storage. Source branding, private settings, sessions, sign-in
 tokens, connector signing keys and usable service credentials are outside the
