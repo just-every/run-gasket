@@ -1100,7 +1100,7 @@
       "executable": false
     },
     "scripts/ci/check-test-budget.mjs": {
-      "sha256": "fbdc69d7d55400c1a56d894c6ba6fba5ec84f6df4ea822b9c77931357fe5de4e",
+      "sha256": "2835056249d93543f998a5c3b9ee21037c9b065ebd829cb0e76c11732812fad8",
       "executable": false
     },
     "scripts/ci/chromium-probe.mjs": {
@@ -5128,7 +5128,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "4e0c1f6f9c6f3ca31bae9c604ee2b838fd22231684166c9a2dd8173dce0316bd",
+      "sha256": "97d25a60dabe02ab4c30efbe226c8967b8fbac25b39f61467c2ef5a26186261d",
       "executable": false
     },
     "vite.config.ts": {

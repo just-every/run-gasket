@@ -1,11 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs'
 
+// Use --count to measure the value recorded in test-budget.json.
+// Update the standalone entries below when adding a separate Verify scenario.
 const root = new URL('../../', import.meta.url)
 const read = path => readFileSync(new URL(path, root), 'utf8')
 const count = (path, pattern) => [...read(path).matchAll(pattern)].length
 
 const requests = read('tests/gasket/requests.mjs').match(/\bconst journeys\s*=\s*\{([^{}]*)\}/)
 if (!requests) throw new Error('Could not find the request journey registry')
+const requestCases = requests[1].split(',').map(entry => entry.trim()).filter(Boolean)
+if (requestCases.some(entry => !/^(?:\w+\s*:\s*)?\w+$/.test(entry))) {
+  throw new Error('The request journey registry must contain named journey functions')
+}
 
 const siteTests = readdirSync(new URL('tests/site/', root))
   .filter(name => name.endsWith('.test.mjs'))
@@ -15,7 +21,7 @@ const siteTests = readdirSync(new URL('tests/site/', root))
 // registrations. Browser steps, dataset rows and assertions stay in their case.
 const suites = {
   flows: count('tests/gasket/flows.mjs', /^\s*await\s+check\s*\(/gm),
-  requests: [...requests[1].matchAll(/\b\w+\s*:\s*\w+Journey\b/g)].length,
+  requests: requestCases.length,
   site: siteTests,
   runtime: 1,
   // Sign-in delivery, email changes, and the imported mail-off journey.
