@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "just-every/run-gasket",
-  "manifest": "f35b194da176cc1cc6e93f766bbd7bb9dd6daa9e5f076e710200bb16332b5361",
+  "manifest": "52c0e0ff64580e714b7a9dc4faf3d3f6df1cb1e261e8da351779f7a4d229b8cf",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
@@ -68,7 +68,9 @@
         "paths": [
           "src/gasket",
           "package.json",
-          "packaging.json"
+          "packaging.json",
+          "ONBOARDING.md",
+          "VERIFY-WORKFLOW.md"
         ]
       },
       "baseline": null
@@ -196,7 +198,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "786159ac192112d611b3fa8ddc654b7e42850e3751aaebd6b926e88bbdd4a8fa",
+      "sha256": "69668f29e1e271ee3442d18cf48836aa66558ab979a7cab70498409ea5893701",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -300,7 +302,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "f35b194da176cc1cc6e93f766bbd7bb9dd6daa9e5f076e710200bb16332b5361",
+      "sha256": "52c0e0ff64580e714b7a9dc4faf3d3f6df1cb1e261e8da351779f7a4d229b8cf",
       "executable": false
     },
     "examples/fernleaf-field-services/branding.json": {
