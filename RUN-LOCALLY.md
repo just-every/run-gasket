@@ -87,10 +87,11 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-`rer install` installs the locked dependencies only. The Playwright browser a
-seed's tests use downloads the first time a command needs it (`rer verify`, or
-`rer run` of a script that runs Playwright), so an owner who only deploys never
-fetches it. `rer setup` ends by listing what a hosted deploy will still need,
+`rer install` installs the locked dependencies. Before Gasket's browser tests,
+including `rer verify`, run `pnpm exec playwright install chromium` in the
+checkout with the project's pinned Node and pnpm. This installs the Chromium
+version Gasket's Playwright dependency expects.
+`rer setup` ends by listing what a hosted deploy will still need,
 read from the deploy declaration: the Cloudflare account ID and API token (with
 the permissions, or the project's deploy guide), each required secret not yet
 set, and production sign-in's mail inputs.
@@ -158,9 +159,10 @@ port changes, its data is kept, no reset is needed, and setup prints the old
 and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
-Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+Heavy work (install, setup, build, verify) shares a machine-wide gate in
+`~/.rer/jobs`. Jobs wait when the configured slots are full or available
+memory is at or below 2 GiB. The default slot count depends on CPUs and RAM.
+Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
