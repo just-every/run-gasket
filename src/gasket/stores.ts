@@ -34,6 +34,7 @@ import { fromMilli } from './quantity'
 import { RESERVED } from './reservations'
 import { site } from './site'
 import { openReplenishments } from './replenishment-state'
+import { transferReport } from './stock-transfers'
 import { reconciliation } from './valuation'
 
 const percent = (part: number, whole: number) => whole ? Math.round(part / whole * 1000) / 10 : null
@@ -48,7 +49,7 @@ async function period(env: Bindings, actor: Actor, url: URL) {
   return { from, to, site: place?.name ?? null, start: zonedInstant(actor.zone, `${from}T00:00`), end: zonedInstant(actor.zone, `${addDays(to, 1)}T00:00`), yearStart: zonedInstant(actor.zone, `${addDays(to, -364)}T00:00`) }
 }
 
-const MOVES = `SELECT m.seq, m.part_id, m.kind, m.quantity_milli, m.value_cents, m.at, m.origin, m.reason, m.work_order_id, m.count_line_id, p.number, p.name AS part_name, p.unit,
+const MOVES = `SELECT m.seq, m.part_id, m.kind, m.quantity_milli, m.value_cents, m.at, m.origin, m.reason, m.note, m.work_order_id, m.count_line_id, p.number, p.name AS part_name, p.unit,
   w.number AS work_number, w.asset_id, a.tag, a.name AS asset_name, mb.name AS by_name
   FROM gk_stock_moves m JOIN gk_parts p ON p.id = m.part_id LEFT JOIN gk_work_orders w ON w.id = m.work_order_id LEFT JOIN gk_assets a ON a.id = w.asset_id LEFT JOIN gk_members mb ON mb.id = m.actor`
 
@@ -107,11 +108,13 @@ export async function storesReport(env: Bindings, actor: Actor, url: URL) {
   const averageCents = Math.floor((value.totals.opening + value.totals.closing + 1) / 2)
   const brief = (row: typeof rows[number]) => ({ id: row.id, number: row.number, name: row.name, unit: row.unit, onHand: row.onHand, lastIssueAt: row.lastIssueAt })
   const counted = rows.reduce((sum, row) => sum + row.counts.counted, 0), hits = rows.reduce((sum, row) => sum + row.counts.hits, 0)
+  const transfers = await transferReport(env, actor, p.start, p.end)
   return {
     from: p.from, to: p.to, site: p.site, zone: actor.zone,
     expiringLots: (await stockSources(env, actor)).filter(row => row.on_hand_milli > 0 && row.expires_on && row.expires_on <= addDays(actor.today, 90)),
     expiryBasis: 'Current receipt-source stock expiring within 90 site-local days, including expired stock; independent of movement date filter.',
     replenishment: { basis: 'Current open documents, independent of movement date filter', open: await openReplenishments(env, actor) },
+    transfers: { ...transfers, parts: rows.map(({ id, number, name }) => ({ id, number, name })) },
     value: { openingCents: value.totals.opening, closingCents: value.totals.closing, averageCents, netIssuedCents, turns: averageCents > 0 ? Math.round(netIssuedCents / averageCents * 100) / 100 : null },
     stockouts: { stocked: stocked.length, withStockout: withStockout.length, percent: percent(withStockout.length, stocked.length), events: withStockout.flatMap(row => row.stockouts.map(event => ({ part: { id: row.id, number: row.number, name: row.name }, ...event }))), outNow: stocked.filter(row => row.onHandMilli <= 0).map(brief) },
     demand: { byWorkOrder, byAsset, committed: rows.filter(row => row.reserved !== '0').map(row => ({ id: row.id, number: row.number, name: row.name, unit: row.unit, reserved: row.reserved })) },
@@ -122,7 +125,7 @@ export async function storesReport(env: Bindings, actor: Actor, url: URL) {
   }
 }
 
-const KIND: Record<string, string> = { opening: 'Opening stock', receive: 'Received', issue: 'Issued', return: 'Returned', count: 'Count adjustment', quarantine: 'Damaged return quarantine' }
+const KIND: Record<string, string> = { opening: 'Opening stock', receive: 'Received', issue: 'Issued', return: 'Returned', count: 'Count adjustment', quarantine: 'Damaged return quarantine', transfer_out: 'Transfer dispatched', transfer_in: 'Transfer received' }
 const money = (cents: number | null) => cents === null ? '' : `${cents < 0 ? '-' : ''}${(Math.abs(cents) / 100).toFixed(2)}`
 
 /** Every source movement of the period, oldest first. */
@@ -130,7 +133,7 @@ export async function storesMovementsCsv(env: Bindings, actor: Actor, url: URL) 
   const p = await period(env, actor, url)
   const moves = await all(env, `${MOVES} WHERE m.at >= ? AND m.at < ? ORDER BY m.seq, m.kind DESC`, p.start, p.end)
   const header = ['When (site time)', 'Part number', 'Part', 'Unit', 'Movement', 'Quantity', 'Value (USD)', 'Reason', 'Work order', 'Asset tag', 'Origin', 'By']
-  const rows = moves.map(move => [localNow(actor.zone, move.at).replace('T', ' '), move.number, move.part_name, move.unit, KIND[move.kind], fromMilli(move.quantity_milli), move.value_cents === null ? 'unpriced' : money(move.value_cents), move.reason ?? '',
+  const rows = moves.map(move => [localNow(actor.zone, move.at).replace('T', ' '), move.number, move.part_name, move.unit, KIND[move.kind], fromMilli(move.quantity_milli), move.value_cents === null ? 'unpriced' : money(move.value_cents), (move.kind.startsWith('transfer_') ? move.note : move.reason) ?? '',
     move.work_number ? `WO-${String(move.work_number).padStart(4, '0')}` : '', move.tag ?? '', move.origin === 'import' ? 'moved in' : 'native', move.by_name ?? (move.origin === 'import' ? 'Move-in' : '')])
   const field = (value: unknown) => typeof value === 'number' || /^-?\d+(\.\d+)?$/.test(String(value)) ? String(value) : cell(value)
   return [header, ...rows].map(line => line.map(field).join(',')).join('\r\n') + '\r\n'

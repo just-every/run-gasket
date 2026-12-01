@@ -1,5 +1,5 @@
 // PART-004: planned blind cycle counts with independent variance approval.
-// - A lead or the owner plans a count of one shelf location's parts and/or
+// - A lead or the owner plans a count in Main of one shelf location's parts and/or
 //   chosen parts for one counter (an active owner, lead or maintainer).
 // - The count sheet never shows its counter the expected quantity while the
 //   count is open; the parts register itself still shows on-hand.
@@ -21,11 +21,12 @@ import type { Bindings } from '../auth.server'
 import { can, requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, stmt } from './core'
 import type { Input } from './input'
+import { MAIN_ON_HAND_OF } from './parts'
 import { fromMilli, toMilli } from './quantity'
 import { cents, varianceValue } from './valuation'
 
 export const REASONS = ['lost', 'found', 'damaged'] as const
-const ON_HAND_OF = '(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ?)'
+const ON_HAND_OF = MAIN_ON_HAND_OF
 const LATEST_OF = '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_moves WHERE part_id = ?)'
 
 const threshold = async (env: Bindings) => (await one<{ cents: number }>(env, 'SELECT count_approval_cents AS cents FROM gk_site WHERE singleton = 1'))?.cents ?? 0

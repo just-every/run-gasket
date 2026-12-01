@@ -45,6 +45,7 @@ import { saveReplenishmentPolicy, saveReplenishmentEnvelope, approveReplenishmen
 // handler checks the actor's role itself.
 import { receivePurchaseOrder, inspectReceipt } from './receiving'
 import { approveSupplierBill, recordSupplierBill } from './supplier-bills'
+import { advanceTransfer, requestTransfer } from './stock-transfers'
 import { saveSpendPolicy, saveDelegation } from './purchase-policy'
 import { saveEmergencyOverride, releaseCommitment } from './purchase-authority'
 import { saveQuote } from './quotes'
@@ -198,6 +199,11 @@ export const actions: Record<string, Handler> = {
   'part.create': (env, actor, input) => createPart(env, actor, input),
   'part.quarantine.dispose': disposeWorkQuarantine,
   'part.receive': (env, actor, input) => receivePart(env, actor, input),
+  'transfer.request': requestTransfer,
+  'transfer.approve': (env, actor, input) => advanceTransfer(env, actor, input, 'approve'),
+  'transfer.dispatch': (env, actor, input) => advanceTransfer(env, actor, input, 'dispatch'),
+  'transfer.receive': (env, actor, input) => advanceTransfer(env, actor, input, 'receive'),
+  'transfer.loss': (env, actor, input) => advanceTransfer(env, actor, input, 'loss'),
   'part.count': (env, actor, input) => countPart(env, actor, input),
   'part.price': (env, actor, input) => setVendorPrice(env, actor, input),
   'count.plan': (env, actor, input) => planCount(env, actor, input),

@@ -1,7 +1,7 @@
 import { serviceActor } from './service-auth'
 // The signed-in person as Gasket sees them: a Base operator-auth session joined
 // to a Gasket member and that member's one role. Every handler asks for a
-// capability here; the owner holds every role.
+// capability here.
 import { operatorAuth, type Bindings } from '../auth.server'
 import { GasketError, insist, newId, now, one, stmt } from './core'
 import { today } from './dates'
@@ -20,13 +20,14 @@ export const ROLE_LABELS: Record<Role, string> = {
 export type Capability =
   | 'site.manage' | 'register.manage' | 'work.create' | 'work.assign' | 'work.do' | 'work.review'
   | 'board.read' | 'history.export' | 'audit.read' | 'proposal.prepare' | 'proposal.decide' | 'import.run' | 'comment.write' | 'agent.run'
+  | 'transfer.send' | 'transfer.approve' | 'transfer.receive'
 
 const GRANTS: Record<Role, Capability[]> = {
-  owner: ['site.manage', 'register.manage', 'work.create', 'work.assign', 'work.do', 'work.review', 'board.read', 'history.export', 'audit.read', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write', 'agent.run'],
-  lead: ['register.manage', 'work.create', 'work.assign', 'work.do', 'board.read', 'history.export', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write'],
+  owner: ['site.manage', 'register.manage', 'work.create', 'work.assign', 'work.do', 'work.review', 'board.read', 'history.export', 'audit.read', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write', 'agent.run', 'transfer.approve', 'transfer.receive'],
+  lead: ['register.manage', 'work.create', 'work.assign', 'work.do', 'board.read', 'history.export', 'proposal.prepare', 'proposal.decide', 'import.run', 'comment.write', 'transfer.send'],
   // FIELD-009 (slice): technicians create corrective and emergency work for themselves (ADMIN-003's default right).
   maintainer: ['work.create', 'work.do', 'comment.write'],
-  supervisor: ['work.review', 'board.read', 'history.export', 'audit.read', 'comment.write'],
+  supervisor: ['work.review', 'board.read', 'history.export', 'audit.read', 'comment.write', 'transfer.approve', 'transfer.receive'],
   agent: ['proposal.prepare'],
 }
 
@@ -78,9 +79,12 @@ export function capabilitySql(sessionId: string, capability: Capability) {
   const roles = (Object.keys(GRANTS) as Role[]).filter(role => role !== 'owner' && GRANTS[role].includes(capability))
   return {
     sql: `EXISTS(SELECT 1 FROM oa_sessions s JOIN oa_operators o ON o.id = s.operator_id WHERE s.id = ? AND s.revoked_at IS NULL AND s.expires_at > ? AND o.version = s.operator_version AND o.status = 'active'
-      AND EXISTS(SELECT 1 FROM gk_members m WHERE m.operator_id = o.id AND m.status = 'active' AND (o.role = 'owner' OR EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active')) AND (o.role = 'owner' OR m.role IN (${roles.map(() => '?').join(', ') || "''"}))))`,
+      AND EXISTS(SELECT 1 FROM gk_members m WHERE m.operator_id = o.id AND m.status = 'active' AND (
+        (o.role = 'owner' AND ?) OR
+        (o.role <> 'owner' AND m.role IN (${roles.map(() => '?').join(', ') || "''"}) AND EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))
+      )))`,
     // Session expiry uses the Worker's clock, including inside a dated job.
-    params: [sessionId, Date.now(), ...roles],
+    params: [sessionId, Date.now(), Number(GRANTS.owner.includes(capability)), ...roles],
   }
 }
 

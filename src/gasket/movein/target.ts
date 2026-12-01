@@ -35,7 +35,7 @@ export const ASSET_DEPENDENTS = `((SELECT COUNT(*) FROM gk_work_orders WHERE ass
   + (SELECT COUNT(*) FROM gk_work_history h WHERE h.asset_id = ? AND NOT EXISTS(SELECT 1 FROM ik_provenance pw JOIN ik_provenance pa ON pa.job_id = pw.job_id AND pa.target_kind = 'asset' AND pa.target_id = h.asset_id AND pa.reversed = 0 WHERE pw.target_kind = 'work' AND pw.target_id = h.id AND pw.reversed = 0)))`
 const METER_DEPENDENTS = "((SELECT COUNT(*) FROM gk_readings WHERE meter_id = ? AND origin = 'native') + (SELECT COUNT(*) FROM gk_schedules WHERE meter_id = ?) + (SELECT COUNT(*) FROM gk_meter_adjustments WHERE meter_id = ?) + (SELECT COUNT(*) FROM gk_opcua_mappings WHERE meter_id = ?))"
 const READING_DEPENDENTS = '(SELECT COUNT(*) FROM gk_meter_adjustments WHERE reading_id = ?)'
-const PART_DEPENDENTS = "((SELECT COUNT(*) FROM gk_part_moves WHERE part_id = ? AND origin = 'native') + (SELECT COUNT(*) FROM gk_part_canonical WHERE part_id=? OR canonical_id=?) + (SELECT COUNT(*) FROM gk_supplier_items WHERE part_id=?))"
+const PART_DEPENDENTS = "((SELECT COUNT(*) FROM gk_part_moves WHERE part_id = ? AND origin = 'native') + (SELECT COUNT(*) FROM gk_part_canonical WHERE part_id=? OR canonical_id=?) + (SELECT COUNT(*) FROM gk_supplier_items WHERE part_id=?) + (SELECT COUNT(*) FROM gk_stock_transfers WHERE part_id=?))"
 const ASSET_FIELDS = ['tag', 'name', 'serial', 'location', 'custodian', 'category', 'criticality', 'notes'] as const
 
 const asset: Kind = {

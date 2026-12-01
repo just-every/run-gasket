@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 64 | 26 | 144 |
+| Core | 54 | 65 | 25 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 71 | 26 | 151 |
+| Full target | 54 | 72 | 25 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1184,7 +1184,7 @@ Core · target · **done** · Cites BASE-OPS-003, BASE-OPS-004 · Rules D-2
 
 #### PART-006 — Inter-site transfers and stock reconciliation
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Stores can request, approve, dispatch and receive transfers with in-transit custody and partial/lost quantities. Sender and receiver rights are separate; network replay never moves stock twice and count reports reconcile source, transit and destination. Open transfers and their age appear in the stores report (PART-009).
 
@@ -1192,8 +1192,8 @@ Core · target · **missing**
 1. Transfer ten seals between sites, receive eight and mark two lost after approval, then replay delivery confirmation.
 2. Inspect source/destination/transit movements and variance cost without a second receipt.
 
-**Evidence.** None.
-**Gap.** No multi-site transfer, transit custody or partial-transfer reconciliation.
+**Evidence.** `src/gasket/stock-transfers.ts`; `src/gasket/stores.ts`; `src/gasket/ui/stores.ts`; `tests/gasket/stock-transfers.mjs` (stockTransferJourney)
+**Gap.** The operational site has Main and Secondary storerooms. Leads request and dispatch, supervisors approve and receive, and owners approve loss write-offs. Only leads can send so the owner remains available for loss approval. The server enforces independent approval and separates senders from receivers even after a role change. Stores shows open transfer age, source and destination balances, transit custody and value, and the approved loss. The journey exercises dispatch of ten units, receipt of eight, approval of two lost, and receipt replay without duplicate quantity or value, including after portable restore. Gap: Transfers between sites, controlled receipt lots and serials, and physical counts in Secondary remain outstanding.
 
 #### PART-007 — Inventory valuation and transaction history
 
@@ -1231,8 +1231,8 @@ Core · target · **partial**
 1. Receive, reserve, issue, count and age spare stock, then filter the stores dashboard by site and download source movements.
 2. Reconcile stockout and inventory value denominators with the same period.
 
-**Evidence.** `tests/gasket/flows.mjs` — "PART-009 stock performance and inventory history"
-**Gap.** A public-door journey filtering operational sites and inspecting open transfer age is missing. The cited journeys show current-site demand, stockouts, value, count accuracy and imported stock.
+**Evidence.** `tests/gasket/flows.mjs` — "PART-009 stock performance and inventory history"; `tests/gasket/stock-transfers.mjs` (stockTransferJourney)
+**Gap.** The cited journeys show current-site demand, stockouts, value, count accuracy, imported stock and open transfers with their age and in-transit balance. Gap: Filtering across multiple operational sites remains outstanding.
 
 ### Maintenance purchasing and external work
 

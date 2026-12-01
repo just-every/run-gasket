@@ -16,7 +16,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 8 | PM on-time performance and requests awaiting triage are visible. | `REPORT-004` done; `REQ-003` done; `REQ-007` done | done |
 | 9 | The reliability agent reads live vibration beside repair history and explains the developing failure. | `AGENT-001` partial; `INT-012` missing | partial |
 | 10 | The agent stages a repair around the shutdown with parts, person, procedure and tools. | `AGENT-002` partial; `PLAN-004` partial; `PLAN-005` partial | partial |
-| 11 | Two bearings transfer from Mesa to Dayton. | `PART-006` missing; `ADMIN-002` partial | partial |
+| 11 | Two bearings transfer from Mesa to Dayton. | `PART-006` partial; `ADMIN-002` partial | partial |
 | 12 | Calendar, meter and route schedules create work overnight and chase overdue work to completion. | `PM-001` partial; `PM-002` done; `ASSET-008` partial; `PM-006` done; `AGENT-005` partial | partial |
 | 13 | A scan reports a leak with evidence and becomes linked corrective work. | `REQ-002` partial; `REQ-003` done; `FIELD-009` partial | partial |
 | 14 | Buyers match the bill to the approved order and delivery and download it for accounting. | `BUY-004` done; `BUY-005` partial | partial |
