@@ -276,7 +276,7 @@
       "executable": false
     },
     "docs/opcua-gateway.md": {
-      "sha256": "a9d81c520f894d15edf66692a168b7ecccfe671cfa9aee79f46b46fb85c0f6a1",
+      "sha256": "86629ad98759f6dbb12ee6c8f3b338d80ee1fa437411fd04a9f6893fecc9ea65",
       "executable": false
     },
     "docs/parts-and-assets.md": {
@@ -320,7 +320,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3c05ed29a8e43af112ca0a8c13f87a5522fe45b1ecf214d12a1b2b9ad3483c8c",
+      "sha256": "35091e3b80362f9f35fabf275978a6d22b50defa78b1842fbbd3f011f2e83aa9",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -816,7 +816,7 @@
       "executable": false
     },
     "migrations/core/0115_opcua_gateway.sql": {
-      "sha256": "3155e89288a84e682cf1cb1db007f8961d4622abe2dda28401b92ca6015bb80d",
+      "sha256": "623d64dd50a8eaf2247e718cf1c8c5a3874da8a069f0eaeeaa69d7edcdb5c552",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1260,7 +1260,7 @@
       "executable": false
     },
     "scripts/installer/archive-policy.mjs": {
-      "sha256": "04a5c2aa5c88451123de2b524c6f177969c72473729574de316e04efc5b59db3",
+      "sha256": "662a0193a64ff4571b5cbdbece2bc055ea6b557709b87f620a83aa82c21e2cbf",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -1840,7 +1840,7 @@
       "executable": false
     },
     "src/gasket/opcua.ts": {
-      "sha256": "81eb53e08df24de688d7ef3f5c26dc58e45b7e3a8639ebeea37ddd3384138fd1",
+      "sha256": "117b6c4f4241d9de88869020c1c092ab4618f79f1429323e451d38d32a71dc09",
       "executable": false
     },
     "src/gasket/outages.ts": {
@@ -4936,7 +4936,7 @@
       "executable": false
     },
     "tests/gasket/opcua.mjs": {
-      "sha256": "d9ad3d801b4d590a869208192af6d520ee40d42edf93a341b228ab60f4f55099",
+      "sha256": "5daa18b7f99fa1ba22abea9e57f599fc4b92bee51bd4841b32311a9a9b47fc86",
       "executable": false
     },
     "tests/gasket/outcomes-browser.mjs": {

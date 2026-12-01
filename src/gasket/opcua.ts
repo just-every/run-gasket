@@ -9,7 +9,7 @@ import { meterNumber } from './quantity'
 import { evaluateMeter } from './schedules'
 
 const maxClockSkew = 30_000
-const stillAuthorized = `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id
+const stillAuthorized = `g.token_sha256 IS NOT NULL AND EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id
   WHERE m.id=g.configured_by AND m.status='active' AND o.status='active' AND o.role='owner')
   AND EXISTS(SELECT 1 FROM gk_sites WHERE id='primary' AND state='active')`
 

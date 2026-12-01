@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { DataType, DataValue, MessageSecurityMode, OPCUACertificateManager, OPCUAServer, SecurityPolicy, StatusCodes } from 'node-opcua'
 import { harness } from './harness.mjs'
+import { installation } from './installation.mjs'
 
 const command = fileURLToPath(new URL('../../scripts/opcua-gateway.mjs', import.meta.url))
 const exec = promisify(execFile)
@@ -205,9 +206,34 @@ export async function opcuaJourney() {
     assert.equal(writes, 0)
 
     await stopGateway()
-    assert.equal((await h.submit('opcua.remove', owner, { mapping: id }, page)).searchParams.get('notice'), 'Saved.')
-    assert.equal((await h.raw(path, { body: {}, headers: { authorization: `Bearer ${token}` } })).status, 401)
-    assert.equal((await meterView()).readings.filter(row => row.value === '86').length, 1)
+    const archiveView = await meterView()
+    await h.stop()
+    const archive = join(h.installation.root, 'exports', 'opcua.rer')
+    await h.installation.rer('export', '--output', archive)
+    const empty = await installation()
+    try {
+      await empty.rer('import', '--input', archive, '--yes')
+      const restored = await harness({ vars: h.vars, installation: empty })
+      try {
+        const restoredOwner = await restored.signIn(h.vars.OWNER_EMAIL)
+        assert.equal((await restored.raw('/setup', { cookie: restoredOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+        const replay = { nodeId, certificateSha256, kind: 'sample', observedAt: Date.now(),
+          sourceAt: Date.now(), sourceStatus: StatusCodes.Good.value, value: '96' }
+        assert.equal((await restored.raw(path, { body: replay, headers: { authorization: `Bearer ${token}` } })).status, 401)
+        const restoredMeter = (await restored.api(`assets/${asset}`, restoredOwner)).meters.find(row => row.id === meter)
+        assert.deepEqual(restoredMeter, { ...archiveView, opcua: { ...archiveView.opcua, status: 'disconnected', value: null } })
+        assert.equal((await restored.api('work', restoredOwner)).filter(row => row.id === work[0].id).length, 1)
+      } finally { await restored.close() }
+    } finally { await empty.remove() }
+
+    const reopened = await harness({ vars: h.vars, installation: h.installation })
+    try {
+      const reopenedOwner = await reopened.signIn(h.vars.OWNER_EMAIL)
+      assert.equal((await reopened.submit('opcua.remove', reopenedOwner, { mapping: id }, page)).searchParams.get('notice'), 'Saved.')
+      assert.equal((await reopened.raw(path, { body: {}, headers: { authorization: `Bearer ${token}` } })).status, 401)
+      const kept = (await reopened.api(`assets/${asset}`, reopenedOwner)).meters.find(row => row.id === meter)
+      assert.equal(kept.readings.filter(row => row.value === '86').length, 1)
+    } finally { await reopened.close() }
   } finally {
     await stopGateway()
     if (receiver) {

@@ -3,7 +3,7 @@ CREATE TABLE gk_opcua_mappings (
   meter_id TEXT NOT NULL UNIQUE REFERENCES gk_meters(id),
   node_id TEXT NOT NULL,
   certificate_sha256 TEXT NOT NULL,
-  token_sha256 TEXT NOT NULL UNIQUE,
+  token_sha256 TEXT UNIQUE,
   stale_after_seconds INTEGER NOT NULL CHECK (stale_after_seconds BETWEEN 5 AND 86400),
   configured_by TEXT NOT NULL REFERENCES gk_members(id),
   last_observed_at INTEGER,
