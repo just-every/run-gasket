@@ -1062,11 +1062,11 @@
       "executable": false
     },
     "public/offline-work.html": {
-      "sha256": "6ea42cc8037a531dffdecea58190ea711c0dfda026e1e4ba927f99dd25c7be16",
+      "sha256": "6a2eda1add7afff93a9268cfaeb5796a783ea9a076da167da543171f194c21ca",
       "executable": false
     },
     "public/offline-work.js": {
-      "sha256": "870fed2f5a9a3b28b8c023eef1a51b7757cb4481f9f3667971427d61ea089128",
+      "sha256": "69a94bab35db99334364ef8be8c0d2134efb52e838acd0a86300269d11d89b52",
       "executable": false
     },
     "public/planning.js": {

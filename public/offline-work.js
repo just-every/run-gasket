@@ -126,7 +126,8 @@
   };
   const choices = { pass: 'Pass', attention: 'Needs attention', fail: 'Fail' };
   const issues = {
-    stale: 'This work changed on the server. Open the current work before entering these answers again.',
+    stale: 'This work or its meter history changed on the server. Open the current work to review these saved edits.',
+    meter_went_backwards: 'This reading disagrees with the server meter history. The edit is still saved here.',
     work_order_not_open: 'This work is no longer open for changes.',
     not_your_work: 'Your assignment to this work changed.',
     offline_download_already_synced: 'A different edit already synced from this download.',
