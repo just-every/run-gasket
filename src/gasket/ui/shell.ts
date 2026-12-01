@@ -48,6 +48,7 @@ export const SETTINGS: Destination[] = [
   { href: '/app/agent-runs', label: 'Agent runs', detail: 'Grant a model run with a dollar budget and data scope, preview it, revoke it and export its cost history.', icon: ICON.board, show: actor => can(actor, 'agent.run') },
   { href: '/app/spend-policy', label: 'Spend policy', detail: 'Period envelopes, independent routing, delegations and overrides.', icon: ICON.parts, show: actor => can(actor, 'site.manage') },
   { href: '/app/automation', label: 'Automation', detail: 'Execution health, rule previews, pause and catch-up controls.', icon: ICON.clock, show: actor => can(actor, 'board.read') },
+  { href: '/app/move-in/fiix', label: 'Move in from Fiix', detail: 'Preview a Fiix equipment export and add its assets to Gasket.', icon: ICON.movein, show: actor => can(actor, 'import.run') },
   { href: '/app/purchasing', label: 'Purchasing', detail: 'Suppliers, catalogs, cost centers and maintenance requisitions awaiting approval.', icon: ICON.parts, show: () => true },
   { href: '/app/move-in', label: 'Move in from MaintainX', detail: 'Dry run, apply and undo an import of MaintainX exports.', icon: ICON.movein, show: actor => can(actor, 'import.run') },
   { href: '/app/access', label: 'People and access', detail: 'Give access with a role, change roles and end access.', icon: ICON.people, show: actor => can(actor, 'site.manage') },

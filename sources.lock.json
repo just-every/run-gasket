@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "bfc287971e26dfc86b2bb5dd21cabe833d564144832303b1807bde56cdf4aa5d",
+      "sha256": "2890bfe234e09c1cb16f11441cc29488a2011927d560659f5c046fd0c65e9af6",
       "executable": false
     },
     "docs/parts-and-assets.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "fc6abffb1b1e14ed06b091c63238e7e95cc973b3114a9b397eede775c7af1dff",
+      "sha256": "8939a370b1b4a646554684bbf05e7f83cf6706a2a1df34e73d581314fb1e7af1",
       "executable": false
     },
     "LICENSE": {
@@ -1772,7 +1772,7 @@
       "executable": false
     },
     "src/gasket/movein/csv.ts": {
-      "sha256": "5fca36c2c960d89f6b21f1264876625f73ff5e20edd1713441e16dec32c4624d",
+      "sha256": "6db57e21d5e35269e23a917739fdd0ba871343ab5d941de236a3b3343782b3d2",
       "executable": false
     },
     "src/gasket/movein/custom-target.ts": {
@@ -1780,7 +1780,7 @@
       "executable": false
     },
     "src/gasket/movein/fiix-assets.ts": {
-      "sha256": "f145c0849e263129636c519211185a655861e8c5445214f843ca0a6d9b1dfabb",
+      "sha256": "f9896113e1d1210d91256fde1db415ba359e1b5c437e2e0a260b0614a6fda76a",
       "executable": false
     },
     "src/gasket/movein/generic-extra-native.ts": {
@@ -2248,7 +2248,7 @@
       "executable": false
     },
     "src/gasket/ui/fiix-movein.ts": {
-      "sha256": "c09f9ff347b09ddf01faefde7388ae21cc991105d2ec5f7798807485c82b4d50",
+      "sha256": "e393d3e68b9caa2ffba1f6b70514bc3e6b5c8d05587d45702b74a1a2a5dd6101",
       "executable": false
     },
     "src/gasket/ui/generic-movein.ts": {
@@ -2388,7 +2388,7 @@
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "99cce5c3224be8bf9d41f9beca091187771786bad01a7f71f576e57fb4b59e68",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -4864,7 +4864,7 @@
       "executable": false
     },
     "tests/gasket/fiix-import.mjs": {
-      "sha256": "88fd3b09409578937948ceec9a878fc548476ede0b33ceface64357e0e9e157d",
+      "sha256": "8c991c15439b7316be3f3eb26191006ea5a668e31b29a63a16d80abb0e16f611",
       "executable": false
     },
     "tests/gasket/fixtures.mjs": {

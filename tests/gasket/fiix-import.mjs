@@ -15,9 +15,14 @@ export async function fiixImportJourney() {
     await company.api('asset.create', owner, { tag: 'exist-01', name: 'Native filler', location: 'Cellar' })
     await company.api('access.give', owner, { name: 'Sam Mechanic', email: 'sam@example.test', role: 'maintainer' })
     const tech = await company.signIn('sam@example.test')
+    await company.api('access.give', owner, { name: 'Lee Lead', email: 'lead@example.test', role: 'lead' })
+    const lead = await company.signIn('lead@example.test')
     await company.api('fiix.preview', tech, input, 403)
     await company.api('fiix-imports', tech, undefined, 403)
 
+    const more = await company.raw('/app/more', { cookie: owner })
+    assert.equal(more.status, 200)
+    assert.match(await more.text(), /href="\/app\/move-in\/fiix">Move in from Fiix/)
     const moveIn = await company.raw('/app/move-in', { cookie: owner })
     assert.equal(moveIn.status, 200)
     assert.match(await moveIn.text(), /href="\/app\/move-in\/fiix">Move in from Fiix/)
@@ -26,13 +31,14 @@ export async function fiixImportJourney() {
     assert.match(await uploadPage.text(), /Preview Fiix assets/)
     assert.equal((await company.raw('/app/move-in/fiix', { cookie: tech })).status, 403)
 
-    const minimal = await company.api('fiix.preview', owner, { assets: file('Assets-11.csv', 'Location,Asset Status,Name,Code,Site,Vendors,Customers\r\nRoof,on,Fan,FAN-01,"2,691,026",,\r\n') })
-    assert.deepEqual(minimal.accepted[0], { row: 2, tag: 'FAN-01', name: 'Fan', location: 'Roof', unchanged: false })
+    const minimalInput = { assets: file('Assets-11.csv', '\ufeffLocation,Asset Status,Name,Code,Site,Vendors,Customers\r\n\r\nRoof,on,Fan,FAN-01,"2,691,026",,\r\n') }
+    const minimal = await company.api('fiix.preview', owner, minimalInput)
+    assert.deepEqual(minimal.accepted[0], { row: 3, tag: 'FAN-01', name: 'Fan', location: 'Roof', unchanged: false })
     const missingLocation = await company.api('fiix.preview', owner, { assets: input.assets })
     assert.ok(missingLocation.rejected.some(row => /row 3$/.test(row.location) && /Location is missing/.test(row.reason)))
     await company.api('fiix.preview', owner, { assets: file('wrong.csv', 'ID,Title\nCW-001,Work order\n') }, 400)
 
-    const preview = await company.api('fiix.preview', owner, input)
+    const preview = await company.api('fiix.preview', lead, input)
     assert.equal(preview.accepted.length, 11)
     assert.equal(preview.rejected.length, 5)
     for (const reason of ['Duplicate Fiix code from row 3', 'Code is required', 'Name is required', 'already used in Gasket', 'Column count differs']) {
@@ -83,7 +89,7 @@ export async function fiixImportJourney() {
     assert.equal(corrected.accepted.length, 1, 'a rejected row does not claim the corrected code')
     assert.equal((await company.api('fiix.apply', owner, { ...corrected.carry, fingerprint: corrected.fingerprint })).state, 'completed')
 
-    const otherPreview = await other.api('fiix.preview', otherOwner, { ...input, assets: file('Assets-11.csv', 'Location,Asset Status,Name,Code,Site,Vendors,Customers\r\nRoof,on,Fan,FAN-01,"2,691,026",,\r\n'), defaultLocation: '' })
+    const otherPreview = await other.api('fiix.preview', otherOwner, minimalInput)
     assert.notEqual(otherPreview.fingerprint, minimal.fingerprint, 'the same plan has an installation-specific review')
     await other.api('fiix.apply', otherOwner, { ...minimal.carry, fingerprint: minimal.fingerprint }, 409)
     await other.api('fiix.job', otherOwner, { job, action: 'undo' }, 404)

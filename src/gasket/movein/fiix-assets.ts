@@ -38,8 +38,8 @@ function importContext(env: Bindings, actor: Actor): D1ImportContext {
 async function fiixFile(input: Input) {
   if (!input.has('assets_b64')) return (await input.file('assets', { maxBytes }))!
   const base64 = input.text('assets_b64', { max: Math.ceil(maxBytes / 3) * 4 })
-  insist(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64), 'invalid_base64')
   const bytes = Buffer.from(base64, 'base64')
+  insist(bytes.toString('base64') === base64, 'invalid_base64')
   insist(bytes.length > 0 && bytes.length <= maxBytes, 'file_size')
   return { filename: input.text('assets_name', { max: 200 }), bytes }
 }
@@ -50,9 +50,8 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'import.run')
   const fallback = input.text('defaultLocation', { optional: true, max: 160 })
   const { filename, bytes } = await fiixFile(input)
-  const [header = [], ...rows] = readCsv(bytes, filename).rows
+  const [header = [], ...rows] = readCsv(bytes, filename, { keepBlankRows: true }).rows
   const read = columns(header)
-  insist(rows.length, 'fiix_asset_csv_has_no_data_rows')
   const names = header.map(name => name.toLowerCase().replace(/[^a-z0-9]/g, ''))
   insist(names.every(Boolean) && new Set(names).size === names.length, 'fiix_asset_csv_has_duplicate_or_empty_columns')
   insist((read.has('Code') || read.has('Asset Code')) && (read.has('Name') || read.has('Asset Name')), 'fiix_asset_csv_requires_code_and_name_columns')
@@ -74,6 +73,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   const accepted: { row: number; tag: string; name: string; location: string; unchanged: boolean }[] = []
 
   for (const [index, cells] of rows.entries()) {
+    if (cells.every(cell => !cell.trim())) continue
     const row = index + 2
     const get = (name: string) => read.get(cells, name)
     const tag = get('Code') || get('Asset Code'), code = tag.toLowerCase()
@@ -113,6 +113,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     }
     records.push({ namespace, kind: 'asset', sourceId, payload, payloadHash, artifactHash: hash, location: { artifact: filename, row } })
   }
+  insist(records.length, 'fiix_asset_csv_has_no_data_rows')
 
   const context = importContext(env, actor)
   const plan = await planD1Import({ records, diagnostics: [], artifacts: [{ name: filename, sha256: hash, size: bytes.length, original: { status: 'available', base64 } }] }, {
@@ -166,6 +167,6 @@ export async function fiixAction(env: Bindings, actor: Actor, input: Input) {
   const blockers = await undoBlockers(env, job)
   insist(!blockers.length, 'undo_blocked', 409, { blockers })
   const result = await undoD1Import(job, context)
-  await commit(env, [], { actor: actor.id, action: 'import.undo', subject: job, detail: { kit: namespace, state: result.state } })
+  if (result.state === 'undone') await commit(env, [], { actor: actor.id, action: 'import.undo', subject: job, detail: { kit: namespace, state: result.state } })
   return { job, state: result.state }
 }

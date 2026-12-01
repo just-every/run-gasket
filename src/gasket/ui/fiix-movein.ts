@@ -17,7 +17,7 @@ export async function fiixPage(env: Bindings, actor: Actor, url: URL) {
   </form>`
   const journal = jobs.length ? table(['File', 'Progress', 'Actions'], jobs.map(job => [job.filename, `${job.state} · ${job.checkpoint} of ${job.total} rows`,
     ['queued', 'applying', 'failed'].includes(job.state) ? form('fiix.job', path, h`${hidden('job', job.id)}${hidden('action', 'resume')}`, 'Continue import', { secondary: true, layout: 'gk-inline' })
-      : job.state === 'completed' ? form('fiix.job', path, h`${hidden('job', job.id)}${hidden('action', 'undo')}`, 'Undo this move-in', { secondary: true, layout: 'gk-inline' }) : '',
+      : ['completed', 'undoing'].includes(job.state) ? form('fiix.job', path, h`${hidden('job', job.id)}${hidden('action', 'undo')}`, job.state === 'undoing' ? 'Continue undo' : 'Undo this move-in', { secondary: true, layout: 'gk-inline' }) : '',
   ]), 'Fiix imports', { wrap: [0, 2] }) : h`<p>No Fiix imports yet.</p>`
   return page(env, 'Move in from Fiix', actor, h`${backLink('/app/move-in', 'Move in')}<h1>Move in from Fiix</h1>${card('Upload an asset export', upload)}${card('Fiix import journal', journal)}`, { url })
 }
