@@ -9,7 +9,7 @@ import { eraseQualification } from './qualification-erasure'
 import { saveReportSchedule } from './report-schedules'
 import { createServiceCredential, revokeServiceCredential } from './service-auth'
 import { publishSafety, attestSafety } from './safety'
-import { saveQualification, savePlanningTool, retirePlanningResource, savePlanningWindow, removePlanningWindow, saveRequirements, planSlot } from './planning'
+import { saveQualification, savePlanningTool, retirePlanningResource, savePlanningWindow, removePlanningWindow, saveRequirements, planSlot, publishShutdown, moveShutdown, changePlanningDependency } from './planning'
 import { saveRule, controlRule, previewRule } from './rules'
 import { saveCustomField, retireCustomField, setCustomValues, setPartCategory } from './custom-fields'
 import { eraseAttachment } from './attachment-erasure'
@@ -106,6 +106,7 @@ export const actions: Record<string, Handler> = {
   'safety.attest': (env,actor,input) => attestSafety(env,actor,input),
   'planning.grant':saveResourceGrant,
   'planning.qualification':saveQualification, 'planning.tool':savePlanningTool, 'planning.retire':retirePlanningResource, 'planning.window':savePlanningWindow, 'planning.window.remove':removePlanningWindow, 'planning.requirements':saveRequirements, 'planning.slot':planSlot,
+  'planning.shutdown.publish':publishShutdown, 'planning.shutdown.move':moveShutdown, 'planning.dependency':changePlanningDependency,
   'rules.save': saveRule, 'rules.control': controlRule, 'rules.preview': previewRule,
   'part.category': setPartCategory, 'customfield.save': saveCustomField, 'customfield.retire': retireCustomField, 'customvalue.set': setCustomValues,
   'record.erase': (env, actor, input) => eraseRecord(env, actor, input),

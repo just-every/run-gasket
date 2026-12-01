@@ -15,7 +15,7 @@ export async function resourceRecords(env: Bindings, actor: Actor, url: URL) {
     people:await all(env,`SELECT id,name FROM gk_members WHERE id IN (SELECT target_id FROM gk_resource_grants WHERE grantee_id=? AND kind='qualification') ORDER BY name`,actor.id),
     qualifications:(await all(env,'SELECT member_id,name,expires_on,recorded_at FROM gk_qualifications ORDER BY name,member_id')).filter(q=>authorized('qualification',q.member_id,q.name)).map(q=>({member_id:q.member_id,name:q.name,expires_on:q.expires_on,recorded_at:q.recorded_at,provenance:QUALIFICATION_PROVENANCE,expired:q.expires_on<actor.today})),
     tools:(await all(env,'SELECT * FROM gk_planning_tools ORDER BY name')).filter(t=>authorized('tool','',t.name)),
-    windows:[],work:[],retired:[],from:actor.today,end:actor.today,days:0,utilization:[],teams:[],
+    windows:[],work:[],retired:[],shutdowns:[],shutdownMoves:[],predecessors:[],receipts:[],from:actor.today,end:actor.today,days:0,utilization:[],teams:[],
     site:{availableMinutes:0,unavailableMinutes:0,capacityMinutes:0,assignedMinutes:0,productiveMinutes:0},
   }
   if(!planner) data.people=data.people.filter(p=>own.some(g=>g.kind==='qualification'&&g.target_id===p.id))
