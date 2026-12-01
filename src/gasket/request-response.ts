@@ -2,7 +2,7 @@ import { automationAuthority } from './automation-context'
 // Request clocks retain the policy in effect at submission. Existing lifecycle
 // events are the acknowledgment and resolution sources; no second status model.
 import type { Bindings } from '../auth.server'
-import type { Actor } from './actor'
+import { can, type Actor } from './actor'
 import { all, commit, guard, insist, now, one, stmt, type Row } from './core'
 import { addDays, today, zonedInstant } from './dates'
 import { closures, isoWeekday } from './calendar'
@@ -10,8 +10,15 @@ import type { Input } from './input'
 import { triager } from './requests'
 
 type Policy = { revision:number; urgency:string; acknowledgmentMinutes:number; resolutionMinutes:number; owner:string; escalation:string; afterHours:string; weekdays:number[]; opens:number; closes:number; zone:string; holidays:{starts_on:string;ends_on:string}[] }
-const activeTriager = `SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=? AND m.status='active' AND o.status='active' AND (o.role='owner' OR m.role='lead')`
+// Match the operational site's owner admission and the lead triage capability.
+const eligibleTriagers = `SELECT m.id,m.name FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id
+  WHERE m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead' AND EXISTS(
+    SELECT 1 FROM gk_site_memberships sm JOIN gk_sites s ON s.id=sm.site_id
+    WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active' AND s.state='active')))`
+const activeTriager = `${eligibleTriagers} AND m.id=?`
+const clockKinds = ['acknowledgment','resolution'] as const
 const decisions = ['assess','ask_details','approve','decline','abandon','duplicate']
+export const requestEscalationLink = (id: string) => `/app/requests/${id}/triage`
 export async function responsePolicy(env:Bindings,actor:Actor,input:Input) {
   triager(actor)
   const urgency=input.text('urgency'),afterHours=input.text('afterHours')
@@ -61,7 +68,9 @@ export async function requestClock(env:Bindings,r:Row,instant=now()) {
   return {revision:clock.revision,policy,paused,pauseReason:paused?events.at(-1).reason:null,events,acknowledgedAt:acknowledgment.at,resolvedAt,
     acknowledgment:{elapsedMinutes:ackMinutes,targetMinutes:policy.acknowledgmentMinutes,overdue:!acknowledgment.at&&!paused&&ackMinutes>=policy.acknowledgmentMinutes},
     resolution:{elapsedMinutes:resolutionMinutes,targetMinutes:policy.resolutionMinutes,overdue:!resolvedAt&&!paused&&resolutionMinutes>=policy.resolutionMinutes},
-    notices:await all(env,'SELECT e.*,m.name AS recipient,o.name AS owner FROM gk_request_escalations e JOIN gk_members m ON m.id=e.recipient_id JOIN gk_members o ON o.id=e.owner_id WHERE request_id=? ORDER BY created_at,kind',r.id),
+    notices:await all(env,`SELECT e.*,m.name AS recipient,o.name AS owner,t.name AS team FROM gk_request_escalations e
+      JOIN gk_members m ON m.id=e.recipient_id JOIN gk_members o ON o.id=e.owner_id LEFT JOIN gk_teams t ON t.id=e.team_id
+      WHERE request_id=? ORDER BY created_at,kind,recipient_id`,r.id),
     ownerName:(await one(env,'SELECT name FROM gk_members WHERE id=?',policy.owner))?.name,
     escalationName:(await one(env,'SELECT name FROM gk_members WHERE id=?',policy.escalation))?.name}
 }
@@ -78,26 +87,79 @@ export async function changeRequestClock(env:Bindings,actor:Actor,input:Input) {
   await commit(env,[guard(env,'stale','EXISTS(SELECT 1 FROM gk_request_clocks WHERE request_id=? AND revision=?) AND EXISTS(SELECT 1 FROM gk_requests WHERE id=? AND version=? AND erased_at IS NULL)',id,revision,id,r.version),stmt(env,'UPDATE gk_request_clocks SET revision=revision+1 WHERE request_id=?',id),stmt(env,'INSERT INTO gk_request_clock_events(request_id,revision,kind,reason,actor,at) VALUES(?,?,?,?,?,?)',id,revision+1,kind,reason,actor.id,now())],{actor:actor.id,action:'request.clock',subject:id,detail:{kind,reason}})
   return {id}
 }
-export async function runRequestEscalations(env:Bindings) {
-  for(const r of await all(env,"SELECT r.* FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id WHERE r.erased_at IS NULL")) {
-    const clock=await requestClock(env,r)
-    if(!clock)continue
-    for(const kind of ['acknowledgment','resolution'] as const)if(clock[kind].overdue&&!clock.notices.some(n=>n.kind===kind)) {
-      if(!await one(env,activeTriager,clock.policy.escalation)||!await one(env,activeTriager,clock.policy.owner))continue
-      const authority=automationAuthority()!
-      await commit(env,[stmt(env,`INSERT INTO gk_request_escalations(request_id,kind,recipient_id,owner_id,created_at,automation_job_id,automation_rule_revision) SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gk_requests WHERE id=? AND version=? AND erased_at IS NULL) AND EXISTS(SELECT 1 FROM gk_request_clocks WHERE request_id=? AND revision=?) AND EXISTS(${activeTriager}) AND EXISTS(${activeTriager}) AND (?='acknowledgment' OR NOT EXISTS(SELECT 1 FROM gk_work_orders WHERE id=(SELECT work_order_id FROM gk_requests WHERE id=?) AND closed_at IS NOT NULL)) ON CONFLICT DO NOTHING`,r.id,kind,clock.policy.escalation,clock.policy.owner,now(),authority.job,authority.revision,r.id,r.version,r.id,clock.revision,clock.policy.escalation,clock.policy.owner,kind,r.id)],{actor:'scheduler',action:'request.escalation',subject:r.id,detail:{kind,owner:clock.policy.owner,recipient:clock.policy.escalation}})
+export async function escalationOptions(env: Bindings, actor: Actor) {
+  triager(actor)
+  return {
+    people: await all(env, `${eligibleTriagers} ORDER BY m.name,m.id`),
+    teams: await all(env, 'SELECT id,name FROM gk_teams ORDER BY name,id'),
+  }
+}
+
+export async function routeRequestEscalation(env: Bindings, actor: Actor, input: Input) {
+  triager(actor)
+  const id = input.text('request'), version = input.integer('version', {min:1})
+  const request = await one(env, 'SELECT * FROM gk_requests WHERE id=?', id)
+  insist(request, 'request_not_found', 404)
+  insist(!request.erased_at, 'request_erased', 410)
+  insist(request.version === version, 'stale', 409)
+  const clock = await requestClock(env, request)
+  insist(clock && clockKinds.some(kind => clock[kind].overdue), 'request_not_overdue', 409)
+  const assignee = input.text('assignee'), team = input.text('team')
+  insist(await one(env, activeTriager, assignee), 'request_lead_required')
+  insist(await one(env, 'SELECT 1 FROM gk_teams WHERE id=?', team), 'team_not_found', 404)
+  await commit(env, [
+    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id
+      WHERE r.id=? AND r.version=? AND r.erased_at IS NULL AND c.revision=?
+      AND NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=r.work_order_id AND w.closed_at IS NOT NULL))`, id, version, clock.revision),
+    guard(env, 'request_triage_access_changed', `EXISTS(${activeTriager}) AND EXISTS(${activeTriager})`, actor.id, assignee),
+    guard(env, 'team_not_found', 'EXISTS(SELECT 1 FROM gk_teams WHERE id=?)', team),
+    stmt(env, 'UPDATE gk_requests SET escalation_assignee_id=?,escalation_team_id=?,version=version+1 WHERE id=?', assignee, team, id),
+  ], {actor:actor.id,action:'request.route',subject:id,detail:{assignee,team}})
+  return {id}
+}
+
+export async function runRequestEscalations(env: Bindings) {
+  const authority = automationAuthority()!
+  for (const request of await all(env, 'SELECT r.* FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id WHERE r.erased_at IS NULL')) {
+    const clock = await requestClock(env, request)
+    if (!clock) continue
+    const {owner, escalation} = clock.policy
+    for (const kind of clockKinds) {
+      if (!clock[kind].overdue) continue
+      // Read the route and all recipient permissions at the point the job writes.
+      await commit(env, [
+        stmt(env, `INSERT INTO gk_request_escalations(request_id,kind,recipient_id,owner_id,created_at,automation_job_id,automation_rule_revision,team_id)
+          SELECT r.id,?,recipient.id,?,?,?,?,r.escalation_team_id
+          FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id
+          CROSS JOIN (${eligibleTriagers}) recipient
+          WHERE r.id=? AND r.version=? AND r.erased_at IS NULL AND c.revision=?
+            AND EXISTS(${activeTriager})
+            AND (?='acknowledgment' OR NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=r.work_order_id AND w.closed_at IS NOT NULL))
+            AND (recipient.id=r.escalation_assignee_id
+              OR EXISTS(SELECT 1 FROM gk_team_members tm WHERE tm.team_id=r.escalation_team_id AND tm.member_id=recipient.id)
+              OR (r.escalation_assignee_id IS NULL AND r.escalation_team_id IS NULL AND recipient.id=?))
+          ON CONFLICT(request_id,kind,recipient_id) DO NOTHING`,
+          kind, owner, now(), authority.job, authority.revision, request.id, request.version, clock.revision, owner, kind, escalation),
+        stmt(env, `INSERT INTO gk_audit(at,actor,action,subject,detail)
+          SELECT created_at,'scheduler','request.escalation',request_id,
+            json_object('kind',kind,'owner',owner_id,'recipient',recipient_id,'team',team_id,'automation',json(?))
+          FROM gk_request_escalations WHERE changes()>0 AND request_id=? AND kind=? AND automation_job_id=?`,
+          JSON.stringify(authority), request.id, kind, authority.job),
+      ], [])
     }
   }
 }
 export async function responseSettings(env:Bindings,actor:Actor) {
   triager(actor)
-  return {policies:(await all(env,'SELECT policy_json FROM gk_request_response_policies ORDER BY revision DESC')).map(r=>JSON.parse(r.policy_json)),people:await all(env,"SELECT id,name FROM gk_members WHERE status='active' AND role IN ('owner','lead') ORDER BY name")}
+  return {policies:(await all(env,'SELECT policy_json FROM gk_request_response_policies ORDER BY revision DESC')).map(r=>JSON.parse(r.policy_json)),people:await all(env,`${eligibleTriagers} ORDER BY m.name,m.id`)}
 }
 
-export async function responseNotices(env:Bindings,actor:Actor) {
-  triager(actor)
-  return await all(env,'SELECT e.*,r.number FROM gk_request_escalations e JOIN gk_requests r ON r.id=e.request_id WHERE e.recipient_id=? AND r.erased_at IS NULL ORDER BY e.created_at DESC,r.number',actor.id)
+export async function responseNotices(env: Bindings, actor: Actor) {
+  if (!can(actor, 'work.assign')) return []
+  return await all(env, `SELECT e.*,r.number,t.name AS team FROM gk_request_escalations e JOIN gk_requests r ON r.id=e.request_id
+    LEFT JOIN gk_teams t ON t.id=e.team_id WHERE e.recipient_id=? AND r.erased_at IS NULL AND EXISTS(${activeTriager})
+    ORDER BY e.created_at DESC,r.number,e.kind`, actor.id, actor.id)
 }
 export async function responseInputs(env:Bindings) {
-  return {requests:await all(env,`SELECT r.id,r.status,r.created_at,r.work_order_id,w.closed_at,c.revision,c.policy_json FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.erased_at IS NULL`),events:await all(env,'SELECT request_id,kind,at FROM gk_request_events'),pauses:await all(env,'SELECT request_id,revision,kind,at FROM gk_request_clock_events')}
+  return {requests:await all(env,`SELECT r.id,r.status,r.created_at,r.work_order_id,r.escalation_assignee_id,r.escalation_team_id,w.closed_at,c.revision,c.policy_json FROM gk_requests r JOIN gk_request_clocks c ON c.request_id=r.id LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.erased_at IS NULL`),events:await all(env,'SELECT request_id,kind,at FROM gk_request_events'),pauses:await all(env,'SELECT request_id,revision,kind,at FROM gk_request_clock_events')}
 }

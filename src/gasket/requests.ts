@@ -92,7 +92,9 @@ export const REQUEST_ACCEPTS_REPLIES = `r.erased_at IS NULL AND r.status NOT IN 
 export async function triageRequestDetail(env:Bindings,actor:Actor,id:string) {
   triager(actor)
   const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,w.status AS work_status,(${REQUEST_ACCEPTS_REPLIES}) AS reply_open,
-    (SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person
+    (SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person,
+    (SELECT name FROM gk_teams WHERE id=r.escalation_team_id) AS escalation_team,
+    (SELECT name FROM gk_members WHERE id=r.escalation_assignee_id) AS escalation_assignee
     FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id
     ${REQUEST_LIFECYCLE_JOINS} WHERE r.id=?`,id)
   insist(row,'request_not_found',404)
