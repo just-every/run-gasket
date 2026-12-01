@@ -811,6 +811,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0115_offline_devices.sql": {
+      "sha256": "6dd7f54f3286584f865f46d0af5780674d52205f72b67606a9ea238162295321",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -921,6 +925,10 @@
     },
     "public/label-scan.js": {
       "sha256": "de533a9f825020ae604132315e6304132fb9ead998ae9cd8117e330d106936f1",
+      "executable": false
+    },
+    "public/offline-work.js": {
+      "sha256": "4b55e7c89784073a5b382a94fb8b0e992e5e16487f0b7839ba3c408b3c4e7389",
       "executable": false
     },
     "public/planning.js": {
@@ -1252,7 +1260,7 @@
       "executable": false
     },
     "scripts/installer/archive-policy.mjs": {
-      "sha256": "04a5c2aa5c88451123de2b524c6f177969c72473729574de316e04efc5b59db3",
+      "sha256": "ec389d11086fec07c8ac7ed6a0f2819c9d183c30e8f7a9d55b20c4712d646d25",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -1296,7 +1304,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "5c9fca4595e5d45fb148648359b47e2c6c9905c475ab973f72eafb2e3027f567",
+      "sha256": "86b348746116f16285fdb4a824163b85966b3abe6e0f68bf7f1da253c8c12bbf",
       "executable": false
     },
     "src/base/contract-docs.mjs": {
@@ -1432,7 +1440,7 @@
       "executable": false
     },
     "src/gasket/actions.ts": {
-      "sha256": "ce28b62d5c9ccae16897b57d4159a136b2b10bc511eb1394605760cb36a629fb",
+      "sha256": "a270dc14b22a0ba4df5cf17c498aa05bf1e81acb2cd661ae99f069bf7b5069c2",
       "executable": false
     },
     "src/gasket/actor.ts": {
@@ -1676,7 +1684,7 @@
       "executable": false
     },
     "src/gasket/doors.ts": {
-      "sha256": "534a55cfbaeb81a6f3230d0780c34321072eaeb6af6d7e05e0c1a8e06db47d62",
+      "sha256": "b4b09209899942c97adb0e355657ed8f3dad5890336617be9645b34b3cc84609",
       "executable": false
     },
     "src/gasket/exceptions.ts": {
@@ -1700,7 +1708,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "953fc6b9fd6c6bba02af62881d40967fa759f287b1326662bcc488df6f9800d9",
+      "sha256": "798c63e747fdbb414cf8700475b6754c7fd11105e5d64ee350bead414b0f7d0b",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -1825,6 +1833,14 @@
     },
     "src/gasket/nested.ts": {
       "sha256": "c9fbf03b14e2df2bc143e8b0a07b8a521a60b16fac7f1521c6376a30c396759b",
+      "executable": false
+    },
+    "src/gasket/offline-device-cookie.ts": {
+      "sha256": "41e64986569e2e44f67451bac8594dc28170a000ca288473b1e12aab52b46304",
+      "executable": false
+    },
+    "src/gasket/offline-work.ts": {
+      "sha256": "20272782f04fc0605b0d099dc6ec488fc39c69f81a58bf15aa0c47dbb113619b",
       "executable": false
     },
     "src/gasket/outages.ts": {
@@ -2231,6 +2247,10 @@
       "sha256": "95b8d706dd5395c403210e858632acbea1ec657b26943b668e7f26edb1166d2f",
       "executable": false
     },
+    "src/gasket/ui/devices.ts": {
+      "sha256": "6b19ecae9115d1ca03e5a4c266ffbea3b36be6532944a5236ae90e60aa005f8e",
+      "executable": false
+    },
     "src/gasket/ui/documents.ts": {
       "sha256": "24c9c2c7ab39fe012b6ce28ab33ab598ebe6c07c7564bf16b66208b48006ebbd",
       "executable": false
@@ -2376,11 +2396,11 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "c73ad828b1a5d2786c9c689ff79a19eb35dfa4fae5c2a9b3849688def21408d6",
+      "sha256": "42a0d79d67d81fa4aba4bc83c8cd6eb0e09d692eb7cab5297de23e6f4361f9bd",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "317dced6c15631b102f9358545b2560dab3e4a2c0b15341995203e209d8b1292",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -4917,6 +4937,10 @@
     },
     "tests/gasket/nested.mjs": {
       "sha256": "1c4a4c03b6fc6ff2e17cf3d631288a197c9c1b2479b17716a1c57a7ba2516359",
+      "executable": false
+    },
+    "tests/gasket/offline-work.mjs": {
+      "sha256": "dd91afdcf2071934e7bdff3a228dd725de8db84a5d1faab17ef503897be7365b",
       "executable": false
     },
     "tests/gasket/outcomes-browser.mjs": {
