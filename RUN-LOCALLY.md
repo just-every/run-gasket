@@ -74,6 +74,11 @@ with exit 3 and a message naming the field.
   `rer deploy --site --dry-run` prints the site Worker, custom domains and www
   redirect it would create, with no provider request.
 
+Some Linux containers leave exited child processes unreaped. If setup gets
+past the first-owner step and fails while stopping its temporary Worker,
+retry from the same checkout under a child subreaper. With Tini installed,
+run `tini -s -- rer dev`. The launcher resumes setup.
+
 ## Install for a real owner
 
 To install with a real owner mailbox instead, run the verbs yourself from the
@@ -103,6 +108,13 @@ its SHA-256 against `SHASUMS256.txt`. It does not change global Node installatio
 Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
 or acquisition fails, the command reports the required runtime and repair
 action. Resolve that runtime requirement, then repeat the same `rer` verb.
+If the Node or pnpm download is blocked but the npm registry is reachable,
+run with the versions pinned in `package.json`. For this checkout:
+
+```sh
+npm exec --yes --package=node@22.20.0 --package=pnpm@10.12.4 --package=@runeditrun/rer@0.2.134 -- rer dev
+```
+
 Help, check, describe, doctor and stop do not select or acquire Node.
 A runtime that has just verified also drops its stale `.quarantine-` copies and
 Node's unused `include/` headers, which saves about 250 MB per Node release;
