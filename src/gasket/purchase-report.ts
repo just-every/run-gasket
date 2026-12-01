@@ -47,7 +47,7 @@ interface ReceiptSource {
 }
 
 interface ScorecardReceipt {
-  vendor: string
+  vendorOnOrder: string
   orderNumber: number
   orderUrl: string
   revision: number
@@ -58,7 +58,7 @@ interface ScorecardReceipt {
   submittedOn: string | null
   leadDays: number | null
   lateDays: number
-  flagged: { id: string; label: string; quarantined: boolean; returned: boolean }[]
+  flagged: { id: string; url: string; label: string; quarantined: boolean; returned: boolean }[]
 }
 
 export async function vendorScorecard(env: Bindings, actor: Actor, url: URL) {
@@ -87,12 +87,13 @@ export async function vendorScorecard(env: Bindings, actor: Actor, url: URL) {
     let receipts = byVendor.get(row.supplier_id)
     if (!receipts) byVendor.set(row.supplier_id, receipts = new Map())
     let receipt = receipts.get(row.receipt_id)
+    const orderPath = `/app/purchase-orders/${row.order_id}`
     if (!receipt) {
       const submittedOn = row.submitted_at === null ? null : siteDay(actor.zone, row.submitted_at)
-      const orderUrl = `/app/purchase-orders/${row.order_id}`
       receipt = {
-        vendor: row.vendor, orderNumber: row.number, orderUrl, revision: row.revision,
-        receiptUrl: `${orderUrl}#receipt-${row.receipt_id}`, reference: row.external_id,
+        vendorOnOrder: row.vendor, orderNumber: row.number, revision: row.revision,
+        orderUrl: `${orderPath}#purchase-revision-${row.revision}`,
+        receiptUrl: `${orderPath}#receipt-${row.receipt_id}`, reference: row.external_id,
         receivedOn, promisedOn: row.promised_on, submittedOn,
         leadDays: submittedOn === null ? null : daysBetween(submittedOn, receivedOn),
         lateDays: Math.max(0, daysBetween(row.promised_on, receivedOn)), flagged: [],
@@ -101,7 +102,7 @@ export async function vendorScorecard(env: Bindings, actor: Actor, url: URL) {
     }
     if (row.quarantined || row.returned) {
       const label = [`Line ${row.line_index + 1}`, row.bin, row.lot, row.serial].filter(Boolean).join(' · ')
-      receipt.flagged.push({ id: row.line_id, label, quarantined: Boolean(row.quarantined), returned: Boolean(row.returned) })
+      receipt.flagged.push({ id: row.line_id, url: `${orderPath}#receipt-line-${row.line_id}`, label, quarantined: Boolean(row.quarantined), returned: Boolean(row.returned) })
     }
   }
   const vendors = [...byVendor].map(([id, records]) => {
@@ -112,7 +113,7 @@ export async function vendorScorecard(env: Bindings, actor: Actor, url: URL) {
     }))
     const leadTimes = receipts.flatMap(receipt => receipt.leadDays === null ? [] : [receipt.leadDays])
     return {
-      id, name: receipts.at(-1)!.vendor, receipts,
+      id, name: receipts.at(-1)!.vendorOnOrder, receipts,
       lateReceipts: receipts.filter(receipt => receipt.lateDays > 0).length,
       averageLeadDays: leadTimes.length ? (leadTimes.reduce((sum, days) => sum + days, 0) / leadTimes.length).toFixed(2) : null,
       leadSamples: leadTimes.length,
@@ -128,14 +129,14 @@ export async function vendorScorecardCsv(env: Bindings, actor: Actor, url: URL) 
   const { month, vendors } = await vendorScorecard(env, actor, url)
   const columns = ['Month', 'Vendor ID', 'Vendor', 'PO', 'PO revision', 'Receipt', 'Received on', 'Promised on', 'Submitted on',
     'Lead days', 'Days late', 'Quarantined lines', 'Returned lines', 'Flagged lines',
-    'Quarantined receipt line IDs', 'Returned receipt line IDs', 'Order URL', 'Receipt URL']
+    'Quarantined receipt line IDs', 'Returned receipt line IDs', 'Order URL', 'Receipt URL', 'Vendor on PO']
   const rows = vendors.flatMap(vendor => vendor.receipts.map(receipt => [
-    month, vendor.id, receipt.vendor, `PO-${receipt.orderNumber}`, receipt.revision, receipt.reference,
+    month, vendor.id, vendor.name, `PO-${receipt.orderNumber}`, receipt.revision, receipt.reference,
     receipt.receivedOn, receipt.promisedOn, receipt.submittedOn, receipt.leadDays, receipt.lateDays,
     receipt.quarantinedLines, receipt.returnedLines, receipt.flagged.length,
     receipt.flagged.filter(line => line.quarantined).map(line => line.id).join(' '),
     receipt.flagged.filter(line => line.returned).map(line => line.id).join(' '),
-    new URL(receipt.orderUrl, url).href, new URL(receipt.receiptUrl, url).href,
+    new URL(receipt.orderUrl, url).href, new URL(receipt.receiptUrl, url).href, receipt.vendorOnOrder,
   ]))
   return [columns, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }

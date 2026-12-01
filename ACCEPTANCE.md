@@ -1338,7 +1338,7 @@ Core · target · **partial**
 2. Reconcile commitments, actuals, late quantities and exception age to source documents.
 
 **Evidence.** `src/gasket/purchase-report.ts`; `tests/gasket/vendor-scorecard.mjs` — "vendorScorecardJourney"; `tests/gasket/spend.mjs`; `tests/gasket/vendor-follow-up.mjs`; `tests/gasket/receiving.mjs`
-**Gap.** Vendor follow-up has a monthly vendor scorecard and CSV with lead times, late receipts, quarantine/return flags and links to the retained PO and receipt. Source-linked commitments, releases/emergencies and open/late delivery lines also exist. Consolidated monthly spend downloads, actual bills/financial IDs, approval/exception age and complete site/asset/cost-center reconciliation remain absent.
+**Gap.** Vendor follow-up has a monthly vendor scorecard and CSV with lead times, late receipts, quarantine/return flags and links to the retained PO revision and receipt. The CSV uses one name per vendor for the month and preserves the original vendor name on each PO. Source-linked commitments, releases/emergencies and open/late delivery lines also exist. Consolidated monthly spend downloads, actual bills/financial IDs, approval/exception age and complete site/asset/cost-center reconciliation remain absent.
 
 ### Costs, reliability and management reporting
 

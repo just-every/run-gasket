@@ -24,15 +24,15 @@ async function monthlyScorecard(env: Bindings, actor: Actor, url: URL) {
     vendor.receipts.map(receipt => [
       h`<a href="${receipt.orderUrl}">PO-${receipt.orderNumber}</a> · revision ${receipt.revision}<span class="gk-sub"><a href="${receipt.receiptUrl}">${receipt.reference}</a></span>`,
       h`Promised ${showDate(receipt.promisedOn)}<span class="gk-sub">Received ${showDate(receipt.receivedOn)}</span>`,
-      receipt.leadDays ?? '—', receipt.lateDays,
-      receipt.flagged.length ? receipt.flagged.map(line => h`<span class="gk-sub">${line.label} · ${[line.quarantined ? 'Quarantined' : '', line.returned ? 'Returned' : ''].filter(Boolean).join(', ')}</span>`) : 'None',
+      receipt.submittedOn ? h`${receipt.leadDays}<span class="gk-sub">Submitted ${showDate(receipt.submittedOn)}</span>` : 'No prior submission', receipt.lateDays,
+      receipt.flagged.length ? receipt.flagged.map(line => h`<span class="gk-sub"><a href="${line.url}">${line.label}</a> · ${[line.quarantined ? 'Quarantined' : '', line.returned ? 'Returned' : ''].filter(Boolean).join(', ')}</span>`) : 'None',
     ]), `${vendor.name} receipt details`, { wrap: [0, 1, 4] })}`)
   return card('Monthly vendor scorecard', h`
     <form method="get" action="/app/vendor-follow-up#scorecard" class="gk-form">
       ${field('Receipt month', 'month', { type: 'month', value: report.month, attrs: 'pattern="[0-9]{4}-[0-9]{2}"' })}
       <div class="gk-actions"><button type="submit" class="gk-secondary">Show month</button><a href="/app/vendor-follow-up.csv?month=${report.month}">Download scorecard (CSV)</a></div>
     </form>
-    <p>Each delivery receipt counts once in the site’s local month. Lead days run from recorded PO submission to receipt. A receipt is late after its PO revision’s promised date. Flags include quarantine at receipt and any recorded supplier return, including later returns. A line with both flags counts once in Flagged lines.</p>
+    <p>Each delivery receipt counts once in the site’s local month. Lead days run from recorded PO submission to receipt. A receipt is late after its PO revision’s promised date. Flags include quarantine at receipt and any recorded supplier return, including later returns. A line with both flags counts once in Flagged lines. The vendor name comes from its last receipt of the month. The CSV also keeps the vendor name on each PO revision.</p>
     ${summary}${records}`, { id: 'scorecard' })
 }
 

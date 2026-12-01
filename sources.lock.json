@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "507b99fb53a7ca2366bf899b2b68c57552a3a8dad4254c7e8f63775cdc846603",
+      "sha256": "eb2938029a5fd61cedf95d90673fa46b5cfa91f0969f0240673898728c7f5ea0",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1495c9f43d40969971117979f2704b7602b4672012edf2c5c53f051026e59f76",
+      "sha256": "462df44d3aa550c1d9d11ac8c4f1fd8607d7bb1822e8bbbc9dad86c4096606d4",
       "executable": false
     },
     "DEMO.md": {
@@ -1920,7 +1920,7 @@
       "executable": false
     },
     "src/gasket/purchase-report.ts": {
-      "sha256": "df95d3e015b6ef00fea4560d69b391a5ac87339fef6c1d151692b562de2bd5fb",
+      "sha256": "1ccc7a82d1dcbbfe7a27ed27b739adc85b476c083b69d5d9822f3edbb24968ea",
       "executable": false
     },
     "src/gasket/qualification-copies.ts": {
@@ -2324,7 +2324,7 @@
       "executable": false
     },
     "src/gasket/ui/purchase-orders.ts": {
-      "sha256": "86d86d9d264d87e80e3036e57ae539b68eb41d05da8e3965a0c68975a6e30626",
+      "sha256": "da7d1e5fc1d370edd484851da5fb562b3bb1718f442b5ad026dfc4b370b128db",
       "executable": false
     },
     "src/gasket/ui/purchasing.ts": {
@@ -2332,7 +2332,7 @@
       "executable": false
     },
     "src/gasket/ui/receiving.ts": {
-      "sha256": "76281b4c0c1ef8a9a16018c21302bf1d6451419f86584d7f4cd92ef506f8478f",
+      "sha256": "22d4f38bc26b2b409266bc9895def6509febf50feb9c86b505a4f762b1624947",
       "executable": false
     },
     "src/gasket/ui/record-erasure.ts": {
@@ -2396,7 +2396,7 @@
       "executable": false
     },
     "src/gasket/ui/vendor-follow-up.ts": {
-      "sha256": "e8dcca0bdca3b998062dbcace3f8e7864ff9263afff23e7a2b1afb10f1a16c71",
+      "sha256": "f9337bd33947c88075d00f8c68b323a3667399b19b8e5f3bc524b0d603ea9251",
       "executable": false
     },
     "src/gasket/ui/work.ts": {
@@ -5080,7 +5080,7 @@
       "executable": false
     },
     "tests/gasket/vendor-scorecard.mjs": {
-      "sha256": "c7fed1ff44f97ebbce813c2611270c7baf4ab3f545779aa3a83297f840f6b5bd",
+      "sha256": "29b57bdaaadcd4146a3d4c99f85a26788d1b540f1994125e730802601bbb144c",
       "executable": false
     },
     "tests/gasket/work-costing-browser.mjs": {
