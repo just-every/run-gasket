@@ -2,8 +2,10 @@
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
 import { assetList } from '../assets'
+import { insist } from '../core'
+import { Input } from '../input'
 import { workList } from '../work'
-import { purchasing, requisitionDetail } from '../requisitions'
+import { MAX_REQUISITION_LINES, purchasing, requisitionDetail } from '../requisitions'
 import { repairPurchaseDraft } from '../proposals'
 import { ITEM_KINDS, supplierDetail, TAX } from '../suppliers'
 import { usd } from '../bad-actors'
@@ -38,13 +40,17 @@ export async function purchasingPage(env: Bindings, actor: Actor, url: URL) {
   if (draft && !workOptions.some(option => option.value === draft.workOrder)) {
     workOptions.unshift({ value: draft.workOrder, label: 'Work linked to the repair plan' })
   }
-  const lineCount = Math.max(4, draft?.lines.length ?? 0)
+  const batches = Math.ceil((draft?.lines.length ?? 0) / MAX_REQUISITION_LINES)
+  const batch = draft ? Input.of({ batch: url.searchParams.get('batch') ?? '1' }).integer('batch', { min: 1, max: batches })! : 1
+  const lines = draft?.lines.slice((batch - 1) * MAX_REQUISITION_LINES, batch * MAX_REQUISITION_LINES) ?? []
+  insist(!plan || lines.length, 'purchase_draft_not_found', 404)
   const request = can(actor, 'work.do') ? card('Request a purchase', ready ? form('requisition.request', '/app/requisitions/{id}', h`
-    ${select('Supplier', 'supplier', options(data.suppliers.filter(row => row.active)))}${select('Purchaser', 'purchaser', options(data.purchasers))}${select('Cost center', 'costCenter', data.costCenters.filter(row => row.active).map(row => ({ value: row.id, label: `${row.code} · ${row.name}` })))}
+    ${batches > 1 ? h`<p>Repair purchase draft ${batch} of ${batches}</p>` : ''}
+    ${select('Supplier', 'supplier', data.suppliers.filter(row => row.active).map(row => ({ value: row.id, label: draft ? `${row.name} · ${row.lead_days} calendar days` : row.name })), '', { blank: draft ? 'Choose a supplier' : '' })}${select('Purchaser', 'purchaser', options(data.purchasers))}${select('Cost center', 'costCenter', data.costCenters.filter(row => row.active).map(row => ({ value: row.id, label: `${row.code} · ${row.name}` })))}
     ${select('Asset', 'asset', assets.filter(row => row.status !== 'retired').map(row => ({ value: row.id, label: `${row.tag} · ${row.name}` })), draft?.asset ?? '', { required: false, blank: 'No asset' })}${select('Work order', 'workOrder', workOptions, draft?.workOrder ?? '', { required: false, blank: 'No work order' })}
-    ${area('Why is this needed?', 'reason', { value: draft?.reason })}<p class="gk-hint">Quantities allow three decimal places. Requesting does not place an order or authorize spend.</p>
-    ${Array.from({ length: lineCount }, (_, index) => {
-      const line = draft?.lines[index], required = index === 0
+    ${area('Why is this needed?', 'reason', { value: draft?.reason })}<p class="gk-hint">${draft ? '' : 'Add up to four lines here. '}Quantities allow three decimal places. Requesting does not place an order or authorize spend.</p>
+    ${Array.from({ length: Math.max(4, lines.length) }, (_, index) => {
+      const line = lines[index], required = index === 0
       return h`<fieldset><legend>Line ${index + 1}</legend>${select('Kind', 'kind', kinds, line ? 'part' : '')}${field('Description', 'description', { required, value: line?.description })}<div class="gk-grid">${field('Quantity', 'quantity', { required, attrs: 'inputmode="decimal"', value: line?.quantity })}${field('Unit', 'unit', { required, hint: 'each, hour, job…', value: line?.unit })}</div></fieldset>`
     })}`, 'Submit requisition') : h`<p>The owner needs to add an active supplier and cost center before you can request a purchase.</p>`, { id: 'request-purchase' }) : ''
   const centers = card('Cost centers', h`${data.costCenters.length ? table(['Code', 'Name', 'Status'], data.costCenters.map(row => [row.code, row.name, row.active ? 'Active' : 'Inactive']), 'Cost centers', { wrap: [1] }) : h`<p>No cost centers yet.</p>`}${manage ? form('costcenter.save', '/app/purchasing', h`${field('Code', 'code')}${field('Name', 'name')}${checkbox('Active', 'active', true)}<p class="gk-hint">Use an existing code to update its name or active status. Earlier requests keep their link.</p>`, 'Save cost center', { secondary: true }) : ''}`)

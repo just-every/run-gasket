@@ -192,7 +192,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "27dc93938e99f15cb98b0970f822fa3e88e2a631bcd405040a8c90a956d4459b",
+      "sha256": "f8685cee50346a34363682d2697946160b6eeb147064d62e6be6bca56f385057",
       "executable": false
     },
     "base-copies.json": {
@@ -1904,7 +1904,7 @@
       "executable": false
     },
     "src/gasket/proposals.ts": {
-      "sha256": "0d3ef38657d7019507b3dd66125f31b952ba59a4bc7239532fa8357567ed3746",
+      "sha256": "640487eef71b0352d01fdc6156cb76076e64f7b03ad95b1f4359b2d8a1e3da66",
       "executable": false
     },
     "src/gasket/purchase-authority.ts": {
@@ -2024,7 +2024,7 @@
       "executable": false
     },
     "src/gasket/requisitions.ts": {
-      "sha256": "7d96705042e1a5b60a202d721ff4511c18a106274229e28a41f4fd29590dd47c",
+      "sha256": "b4a23f45e17d75c425eef4abd63e97d20da2620478574bc2512a54b45c75c693",
       "executable": false
     },
     "src/gasket/reservations.ts": {
@@ -2320,7 +2320,7 @@
       "executable": false
     },
     "src/gasket/ui/proposals.ts": {
-      "sha256": "1fdc2d341cb2fea6c6fb8e189952df33c60db136a2d5de3098302ddd19302b07",
+      "sha256": "d2eaac74af3b7d795b63574ac27bde6090494d4306e614f4b5b531bddedd5763",
       "executable": false
     },
     "src/gasket/ui/purchase-approval.ts": {
@@ -2332,7 +2332,7 @@
       "executable": false
     },
     "src/gasket/ui/purchasing.ts": {
-      "sha256": "f65729d19fbcb4c2dec4946efbe0789b0267ef8a51b60e71b47ab41c9ed48a34",
+      "sha256": "4140134748b0294da42eeff4add789954dd70822e57d9383d4765f6022154c8e",
       "executable": false
     },
     "src/gasket/ui/receiving.ts": {
@@ -2404,7 +2404,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "95ce2342b82ba27f38bf013ee5b9ffabb717e84601821b81af4e9e15760e159c",
+      "sha256": "2b683bc5c242cae1e42dc5513c72e1b2ba2653d11b19b9347f9abe4b453f5d35",
       "executable": false
     },
     "src/gasket/valuation.ts": {
@@ -4836,7 +4836,7 @@
       "executable": false
     },
     "tests/gasket/agent-stock.mjs": {
-      "sha256": "b18078e098fc595be83eb3d39134af47f0b825d312bb3eef0a6d9528708fbd60",
+      "sha256": "ad63d07f827c25e718edd3c867e30c9da10c6dcd37c590b6c7298677f06f0f6f",
       "executable": false
     },
     "tests/gasket/agent-work-parity.mjs": {
@@ -4992,7 +4992,7 @@
       "executable": false
     },
     "tests/gasket/repair-plans.mjs": {
-      "sha256": "d11be51c6e01a65db4eb0fe381abb5e849f0d44441a0869ee2895684d29ea1a3",
+      "sha256": "b95f05448d5c86733bf1971c19af4bcc0e737c69b3028d35856645601bf50111",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {

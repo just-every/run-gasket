@@ -5,6 +5,7 @@ import { can, type Actor } from '../actor'
 import { all } from '../core'
 import { showDate, showInstant, showLocal } from '../dates'
 import { proposalList, repairPlanOptions, type RepairPlan } from '../proposals'
+import { MAX_REQUISITION_LINES } from '../requisitions'
 import { stepSummary } from '../steps'
 import { area, card, field, form, h, hidden, select, table, tag } from './html'
 import { page } from './shell'
@@ -15,9 +16,10 @@ const LABELS: Record<string, string> = { source: 'Duplicate part', canonical: 'K
 function repairEvidence(id: string, plan: RepairPlan, approved: boolean, actor: Actor) {
   const { fault, asset, procedure, bom, slot, parts, purchaseDraft } = plan
   const window = (span: { starts: string; ends: string }) => `${showLocal(span.starts)} to ${showLocal(span.ends)}`
+  const batches = Math.ceil((purchaseDraft?.lines.length ?? 0) / MAX_REQUISITION_LINES)
   return h`<dl class="gk-pairs">
-    <div><dt>Recorded fault</dt><dd><a href="/app/work/${fault.workOrder}">WO-${fault.workNumber}</a> · ${fault.text}${fault.failureMode ? h` · ${fault.failureMode}` : ''}</dd></div>
-    <div><dt>Asset and bill of materials</dt><dd><a href="/app/assets/${asset.id}">${asset.tag} · ${asset.name}</a> · Revision ${bom.revision}</dd></div>
+    <div><dt>Recorded fault</dt><dd><a href="/app/work/${fault.workOrder}#findings">WO-${fault.workNumber}</a> · ${fault.text}${fault.failureMode ? h` · ${fault.failureMode}` : ''}</dd></div>
+    <div><dt>Asset and bill of materials</dt><dd><a href="/app/assets/${asset.id}#bom">${asset.tag} · ${asset.name}</a> · Revision ${bom.revision}</dd></div>
     <div><dt>Production window</dt><dd>${window(slot.window)} (${slot.zone})</dd></div>
     <div><dt>Proposed repair slot</dt><dd>${window(slot)} · ${slot.duration} minutes</dd></div>
     <div><dt>Technician</dt><dd>${slot.technician.name} · ${slot.technician.qualifications.map(q => `${q.qualification} through ${showDate(q.expires)}`).join(', ')}</dd></div>
@@ -33,24 +35,24 @@ function repairEvidence(id: string, plan: RepairPlan, approved: boolean, actor: 
     ]), 'Repair parts', { wrap: [0, 1] })}
     ${purchaseDraft ? h`<h3>Purchase request draft</h3><p>${purchaseDraft.reason}</p>
       <ul>${purchaseDraft.lines.map(line => h`<li>${line.description} · ${line.quantity} ${line.unit}</li>`)}</ul>
-      ${approved && can(actor, 'proposal.decide') ? h`<p><a href="/app/purchasing?repairPlan=${id}#request-purchase">Open draft in Purchasing</a></p>` : ''}` : ''}
+      ${approved && can(actor, 'proposal.decide') ? Array.from({ length: batches }, (_, index) => h`<p><a href="/app/purchasing?repairPlan=${id}&amp;batch=${index + 1}#request-purchase">${batches === 1 ? 'Open draft in Purchasing' : `Open purchasing draft ${index + 1} of ${batches}`}</a></p>`) : ''}` : ''}
     <p class="gk-sub">Approval records the plan. Confirm parts and book resources through Planning before the repair.</p>`
 }
 
-async function repairForm(env: Bindings, actor: Actor) {
+async function repairForm(env: Bindings, actor: Actor, selectedFinding: string) {
   if (!can(actor, 'proposal.prepare')) return ''
-  const { findings, procedures } = await repairPlanOptions(env, actor)
-  if (!findings.length || !procedures.length) return card('Draft a repair plan', h`<p>Record an asset finding and publish a repair checklist to draft a plan.</p>`)
+  const { findings, procedures } = await repairPlanOptions(env, actor, selectedFinding)
+  if (!findings.length || !procedures.length) return card('Draft a repair plan', h`<p>Record an asset finding and publish a repair checklist to draft a plan.</p>`, { id: 'draft-repair-plan' })
   return card('Draft a repair plan', form('proposal.prepare', '/app/proposals', h`${hidden('kind', 'repair')}
-    ${select('Recorded fault', 'finding', findings.map(item => ({ value: item.id, label: item.label })), '', { blank: 'Choose a finding' })}
+    ${select('Recorded fault', 'finding', findings.map(item => ({ value: item.id, label: item.label })), selectedFinding, { blank: 'Choose a finding' })}
     ${select('Repair procedure', 'checklist', procedures.map(item => ({ value: item.id, label: item.label })), '', { blank: 'Choose a checklist' })}
     ${field('Required qualification', 'qualification', { attrs: 'maxlength="80"', hint: 'Use the name recorded in Resource settings.' })}
     <div class="gk-grid">${field('Window starts', 'starts', { type: 'datetime-local' })}${field('Window ends', 'ends', { type: 'datetime-local' })}${field('Repair duration (minutes)', 'durationMinutes', { type: 'number', attrs: 'min="1" max="1439"' })}</div>
-    ${area('Reason for the plan', 'reasoning')}`, 'Draft repair plan', { secondary: true }))
+    ${area('Reason for the plan', 'reasoning')}`, 'Draft repair plan', { secondary: true }), { id: 'draft-repair-plan' })
 }
 
 export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
-  const [rows, draft] = await Promise.all([proposalList(env, actor), repairForm(env, actor)])
+  const [rows, draft] = await Promise.all([proposalList(env, actor), repairForm(env, actor, url.searchParams.get('finding') ?? '')])
   // Show the records a proposal names by their business names; the ids stay in Details.
   const [registerNames, workNames, scheduleNames] = await Promise.all([
     all(env, `SELECT id, tag || ' ' || name AS label FROM gk_assets UNION ALL SELECT id, number || ' ' || name FROM gk_parts
@@ -61,7 +63,7 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
   const names = new Map<string, string>([...registerNames, ...workNames, ...scheduleNames].map(row => [row.id, row.label]))
   const show = (key: string, value: string) => key === 'outcome' ? h`<a href="/api/gasket/outcomes/${value}">Read retained comparison</a>` : key === 'peers' ? value.split(',').map(id => names.get(id.trim()) ?? id.trim()).join('; ') : ['due', 'firstDue'].includes(key) ? showDate(value) : names.get(value) ?? value
   const decider = can(actor, 'proposal.decide')
-  // One violet primary per screen: "Approve and run" on the first proposal this person may decide, secondary below it.
+  // The first proposal this person may decide gets the page's primary action.
   const first = rows.find(row => decider && row.status === 'pending' && row.prepared_by !== actor.id)
   const result = (row: any) => row.kind === 'merge' && row.status === 'approved' ? h`<p><a href="/app/parts/${row.result_id}">Open the canonical part</a></p>` : row.kind === 'reassign' && row.status === 'approved' ? h`<p><a href="/app/work/${row.result_id}">Open the reassigned work order</a></p>` : !['approved', 'applied'].includes(row.status) || !row.result_id ? '' : row.kind === 'corrective' ? h`<p><a href="/app/work/${row.result_id}">Open the work order it raised</a></p>`
     : ['schedule', 'interval'].includes(row.kind) ? h`<p><a href="/app/schedules">${row.kind === 'interval' ? 'See the revised schedule' : 'See the schedule it created'}</a></p>` : h`<p><a href="/app/parts/${row.payload.part}">See the part's count</a></p>`

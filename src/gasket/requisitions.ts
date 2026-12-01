@@ -6,6 +6,8 @@ import { Input } from './input'
 import { fromMilli, toMilli } from './quantity'
 import { ITEM_KINDS, supplierDetail, supplierList } from './suppliers'
 
+export const MAX_REQUISITION_LINES = 50
+
 export async function purchasing(env: Bindings) {
   const [suppliers, costCenters, purchasers, requests] = await Promise.all([
     supplierList(env), all(env, 'SELECT * FROM gk_cost_centers ORDER BY code'),
@@ -40,7 +42,7 @@ export async function requestPurchase(env: Bindings, actor: Actor, input: Input)
   insist(await one(env, "SELECT id FROM gk_members WHERE id = ? AND role='owner' AND status='active'", purchaser), 'purchaser_unavailable', 409)
   // Both doors use the same parallel line fields; empty form rows are ignored.
   const descriptions = input.list('description', { keepEmpty: true }), kinds = input.list('kind', { keepEmpty: true }), quantities = input.list('quantity', { keepEmpty: true }), units = input.list('unit', { keepEmpty: true })
-  insist(descriptions.length >= 1 && descriptions.length <= 50 && [kinds, quantities, units].every(values => values.length === descriptions.length), 'invalid_lines')
+  insist(descriptions.length >= 1 && descriptions.length <= MAX_REQUISITION_LINES && [kinds, quantities, units].every(values => values.length === descriptions.length), 'invalid_lines')
   const lines = descriptions.map((description, index) => {
     if (!description && !quantities[index] && !units[index]) return null
     const row = Input.of({ description, kind: kinds[index], unit: units[index] })

@@ -20,6 +20,7 @@ import { fromMilli, meterNumber, toMilli } from './quantity'
 import { assessOutcome, readOutcome } from './outcomes'
 import { bomOf } from './bom'
 import { repairSlot } from './planning'
+import { reservations } from './reservations'
 import type { ChecklistItem } from './steps'
 
 const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge', 'repair'] as const
@@ -30,11 +31,11 @@ const repairFields = ['finding', 'checklist', 'qualification', 'starts', 'ends',
 const repairFindings = `FROM gk_findings f JOIN gk_work_orders w ON w.id=f.work_order_id
   JOIN gk_assets a ON a.id=f.asset_id AND a.retired_at IS NULL AND w.asset_id=a.id`
 
-export async function repairPlanOptions(env: Bindings, actor: Actor) {
+export async function repairPlanOptions(env: Bindings, actor: Actor, selectedFinding: string) {
   requireCapability(actor, 'proposal.prepare')
   const [findings, procedures] = await Promise.all([
     all<{ id: string; label: string }>(env, `SELECT f.id,a.tag || ' · WO-' || w.number || ' · ' || substr(f.text,1,100) AS label
-      ${repairFindings} ORDER BY f.recorded_at DESC,f.id LIMIT 200`),
+      ${repairFindings} ORDER BY (f.id=?) DESC,f.recorded_at DESC,f.id LIMIT 200`, selectedFinding),
     all<{ id: string; label: string }>(env, 'SELECT id,name AS label FROM gk_checklists ORDER BY name,id'),
   ])
   return { findings, procedures }
@@ -60,9 +61,18 @@ async function repairBasis(env: Bindings, actor: Actor, payload: Record<string, 
   insist(bom.tools.length, 'repair_bom_tools_required', 409)
   const input = Input.of(payload), qualification = input.text('qualification', { max: 80 })
   const qualifications = [...new Map([qualification, ...(safety ? [safety.qualification] : [])].map(name => [name.toLowerCase(), name])).values()]
-  const slot = await repairSlot(env, actor, input, bom.tools, qualifications)
+  const workOrder = fault.follow_up_id ?? fault.work_order_id
+  const [slot, held] = await Promise.all([
+    repairSlot(env, actor, input, bom.tools, qualifications),
+    reservations(env, 'r.work_order_id=? AND r.released_at IS NULL', workOrder),
+  ])
   insist(slot, 'repair_slot_unavailable', 409)
-  const balance = new Map<string, number>(stock.map(part => [part.id, Math.max(0, part.on_hand - part.reserved)]))
+  // Stock held for this repair still counts toward its own parts need.
+  const ownReservations = new Map<string, number>()
+  for (const row of held) ownReservations.set(row.part.id, (ownReservations.get(row.part.id) ?? 0) + toMilli(row.stillNeeded, 'quantity', { allowZero: true }))
+  const balance = new Map<string, number>(stock.map(part => [
+    part.id, Math.max(0, Math.round(Number(part.available) * 1000) + (ownReservations.get(part.id) ?? 0)),
+  ]))
   const moves = new Map<string, number>(stock.map(part => [part.id, part.seen]))
   const available = (part: { canonicalId: string }) => balance.get(part.canonicalId) ?? 0
   const parts = compatible.map(line => {
@@ -80,7 +90,7 @@ async function repairBasis(env: Bindings, actor: Actor, payload: Record<string, 
   return {
     fault: { id: fault.id, workOrder: fault.work_order_id, workNumber: fault.work_number, followUp: fault.follow_up_id, text: fault.text, severity: fault.severity, failureMode: fault.failure_mode, recordedAt: fault.recorded_at },
     asset, procedure: { ...procedure, steps: JSON.parse(items_json) as ChecklistItem[], safety }, bom: { revision: bom.revision }, slot, parts,
-    purchaseDraft: purchaseLines.length ? { asset: asset.id, workOrder: fault.follow_up_id ?? fault.work_order_id,
+    purchaseDraft: purchaseLines.length ? { asset: asset.id, workOrder,
       reason: `Parts shortfall for repair of ${asset.tag}, based on finding on WO-${fault.work_number} and bill of materials revision ${bom.revision}.`, lines: purchaseLines } : null,
   }
 }
@@ -254,8 +264,9 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
   const decision = input.text('decision', { max: 10 })
   insist(['approve', 'reject'].includes(decision), 'invalid_decision')
   const note = input.text('note', { optional: decision === 'approve', max: 1000 }) || null
+  const pending = guard(env, 'already_decided', `EXISTS(SELECT 1 FROM ${table} WHERE id = ? AND status = 'pending')`, proposal.id)
   if (decision === 'reject') {
-    await commit(env, [stmt(env, `UPDATE ${table} SET status = 'rejected', decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ? AND status = 'pending'`, actor.id, now(), note, proposal.id)],
+    await commit(env, [pending, stmt(env, `UPDATE ${table} SET status = 'rejected', decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ? AND status = 'pending'`, actor.id, now(), note, proposal.id)],
       { actor: actor.id, action: 'proposal.reject', subject: proposal.id, detail: { note } })
     return { id: proposal.id, status: 'rejected' }
   }
@@ -274,7 +285,7 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     ...(proposal.kind === 'corrective' ? correctiveFence(env, proposal) : []),
     guard(env, 'decision_authority_ended', `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?
       AND m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead' AND EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))))`, actor.id),
-    guard(env, 'already_decided', `EXISTS(SELECT 1 FROM ${table} WHERE id = ? AND status = 'pending')`, proposal.id),
+    pending,
     stmt(env, `UPDATE ${table} SET status = 'approved', decided_by = ?, decided_at = ?, decision_note = ?, result_id = ? WHERE id = ?`, actor.id, now(), note, resultId, proposal.id),
     stmt(env, AUDIT_INSERT, now(), actor.id, actor.id, 'proposal.approve', proposal.id, JSON.stringify({ hash: proposal.payload_hash, result: resultId })),
   ]

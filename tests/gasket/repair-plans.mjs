@@ -14,6 +14,8 @@ export async function repairPlanJourney() {
       people[key] = (await admin('access.give', { name, email: `repair-${key}@example.test`, role })).id
     }
     const lead = await h.signIn('repair-lead@example.test'), maya = await h.signIn('repair-maya@example.test')
+    await h.signIn('repair-luis@example.test')
+    await h.signIn('repair-ava@example.test')
     const asset = (await admin('asset.create', { tag: 'MTR-7', name: 'Drive motor', location: 'Line 2', model: 'M7' })).id
     const work = (await admin('workorder.create', { asset, title: 'Inspect noisy drive motor', due: day, assignee: people.maya })).id
     const finding = (await h.api('finding.record', maya, { workOrder: work, severity: 'high', text: 'Drive motor bearing is noisy and running hot' })).finding
@@ -44,7 +46,12 @@ export async function repairPlanJourney() {
     const prepare = { kind: 'repair', reasoning, payload }
     await h.api('proposal.prepare', maya, prepare, 403)
     assert.equal((await h.raw('/api/gasket/proposal.prepare', { body: prepare })).status, 401)
-    const preparePage = await (await h.raw('/app/proposals', { cookie: lead })).text()
+    const plannedSite = await admin('site.create', { name: 'Future plant', timezone: 'UTC' })
+    assert.equal((await h.raw('/api/gasket/proposal.prepare', { cookie: owner, body: prepare, headers: { 'x-gasket-site': plannedSite.id } })).status, 409)
+    const workPage = await (await h.raw(`/app/work/${work}`, { cookie: lead })).text()
+    assert.ok(workPage.includes(`/app/proposals?finding=${finding}#draft-repair-plan`))
+    const preparePage = await (await h.raw(`/app/proposals?finding=${finding}`, { cookie: lead })).text()
+    assert.ok(preparePage.includes(`value="${finding}" selected`))
     for (const label of ['Draft a repair plan', 'Recorded fault', 'Drive motor bearing is noisy', 'Repair procedure', 'Window starts']) assert.ok(preparePage.includes(label), label)
     const made = await h.submit('proposal.prepare', lead, { kind: 'repair', reasoning, ...payload }, '/app/proposals')
     assert.equal(made.searchParams.get('notice'), 'Saved.')
@@ -75,16 +82,29 @@ export async function repairPlanJourney() {
     await admin('proposal.decide', { ...decision, proposal: replacement.id, hash: replacement.hash })
     assert.equal((await proposals()).find(row => row.id === replacement.id).status, 'approved')
     assert.equal((await planning()).work.find(row => row.id === work).starts, null, 'plan approval does not claim a slot')
+    await admin('workorder.reserve', { workOrder: work, part: bearing, quantity: '1' })
 
-    await admin('supplier.save', { name: 'Bearing Supply', contact: 'Dina Morris', email: 'orders@example.test', phone: '216 555 0164', street: '4100 Lakeside Avenue', city: 'Cleveland', state: 'OH', zip: '44114', taxTreatment: 'sales_tax', paymentTerms: 'Net 30', leadDays: 2, active: true })
-    await admin('costcenter.save', { code: 'MAINT', name: 'Plant maintenance', active: true })
+    const supplier = (await admin('supplier.save', { name: 'Bearing Supply', contact: 'Dina Morris', email: 'orders@example.test', phone: '216 555 0164', street: '4100 Lakeside Avenue', city: 'Cleveland', state: 'OH', zip: '44114', taxTreatment: 'sales_tax', paymentTerms: 'Net 30', leadDays: 2, active: true })).id
+    const costCenter = (await admin('costcenter.save', { code: 'MAINT', name: 'Plant maintenance', active: true })).id
     const purchasePath = `/app/purchasing?repairPlan=${replacement.id}`
+    const approvedPage = await (await h.raw('/app/proposals', { cookie: owner })).text()
+    assert.ok(approvedPage.includes(purchasePath))
     const draftPage = await h.raw(purchasePath, { cookie: owner })
     assert.equal(draftPage.status, 200)
     const draftHtml = await draftPage.text()
     assert.match(draftHtml, /name="description" value="BRG-6205 · Sealed bearing"/)
     assert.match(draftHtml, /name="quantity" value="1"/)
+    assert.ok(draftHtml.includes('Bearing Supply · 2 calendar days'))
     assert.equal((await h.api('purchasing', owner)).requests.length, 0)
+    const { asset: requestAsset, workOrder, reason, lines } = plan.purchaseDraft
+    const { id: purchaser } = await h.api('me', owner)
+    const requested = await h.submit('requisition.request', owner, {
+      supplier, purchaser, costCenter, asset: requestAsset, workOrder, reason,
+      kind: ['part'], description: lines.map(line => line.description), quantity: lines.map(line => line.quantity), unit: lines.map(line => line.unit),
+    }, '/app/requisitions/{id}')
+    const requisition = await h.api(requested.pathname.replace('/app/', ''), owner)
+    assert.equal(requisition.status, 'pending')
+    assert.deepEqual(requisition.lines.map(line => [line.description, line.quantity]), [['BRG-6205 · Sealed bearing', '1']])
     assert.equal((await h.api('purchase-orders', owner)).length, 0)
     await booking('maya', '08:30', '10:00', 'absent')
     assert.equal((await h.raw(purchasePath, { cookie: owner })).status, 409, 'a changed resource also fences reopening the approved draft')

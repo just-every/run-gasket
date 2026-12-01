@@ -13,13 +13,13 @@ import { installation } from './installation.mjs'
 // This exercises the same Wrangler migration command an owner runs, not a schema mock.
 async function migrationProof() {
   const old = await installation()
-  const migration = 'migrations/core/0070_merge_proposals.sql'
+  const migrations = ['migrations/core/0070_merge_proposals.sql', 'migrations/core/0115_repair_proposals.sql']
   const run = promisify(execFile)
   const sql = async command => JSON.parse((await run(join(old.root,'node_modules/.bin/wrangler'),
     ['d1','execute','foundation','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc','--json','--command',command],
     {cwd:old.root,env:{...process.env,CI:'true',WRANGLER_SEND_METRICS:'false'},maxBuffer:4*1024*1024})).stdout)
   try {
-    await rm(join(old.root,migration))
+    for (const migration of migrations) await rm(join(old.root,migration))
     await old.migrate()
     await sql(`INSERT INTO gk_members(id,email,name,role,created_at) VALUES ('migration-owner','migration@example.test','Migration owner','owner',1);
       INSERT INTO gk_proposals(id,kind,payload_json,payload_hash,basis_json,reasoning,prepared_by,prepared_at,status,decided_by,result_id) VALUES ('migration-proposal','interval','{}','legacy-hash','{}','Retained approved interval','migration-owner',1,'approved','migration-owner','legacy-schedule');
@@ -27,13 +27,14 @@ async function migrationProof() {
       INSERT INTO gk_outcome_assessments(id,proposal_id,source_hash,report_json,recorded_by,recorded_at) VALUES ('migration-assessment','migration-proposal','retained-source','{"status":"unproven","marker":"retained"}','migration-owner',1);`)
     const read = 'SELECT * FROM gk_proposals; SELECT * FROM gk_outcome_windows; SELECT * FROM gk_outcome_assessments;'
     const before = (await sql(read)).map(result=>result.results)
-    await copyFile(new URL('../../'+migration,import.meta.url),join(old.root,migration))
+    for (const migration of migrations) await copyFile(new URL('../../'+migration,import.meta.url),join(old.root,migration))
     await old.migrate()
     assert.deepEqual((await sql(read)).map(result=>result.results),before,'AGENT-006 migration preserves proposals and both AGENT-004 foreign-key children')
     assert.deepEqual((await sql('PRAGMA foreign_key_check;'))[0].results,[])
     await assert.rejects(()=>sql("UPDATE gk_proposals SET status='pending' WHERE id='migration-proposal'"),error=>error.code===1 && /gasket_immutable/.test(error.stdout),'AGENT-006 upgrade keeps terminal decisions immutable')
     await sql(`INSERT INTO gk_merge_proposals(id,kind,payload_json,payload_hash,basis_json,reasoning,prepared_by,prepared_at) VALUES ('migration-merge','merge','{}','merge-hash','{}','Retained duplicate proposal','migration-owner',2);`)
-    assert.deepEqual((await sql('SELECT kind FROM gk_all_proposals ORDER BY kind'))[0].results,[{kind:'interval'},{kind:'merge'}],'AGENT-006 combined read door includes both proposal stores')
+    await sql(`INSERT INTO gk_repair_proposals(id,kind,payload_json,payload_hash,basis_json,reasoning,prepared_by,prepared_at) VALUES ('migration-repair','repair','{}','repair-hash','{}','Retained repair plan','migration-owner',3);`)
+    assert.deepEqual((await sql('SELECT kind FROM gk_all_proposals ORDER BY kind'))[0].results,[{kind:'interval'},{kind:'merge'},{kind:'repair'}],'combined read door includes legacy, merge and repair proposals')
     await sql("UPDATE gk_merge_proposals SET status='rejected' WHERE id='migration-merge'")
     await assert.rejects(()=>sql("UPDATE gk_merge_proposals SET status='pending' WHERE id='migration-merge'"),error=>error.code===1 && /gasket_immutable/.test(error.stdout),'AGENT-006 new merge decisions are immutable too')
     console.log('AGENT-006 populated proposal/outcome migration passed')
