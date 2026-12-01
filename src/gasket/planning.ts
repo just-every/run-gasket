@@ -9,7 +9,8 @@ import { fits } from './bom'
 import { RESERVED } from './reservations'
 import { canonicalSql } from './part-identity'
 import { shutdownMoveNotices } from './chasing'
-import { fromMilli } from './quantity'
+import { fromMilli, woDigits } from './quantity'
+import { RECEIPT_BALANCE } from './receipt-stock'
 import type { Input } from './input'
 
 const OPEN = "('open','in_progress','returned')"
@@ -186,15 +187,22 @@ export async function changePlanningDependency(env: Bindings, actor: Actor, inpu
 }
 
 type Dependency = { id: string; work_order_id: string; kind: 'predecessor' | 'receipt'; label: string; ready: boolean }
+type ShutdownMove = {
+  id: string; shutdown_id: string; previous_starts: string; previous_ends: string; starts: string; ends: string
+  reason: string; moved_by: string; moved_by_name: string; moved_at: number
+}
+type ShutdownBooking = {
+  move_id: string; work_order_id: string; member_id: string; starts: string; ends: string; tools: string
+  number: number; title: string; member: string
+}
 
 async function workDependencies(env: Bindings, work?: string): Promise<Dependency[]> {
   const rows = await all(env,`SELECT d.*,w.number,w.title,w.status,p.number AS purchase_number,r.revision,
     json_extract(line.value,'$.description') AS description,json_extract(line.value,'$.unit') AS unit,
     json_extract(line.value,'$.quantityMilli') AS required_milli,
-    (SELECT COALESCE(SUM(l.quantity_milli-l.quarantine_milli+
-      COALESCE((SELECT SUM(e.usable_delta) FROM gk_receipt_events e WHERE e.receipt_line_id=l.id),0)),0)
-      FROM gk_receipts delivery JOIN gk_receipt_lines l ON l.receipt_id=delivery.id
-      WHERE delivery.revision_id=d.purchase_revision_id AND l.line_index=d.line_index) AS usable_milli
+    (SELECT COALESCE(SUM(balance.usable_milli),0) FROM (${RECEIPT_BALANCE}
+      JOIN gk_receipts delivery ON delivery.id=l.receipt_id
+      WHERE delivery.revision_id=d.purchase_revision_id AND l.line_index=d.line_index GROUP BY l.id) balance) AS usable_milli
     FROM gk_planning_dependencies d
     LEFT JOIN gk_work_orders w ON w.id=d.predecessor_id
     LEFT JOIN gk_purchase_revisions r ON r.id=d.purchase_revision_id
@@ -204,7 +212,7 @@ async function workDependencies(env: Bindings, work?: string): Promise<Dependenc
     ORDER BY d.id`,...(work ? [work] : []))
   return rows.map(row => ({
     id:row.id, work_order_id:row.work_order_id, kind:row.predecessor_id?'predecessor':'receipt',
-    label:row.predecessor_id?`${row.title} (WO-${String(row.number).padStart(4,'0')})`
+    label:row.predecessor_id?`${row.title} (WO-${woDigits(row.number)})`
       :`PO-${row.purchase_number} rev ${row.revision} · ${row.description} (${fromMilli(row.usable_milli)} of ${fromMilli(row.required_milli)} ${row.unit} usable)`,
     ready:row.predecessor_id?row.status==='closed':row.usable_milli>=row.required_milli,
   }))
@@ -329,9 +337,9 @@ export async function planningView(env: Bindings, actor: Actor, url: URL) {
   const shutdowns=await all(env,`SELECT id,label,starts,ends FROM gk_shutdown_windows s WHERE (starts<? AND ends>?)
     OR EXISTS(SELECT 1 FROM gk_shutdown_moves m WHERE m.shutdown_id=s.id AND m.previous_starts<? AND m.previous_ends>?)
     ORDER BY starts,label`,finish,start,finish,start)
-  const shutdownMoves=await all(env,`SELECT m.*,u.name AS moved_by_name FROM gk_shutdown_moves m JOIN gk_members u ON u.id=m.moved_by
+  const shutdownMoves=await all<ShutdownMove>(env,`SELECT m.*,u.name AS moved_by_name FROM gk_shutdown_moves m JOIN gk_members u ON u.id=m.moved_by
     WHERE m.shutdown_id IN (SELECT value FROM json_each(?)) ORDER BY moved_at DESC,m.rowid DESC`,JSON.stringify(shutdowns.map(s=>s.id)))
-  const shutdownHistory=await all(env,`SELECT h.*,w.number,w.title,u.name AS member FROM gk_shutdown_slot_history h
+  const shutdownHistory=await all<ShutdownBooking>(env,`SELECT h.*,w.number,w.title,u.name AS member FROM gk_shutdown_slot_history h
     JOIN gk_members u ON u.id=h.member_id JOIN gk_work_orders w ON w.id=h.work_order_id
     WHERE h.move_id IN (SELECT value FROM json_each(?)) ORDER BY w.number`,JSON.stringify(shutdownMoves.map(m=>m.id)))
   const selected=work.find(w=>w.id===url.searchParams.get('workOrder'))
@@ -349,6 +357,6 @@ export async function planningView(env: Bindings, actor: Actor, url: URL) {
   const utilization=totals.map(p=>({...p,legacyRecordedMinutes:legacy.find(t=>t.member===p.id)?.minutes??0,productiveMinutes:productive.filter(t=>t.member===p.id).reduce((n,t)=>n+t.minutes,0),assignedRatio:p.capacityMinutes?p.assignedMinutes/p.capacityMinutes:null}))
   const aggregate=(group: typeof utilization)=>({availableMinutes:group.reduce((n,p)=>n+p.availableMinutes,0),unavailableMinutes:group.reduce((n,p)=>n+p.unavailableMinutes,0),capacityMinutes:group.reduce((n,p)=>n+p.capacityMinutes,0),assignedMinutes:group.reduce((n,p)=>n+p.assignedMinutes,0),productiveMinutes:group.reduce((n,p)=>n+p.productiveMinutes,0)})
   return {revision:seen,from,end,days,people,windows,tools,qualifications,retired,work:rows,shutdowns,predecessors,receipts,
-    shutdownMoves:shutdownMoves.map(m=>({...m,bookings:shutdownHistory.filter(h=>h.move_id===m.id).map(h=>({...h,tools:JSON.parse(h.tools)}))})),
+    shutdownMoves:shutdownMoves.map(m=>({...m,bookings:shutdownHistory.filter(h=>h.move_id===m.id).map(h=>({...h,tools:JSON.parse(h.tools) as string[]}))})),
     utilization,site:aggregate(utilization),teams:teams.map(t=>({...t,...aggregate(utilization.filter(p=>members.some(m=>m.team_id===t.id&&m.member_id===p.id))),assignedMinutes:rows.filter(w=>w.team_id===t.id&&w.starts&&w.starts<finish&&w.ends>start).reduce((n,w)=>n+minutesBetween(w.starts<start?start:w.starts,w.ends>finish?finish:w.ends),0),productiveMinutes:productive.filter(p=>p.team_id===t.id).reduce((n,p)=>n+p.minutes,0)}))}
 }

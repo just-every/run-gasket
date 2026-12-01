@@ -12,6 +12,7 @@ for(const day of document.querySelectorAll('[data-day]')) {
     form.elements.workOrder.value=dragged.dataset.work
     form.elements.starts.value=day.dataset.day+dragged.dataset.start.slice(10)
     form.elements.ends.value=day.dataset.day+dragged.dataset.end.slice(10)
+    form.elements.shutdown.value=dragged.dataset.shutdown
     for(const tool of form.querySelectorAll('[name="tool"]'))tool.checked=dragged.dataset.tools.split(',').includes(tool.value)
     form.requestSubmit()
   })

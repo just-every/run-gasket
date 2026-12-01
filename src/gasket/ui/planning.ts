@@ -8,6 +8,10 @@ import { addDays, localNow, showLocal, showDate } from '../dates'
 import { area, card, checkbox, field, form, h, hidden, raw, select, table, tag, woNumber } from './html'
 import { page } from './shell'
 
+const conflictText = (conflict: string) => conflict === 'outside_shutdown_window'
+  ? 'Slot must fit inside the selected shutdown window.'
+  : conflict.replace(/^\w+/,code=>code.replace(/_/g,' '))
+
 export async function planningPage(env: Bindings, actor: Actor, url: URL, settings=false) {
   if(!settings) requireCapability(actor,'work.assign')
   const data=await resourceRecords(env,actor,url), back=settings?'/app/settings/resources':`/app/planning?from=${data.from}&view=${data.days===1?'day':'week'}`
@@ -31,23 +35,56 @@ export async function planningPage(env: Bindings, actor: Actor, url: URL, settin
       ${data.canPlan?card('Required qualifications',form('planning.requirements',back,h`${revision}${select('Work order','workOrder',orders)}${field('Qualifications, separated by commas','qualifications',{required:false,hint:'Each named qualification must be valid through the scheduled day.'})}`,'Save requirements')):''}</div>
       <div class="gk-col-side">${card('Tool register',h`${table(['Tool','Identifier','Calibration valid through','Action'],data.tools.map(t=>[t.name,t.identifier,showDate(t.calibration_due),retire('tool',hidden('id',t.id),t.maintainable)]),'Tool register',{wrap:[0,1]})}${toolForm}${renew}`)}</div></div>${retired}`,{url})
   }
+  const chosen=url.searchParams.get('workOrder')||'', selected=data.work.find(w=>w.id===chosen)
+  const selectedShutdown=url.searchParams.get('shutdown')??selected?.shutdown_id??''
   let preview: any=null
-  if(url.searchParams.has('workOrder')) {
-    try {preview=await planSlot(env,actor,Input.of({workOrder:url.searchParams.get('workOrder'),starts:url.searchParams.get('starts'),ends:url.searchParams.get('ends'),tool:url.searchParams.getAll('tool'),revision:data.revision,preview:true}))}
+  if(chosen&&(url.searchParams.has('starts')||url.searchParams.has('ends'))) {
+    try {preview=await planSlot(env,actor,Input.of({workOrder:chosen,starts:url.searchParams.get('starts'),ends:url.searchParams.get('ends'),shutdown:selectedShutdown,tool:url.searchParams.getAll('tool'),revision:data.revision,preview:true}))}
     catch(error) {preview={conflicts:[error instanceof Error?error.message:'preview_failed'],schedulable:false}}
   }
-  const chosen=url.searchParams.get('workOrder')||'', selected=data.work.find(w=>w.id===chosen)
-  const previewFields=h`${hidden('from',data.from)}${hidden('view',data.days===1?'day':'week')}${select('Work order','workOrder',orders,chosen)}${field('Starts','starts',{type:'datetime-local',value:url.searchParams.get('starts')||`${data.from}T08:00`})}${field('Ends','ends',{type:'datetime-local',value:url.searchParams.get('ends')||`${data.from}T09:00`})}<fieldset><legend>Book tools</legend>${data.tools.map(t=>checkbox(`${t.name} · ${t.identifier}`,'tool',url.searchParams.getAll('tool').includes(t.id)).html.replace('value="yes"',`value="${t.id}"`)).map(s=>raw(s))}</fieldset>`
+  const previewFields=h`${hidden('from',data.from)}${hidden('view',data.days===1?'day':'week')}${select('Work order','workOrder',orders,chosen)}
+    ${select('Shutdown window','shutdown',data.shutdowns.map(s=>({value:s.id,label:`${s.label} · ${showLocal(s.starts)}`})),selectedShutdown,{required:false,blank:'No shutdown window'})}
+    ${field('Starts','starts',{type:'datetime-local',value:url.searchParams.get('starts')||`${data.from}T08:00`})}${field('Ends','ends',{type:'datetime-local',value:url.searchParams.get('ends')||`${data.from}T09:00`})}<fieldset><legend>Book tools</legend>${data.tools.map(t=>checkbox(`${t.name} · ${t.identifier}`,'tool',url.searchParams.getAll('tool').includes(t.id)).html.replace('value="yes"',`value="${t.id}"`)).map(s=>raw(s))}</fieldset>`
   const previewCard=card('Preview a slot',h`<p>Assign work through its work order first. Moving a slot preserves its original PM due date and policy.</p><form method="get" action="/app/planning" id="planning-preview" class="gk-form">${previewFields}<button type="submit">Preview slot</button></form>
-    ${preview?h`<div id="slot-preview" role="status"><h3>${preview.schedulable?'Slot is schedulable':'Resolve constraints'}</h3>${preview.conflicts.length?h`<ul>${preview.conflicts.map((c:string)=>h`<li>${c.replace(/_/g,' ')}</li>`)}</ul>`:h`<p>${showLocal(preview.starts)} → ${showLocal(preview.ends)} · ${hours(preview.estimatedMinutes)}. Due date remains ${showDate(preview.pmDue)}.</p>`}
-      ${preview.schedulable?form('planning.slot',back,h`${revision}${hidden('workOrder',chosen)}${hidden('starts',preview.starts)}${hidden('ends',preview.ends)}${url.searchParams.getAll('tool').map(id=>hidden('tool',id))}`,'Confirm slot'):''}</div>`:''}
+    ${preview?h`<div id="slot-preview" role="status"><h3>${preview.schedulable?'Slot is schedulable':'Resolve constraints'}</h3>${preview.conflicts.length?h`<ul>${preview.conflicts.map((c:string)=>h`<li>${conflictText(c)}</li>`)}</ul>`:h`<p>${showLocal(preview.starts)} → ${showLocal(preview.ends)} · ${hours(preview.estimatedMinutes)}. Due date remains ${showDate(preview.pmDue)}.</p>`}
+      ${preview.schedulable?form('planning.slot',back,h`${revision}${hidden('workOrder',chosen)}${hidden('starts',preview.starts)}${hidden('ends',preview.ends)}${hidden('shutdown',preview.shutdown??'')}${url.searchParams.getAll('tool').map(id=>hidden('tool',id))}`,'Confirm slot'):''}</div>`:''}
     ${selected?.starts?form('planning.slot',back,h`${revision}${hidden('workOrder',chosen)}${hidden('remove','yes')}`,'Unschedule work',{secondary:true}):''}`)
+  const dependencyCard=selected?card('Work dependencies',h`<p>${woNumber(selected.number)} · ${selected.title}</p>
+    ${selected.dependencies.length?table(['Dependency','Readiness','Action'],selected.dependencies.map((d:{id:string;label:string;ready:boolean})=>[
+      d.label,tag(d.ready?'Ready':'Blocked'),form('planning.dependency',`${back}&workOrder=${chosen}#work-dependencies`,
+        h`${revision}${hidden('workOrder',chosen)}${hidden('remove',d.id)}`,'Remove dependency',{secondary:true})]),
+      'Work dependencies',{wrap:[0]}):h`<p class="gk-muted">No predecessor or receipt dependencies.</p>`}
+    ${selected.starts?h`<p>Unschedule this work to add dependencies.</p>`:h`
+      ${data.predecessors.length?form('planning.dependency',`${back}&workOrder=${chosen}#work-dependencies`,
+        h`${revision}${hidden('workOrder',chosen)}${select('Predecessor job','predecessor',data.predecessors.map(w=>({value:w.id,label:`${woNumber(w.number)} · ${w.title}`})), '', {blank:'Choose a job'})}`,'Add predecessor'):''}
+      ${data.receipts.length?form('planning.dependency',`${back}&workOrder=${chosen}#work-dependencies`,
+        h`${revision}${hidden('workOrder',chosen)}${select('Approved purchase order line','receipt',data.receipts.map(r=>({value:`${r.revision_id}:${r.line_index}`,label:`PO-${r.number} rev ${r.revision} · Line ${r.line_index+1} · ${r.description}`})), '', {blank:'Choose a parts line'})}`,'Require parts receipt'):h`<p>No approved parts lines are available to link.</p>`}`}`,
+    {id:'work-dependencies'}):''
+  const dates=(starts:string,ends:string)=>h`<div class="gk-grid">${field('Shutdown starts','starts',{type:'datetime-local',value:starts})}${field('Shutdown ends','ends',{type:'datetime-local',value:ends})}</div>`
+  const shutdownCard=card('Shutdown windows',h`
+    ${data.shutdowns.map(s=>h`<h3>${s.label}</h3><p>${showLocal(s.starts)} → ${showLocal(s.ends)}</p>
+      <details><summary>Move shutdown window</summary><p>Moving the window releases its active bookings and notifies their assignees. The original slots stay in history.</p>
+        ${form('planning.shutdown.move',`${back}#shutdown-windows`,h`${revision}${hidden('shutdown',s.id)}${dates(s.starts,s.ends)}${area('Reason for moving','reason')}`,'Move shutdown')}</details>
+      ${data.shutdownMoves.filter(m=>m.shutdown_id===s.id).map(m=>h`<details><summary>Booking history · ${showLocal(m.previous_starts)} → ${showLocal(m.previous_ends)}</summary>
+        <p>${m.moved_by_name} moved the window to ${showLocal(m.starts)} → ${showLocal(m.ends)}. ${m.reason}</p>
+        ${m.bookings.length?table(['Work','Assignee','Original start','Original end'],m.bookings.map(b=>[
+          h`<a href="/app/work/${b.work_order_id}">${woNumber(b.number)} · ${b.title}</a>`,b.member,showLocal(b.starts),showLocal(b.ends)]),'Original bookings',{wrap:[0]}):h`<p>No active bookings were affected.</p>`}</details>`)}`)}
+    <details><summary>Publish a shutdown window</summary>${form('planning.shutdown.publish',`${back}#shutdown-windows`,
+      h`${revision}${field('Shutdown name','label')}${dates(`${data.from}T08:00`,`${data.from}T12:00`)}`,'Publish shutdown')}</details>`,
+    {id:'shutdown-windows'})
   const calendar=Array.from({length:data.days},(_,i)=>{
     const day=addDays(data.from,i), work=data.work.filter(w=>w.starts?.slice(0,10)===day)
-    return card(showDate(day),h`<div class="planning-day" data-day="${day}" tabindex="0" aria-label="Work on ${day}">${data.windows.filter(w=>w.starts.slice(0,10)===day&&w.kind==='absent').map(w=>h`<p>${tag('Absent')} ${data.people.find(p=>p.id===w.member_id)?.name??'Former member'} · ${w.starts.slice(11)}–${w.ends.slice(11)} · ${w.reason}</p>`)}${work.length?work.map(w=>h`<article draggable="true" data-work="${w.id}" data-start="${w.starts}" data-end="${w.ends}" data-tools="${w.toolIds.join(',')}"><p><a href="/app/work/${w.id}">${woNumber(w.number)} · ${w.title}</a></p><p>${w.starts.slice(11)}–${w.ends.slice(11)} · ${data.people.find(p=>p.id===w.assignee_id)?.name??'Former member'} · ${hours(w.plannedMinutes)} · ${w.estimate_minutes?`${hours(w.estimate_minutes)} estimated`:'No estimate'}</p>${w.overdue?tag('Overdue'):''}${w.conflicts.map((c:string)=>h`<p class="gk-error">${c.replace(/_/g,' ')}</p>`)}<a href="/app/planning?from=${data.from}&view=${data.days===1?'day':'week'}&workOrder=${w.id}&starts=${encodeURIComponent(w.starts)}&ends=${encodeURIComponent(w.ends)}${w.toolIds.map((t:string)=>`&tool=${encodeURIComponent(t)}`).join('')}">Move or unschedule</a></article>`):h`<p class="gk-muted">No work scheduled.</p>`}</div>`)
+    return card(showDate(day),h`<div class="planning-day" data-day="${day}" tabindex="0" aria-label="Work on ${day}">${data.windows.filter(w=>w.starts.slice(0,10)===day&&w.kind==='absent').map(w=>h`<p>${tag('Absent')} ${data.people.find(p=>p.id===w.member_id)?.name??'Former member'} · ${w.starts.slice(11)}–${w.ends.slice(11)} · ${w.reason}</p>`)}${work.length?work.map(w=>h`<article draggable="true" data-work="${w.id}" data-start="${w.starts}" data-end="${w.ends}" data-tools="${w.toolIds.join(',')}" data-shutdown="${w.shutdown_id??''}"><p><a href="/app/work/${w.id}">${woNumber(w.number)} · ${w.title}</a></p><p>${w.starts.slice(11)}–${w.ends.slice(11)} · ${data.people.find(p=>p.id===w.assignee_id)?.name??'Former member'} · ${hours(w.plannedMinutes)} · ${w.estimate_minutes?`${hours(w.estimate_minutes)} estimated`:'No estimate'}</p>${w.overdue?tag('Overdue'):''}${w.shutdown_id?tag(data.shutdowns.find(s=>s.id===w.shutdown_id)?.label??'Shutdown'):''}${w.conflicts.map((c:string)=>h`<p class="gk-error">${conflictText(c)}</p>`)}<a href="/app/planning?from=${data.from}&view=${data.days===1?'day':'week'}&workOrder=${w.id}&starts=${encodeURIComponent(w.starts)}&ends=${encodeURIComponent(w.ends)}&shutdown=${w.shutdown_id??''}${w.toolIds.map((t:string)=>`&tool=${encodeURIComponent(t)}`).join('')}">Move or unschedule</a></article>`):h`<p class="gk-muted">No work scheduled.</p>`}</div>`)
   })
+  const unscheduled=data.work.filter(w=>!w.starts||!w.assignee_id||(w.overdue&&(w.starts<`${data.from}T00:00`||w.starts>=`${data.end}T00:00`)))
+  const unscheduledCard=card('Unscheduled, unassigned and overdue work',table(['Work','Assignee','Estimate','Due','State'],unscheduled.map(w=>[
+    h`<a href="/app/work/${w.id}">${woNumber(w.number)} · ${w.title}</a><span class="gk-sub"><a href="${back}&workOrder=${w.id}#work-dependencies">Plan dependencies</a></span>`,
+    data.people.find(p=>p.id===w.assignee_id)?.name??'Unassigned',w.estimate_minutes?hours(w.estimate_minutes):'Not estimated',showDate(w.due_date),
+    h`${w.overdue?tag('Overdue'):''}${w.conflicts.length?h`${tag('Blocked')}${w.conflicts.map((c:string)=>h`<span class="gk-sub">${conflictText(c)}</span>`)}`:tag(w.dependencies.length?'Dependencies ready':'Open')}`]),
+    'Unscheduled work',{wrap:[0,4]}))
   const summarize=(rows:any[])=>table(['Capacity for','Available','Unavailable','Denominator','Assigned','Productive'],rows.map(p=>[p.name,hours(p.availableMinutes),hours(p.unavailableMinutes),hours(p.capacityMinutes),hours(p.assignedMinutes),hours(p.productiveMinutes)]),'Utilization')
   return page(env,'Work calendar',actor,h`<h1>Work calendar</h1>${controls}<form method="get" class="gk-form"><div class="gk-grid">${field('Starting day','from',{type:'date',value:data.from})}${select('Calendar view','view',[{value:'day',label:'Day'},{value:'week',label:'Week'}],data.days===1?'day':'week')}</div><button type="submit">Show calendar</button></form>
     ${card('Capacity and utilization',h`<p>Hours use the site clock. The denominator is explicit availability minus overlapping absence. Assigned hours are active booked slots; productive hours are approved wrench time. Legacy unclassified time is excluded. Missing availability gives no denominator.</p>${summarize([{name:'Site',...data.site},...data.teams,...data.utilization])}`)}
-    <div class="gk-columns"><div class="gk-col-main">${calendar}${card('Unscheduled, unassigned and overdue work',table(['Work','Assignee','Estimate','Due','State'],data.work.filter(w=>!w.starts||!w.assignee_id||(w.overdue&&(w.starts<`${data.from}T00:00`||w.starts>=`${data.end}T00:00`))).map(w=>[h`<a href="/app/work/${w.id}">${woNumber(w.number)} · ${w.title}</a>`,data.people.find(p=>p.id===w.assignee_id)?.name??'Unassigned',w.estimate_minutes?hours(w.estimate_minutes):'Not estimated',showDate(w.due_date),w.overdue?'Overdue':'Open']),'Unscheduled work',{wrap:[0]}))}</div><div class="gk-col-side">${previewCard}</div></div>`,{url,script:'/planning.js'})
+    ${shutdownCard}
+    <div class="gk-columns"><div class="gk-col-main">${calendar}${unscheduledCard}</div><div class="gk-col-side">${dependencyCard}${previewCard}</div></div>`,{url,script:'/planning.js'})
 }

@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "872f392536d1af284f99d84aa6ba49c79605626fe6aa67ce1fe0ba64ba36fb0f",
+      "sha256": "1e48b047db35509822684bc8fb509368bfa1ae47173a97af62a4ce0dc1eb40f8",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "41dfda66522c3c2ca521e74fd95c40a2aa21bb7fcad4e9ea14fad59bb5d1e816",
+      "sha256": "f3e5f191358662a051088869dc05fd3d7d355bf2dc8d00d832708cc198d2422a",
       "executable": false
     },
     "DEMO.md": {
@@ -316,7 +316,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e5e570baa67b9e7f3f768fa80d6dfe352dc04770192b2922d1a1e1ed8506a02d",
+      "sha256": "04de943dc5c86ef013862f2094903b45da167a1044c5f3b996d6b6e538dd55e2",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -811,6 +811,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0115_shutdown_planning.sql": {
+      "sha256": "f4916c96010d6dedceda188395eb236fb8bd7d86dc99d554e6f683822342d3c1",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -924,7 +928,7 @@
       "executable": false
     },
     "public/planning.js": {
-      "sha256": "6dc403465993b2aaff5289674679e4ae0801d73f3e76897db88680645742b6e8",
+      "sha256": "7478546e4e1a8f6e9c8c0c892bb7ff2124491c42651016339c055be41ad613f0",
       "executable": false
     },
     "public/request-drafts-clear.js": {
@@ -1432,7 +1436,7 @@
       "executable": false
     },
     "src/gasket/actions.ts": {
-      "sha256": "ce28b62d5c9ccae16897b57d4159a136b2b10bc511eb1394605760cb36a629fb",
+      "sha256": "b4b45ab66530e5302e9b627ddcfc1af1c55caaea6fbd8f19aeff9c5c5a796677",
       "executable": false
     },
     "src/gasket/actor.ts": {
@@ -1592,7 +1596,7 @@
       "executable": false
     },
     "src/gasket/chasing.ts": {
-      "sha256": "12b3d1cef69b4f840a4a2f190c784af389abf59be5be5ab3ed77ee20343311c3",
+      "sha256": "a73365ba0b3de430ff0ac69d7433b1de0789f0a6f4c0f857ee04bd06f3834781",
       "executable": false
     },
     "src/gasket/checklists.ts": {
@@ -1868,7 +1872,7 @@
       "executable": false
     },
     "src/gasket/planning.ts": {
-      "sha256": "01e055b0d6b0400254ca5de08c09bfadb3190dbca8341026932c8bc8bc8bcf30",
+      "sha256": "f22f07a8b6ffdc9e7fdff2e64bbb65dec7dd26c44b39e1dea3ccbe7abe7a71d3",
       "executable": false
     },
     "src/gasket/pm-library.ts": {
@@ -2032,7 +2036,7 @@
       "executable": false
     },
     "src/gasket/resource-records.ts": {
-      "sha256": "79b4d6b2c4f0bffe47f516fcd0ab1cfcac2dcffaf8ed305ca84d39d5c913674b",
+      "sha256": "f62492a166f24aa55c8053fafe06dad01a73241e6a400abe5f862ce318e016ad",
       "executable": false
     },
     "src/gasket/retention.ts": {
@@ -2200,7 +2204,7 @@
       "executable": false
     },
     "src/gasket/ui/chasing.ts": {
-      "sha256": "645d5e21f783c2fbbf23a2ead39a3253ed2f9ec3992c1812723366869519b95b",
+      "sha256": "c3270d265b1a2cebb2f0498b97a69b4a7df53f085d87996722979fad05956d01",
       "executable": false
     },
     "src/gasket/ui/codes.ts": {
@@ -2304,7 +2308,7 @@
       "executable": false
     },
     "src/gasket/ui/planning.ts": {
-      "sha256": "66fc98a33326b76ecfbff71ea8fad9454131074d7b56d02a7d2277a303034553",
+      "sha256": "53e72dd26ae0035d87d53f32a9eb7ee46ceb76a606925f2840be994659b8a76a",
       "executable": false
     },
     "src/gasket/ui/pm-strategies.ts": {
@@ -4860,7 +4864,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "16ad97974bc51bad43c07b64c9c024f978612cb16a5280b8a77deb60316fe498",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -4936,7 +4940,7 @@
       "executable": false
     },
     "tests/gasket/planning.mjs": {
-      "sha256": "3388f1479c72e30cfe0f86c6839370d1ca7f7f36eb0015db6b5c23e10960a1b8",
+      "sha256": "732edf2235855fbb7d87c1904046883a9e6711cba5182c18991235d469edf3b1",
       "executable": false
     },
     "tests/gasket/pm-attempt-gate.mjs": {

@@ -790,8 +790,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Plan a repair after isolation and parts receipt in a production window, move that window from the connected calendar and inspect blocked/ready states and affected owner notices.
 
-**Evidence.** `src/gasket/chasing.ts`; `src/gasket/ui/chasing.ts`; `tests/gasket/flows.mjs`; `tests/gasket/agent-follow-up.mjs`
-**Gap.** Owned parts/access blockers, promised dates, missed-promise notices and attributed resolution exist; predecessor/permit/receipt dependencies, enforced ready/blocked planning and connected production-window moves with affected-owner notices remain absent.
+**Evidence.** `src/gasket/planning.ts`; `src/gasket/ui/planning.ts`; `src/gasket/chasing.ts`; `tests/gasket/planning.mjs`; `tests/gasket/flows.mjs`
+**Gap.** The work calendar publishes and moves local shutdown windows, enforces closed predecessors and usable receipts against approved purchase order lines, and retains released bookings with one in-app notice per affected assignee. Owned access and parts blockers keep their promises and attributed resolution. Enforced access and permit dependencies and connected production-calendar moves remain open.
 
 #### PLAN-006 — Comments, mentions and shift handoff
 
