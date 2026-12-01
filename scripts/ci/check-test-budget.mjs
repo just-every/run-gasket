@@ -16,6 +16,14 @@ if (requestCases.some(entry => !/^(?:\w+\s*:\s*)?\w+$/.test(entry))) {
 const siteTests = readdirSync(new URL('tests/site/', root))
   .filter(name => name.endsWith('.test.mjs'))
   .reduce((total, name) => total + count(`tests/site/${name}`, /^\s*(?:test|it)(?:\.(?:skip|todo|only))?\s*\(/gm), 0)
+const agentSurface = JSON.parse(read('agent-surface.json'))
+const nativeJourney = read(agentSurface.verification.journey)
+const nativeCaseNames = new Set(
+  [...nativeJourney.matchAll(/^import\s+(?:\{\s*(\w+)\s*\}|(\w+))\s+from\s+['"]\.\//gm)]
+    .map(([, named, defaultImport]) => named ?? defaultImport),
+)
+const nativeCases = [...nativeJourney.matchAll(/^  await\s+(\w+)\(/gm)]
+  .filter(([, name]) => nativeCaseNames.has(name)).length
 
 // Each independently run scenario counts once. Flow shards partition the same
 // registrations. Browser steps, dataset rows and assertions stay in their case.
@@ -29,6 +37,9 @@ const suites = {
   // The populated migration proof and the stock proposal journey.
   'agent-stock': 2,
   'archive-recovery': 1,
+  // RER runs the declared scenario, the native Core proof, and its delegates.
+  'agent-surface': Number(agentSurface.journey.length > 0),
+  'agent-native': 1 + nativeCases,
 }
 const counted = Object.values(suites).reduce((total, cases) => total + cases, 0)
 console.log(`Gasket tests: ${counted} (${Object.entries(suites).map(([suite, cases]) => `${suite} ${cases}`).join(', ')})`)

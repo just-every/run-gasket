@@ -1100,7 +1100,7 @@
       "executable": false
     },
     "scripts/ci/check-test-budget.mjs": {
-      "sha256": "2835056249d93543f998a5c3b9ee21037c9b065ebd829cb0e76c11732812fad8",
+      "sha256": "99f1824bb619f3d67be7068109d5f96f0bc5efd833545a80e0b2ae3546ea9cba",
       "executable": false
     },
     "scripts/ci/chromium-probe.mjs": {
@@ -4772,7 +4772,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "899c3b3790a712d20b267465eec0d6fb67e7be6a94b5fe9ed6a87df1ef03950e",
+      "sha256": "0a38167efbc2a8394e3c06cf97f81204d6051b2b758e7d2032f942ea934e4871",
       "executable": false
     },
     "tests/email-link.mjs": {
@@ -4868,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2f7ad2320da0c4706c7e59fb243bac9c7967677d2f95fd80b86d8a3045cbabf3",
+      "sha256": "9ab544dccf6f638b10e35806f1315e7fd2c677b0382940abc72d9cb7f0bf3f98",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
