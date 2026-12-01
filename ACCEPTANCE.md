@@ -1299,7 +1299,7 @@ Core · target · **partial**
 2. Replay and reverse a receipt; inspect one ledger bill per approved source and retained credit linkage.
 
 **Evidence.** `tests/gasket/supplier-bills.mjs` — "supplierBillsJourney"
-**Gap.** One bill per delivery, three-way matching, independent discrepancy approval, return-linked credits and approved accounting CSV exist. QuickBooks Online sync, provider-confirmed ledger reconciliation and payment status remain open.
+**Gap.** One bill per delivery, three-way matching, independent discrepancy approval, return-linked credits and approved accounting CSV exist. Configurable match tolerances, QuickBooks Online sync, provider-confirmed ledger reconciliation and payment status remain open.
 
 #### BUY-006 — Vendor delivery follow-up and replenishment control
 

@@ -3,7 +3,7 @@ import type { Bindings } from '../auth.server'
 import { capabilitySql, requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { Input } from './input'
-import { isDate } from './dates'
+import { isDate, today } from './dates'
 import { SOURCE_BALANCE } from './stock-sources'
 import { purchaseOrderDetail } from './purchase-orders'
 import { approvalRoute, completionStatements } from './purchase-authority'
@@ -128,8 +128,9 @@ export async function inspectReceipt(env: Bindings, actor: Actor, input: Input) 
       statements.push(guard(env, 'stale', '(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?', line.part_id, stock.seen),
         guard(env, 'insufficient_stock', `(SELECT COALESCE(SUM(quantity_milli),0) FROM gk_stock_moves WHERE part_id=?)-(SELECT ${RESERVED} FROM gk_parts p WHERE p.id=?)>=?`, line.part_id, line.part_id, quantity))
     }
-    statements.push(stmt(env, `INSERT INTO gk_receipt_events(id,receipt_line_id,kind,source,quantity_milli,usable_delta,quarantine_delta,usable_value_cents,quarantine_value_cents,quarantine_freight_cents,quarantine_tax_cents,reason,actor,at,inspection_identity) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      id,line.id,kind,source,quantity,kind === 'release' ? quantity : quarantine ? 0 : -quantity,quarantine ? -quantity : 0,stockValue,quarantine ? -value : 0,quarantine ? -freight : 0,quarantine ? -tax : 0,reason,actor.id,now(),identity))
+    const at = now()
+    statements.push(stmt(env, `INSERT INTO gk_receipt_events(id,receipt_line_id,kind,source,quantity_milli,usable_delta,quarantine_delta,usable_value_cents,quarantine_value_cents,quarantine_freight_cents,quarantine_tax_cents,reason,actor,at,inspection_identity,returned_on) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      id,line.id,kind,source,quantity,kind === 'release' ? quantity : quarantine ? 0 : -quantity,quarantine ? -quantity : 0,stockValue,quarantine ? -value : 0,quarantine ? -freight : 0,quarantine ? -tax : 0,reason,actor.id,at,identity,kind === 'return' ? today(actor.zone, at) : null))
     if (line.part_id && (kind === 'release' || !quarantine)) statements.push(receiptStockMove(env, actor.id, line, kind === 'release' ? 'release' : 'supplier_return', kind === 'release' ? quantity : -quantity, stockValue, kind === 'release' ? freight : 0, kind === 'release' ? tax : 0))
     await commit(env, statements, { actor: actor.id, action: `purchase.receipt.${kind}`, subject: receipt.order_id, detail: { event: id, receipt: line.receipt_id, receiptLine: line.id, source, quantity: fromMilli(quantity), valueCents: quarantine ? value : -stockValue, reason } })
     return { id: receipt.order_id, receipt: line.receipt_id, event: id }

@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "dc1061cf664762993ce63d99c18bf6b6a572f763eea078266082b60849ed01b3",
+      "sha256": "b999a80eabf89c2a455c74cfd35a7823a6d963e77e7234c591058a6f6d1a1f65",
       "executable": false
     },
     "agent-surface.json": {
@@ -192,7 +192,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "dab651ce996a07fa8ef6d670e41464c56e8c58eb4c15f84e12edefd03e3ef26d",
+      "sha256": "f32ce9bdb8b622fe33c232008939ec6d0c6ed713ea21f28cae2b4d049f649283",
       "executable": false
     },
     "base-copies.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "79b89e4468f86713899435c17ce5e39e8998a2a18c5b2f7e584547e7e06f79df",
+      "sha256": "eeada0169280b4d05cee7c6270ed39eeac7bf1bff42a359483c20e75013056c3",
       "executable": false
     },
     "DEMO.md": {
@@ -316,7 +316,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "1aeaaf107c5fb68b2d81bc594a4dc1ba9a6400630d292eabd167c951150dd937",
+      "sha256": "2835394cdc5ac569ebec23f53c9962a773b5df85e64e62c208201a0570d809d6",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -813,6 +813,10 @@
     },
     "migrations/core/0115_supplier_bills.sql": {
       "sha256": "143d1717818877523bfcbeeeb5d24ff7df621cdab893d33b30a4d9d6a0b9425d",
+      "executable": false
+    },
+    "migrations/core/0116_supplier_return_date.sql": {
+      "sha256": "046ae75156115bb19c6b28eeaa4fee77b5c60589a2a5d4a096122f5ac7f0cd46",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1956,7 +1960,7 @@
       "executable": false
     },
     "src/gasket/receiving.ts": {
-      "sha256": "5c5dd2fb451ad1760f289f3b2ef200e95dac3b9110aaf15d5908c5a48c34d5a5",
+      "sha256": "ae56c3cb03511149b509c54130ffec2949f51ccdd13b6b51e12f71e1c898d495",
       "executable": false
     },
     "src/gasket/record-erasure.ts": {
@@ -2136,7 +2140,7 @@
       "executable": false
     },
     "src/gasket/supplier-bills.ts": {
-      "sha256": "b010f7eae11751a53146de8a3f7bb5b309f804b5fc278982da45a464556e673d",
+      "sha256": "5237f15fd09d5535334642532f7585fa60ed016d8d355884031fb877099d4d46",
       "executable": false
     },
     "src/gasket/suppliers.ts": {
@@ -2400,7 +2404,7 @@
       "executable": false
     },
     "src/gasket/ui/supplier-bills.ts": {
-      "sha256": "48fa148555c4056692f844de0dd8d2639a075d1ec5dbf249824d470a035e04c6",
+      "sha256": "673f86bf6e9188cec10e43df663bb280aa1988b0a6b94821712b59d6b336c09e",
       "executable": false
     },
     "src/gasket/ui/templates.ts": {
@@ -5084,7 +5088,7 @@
       "executable": false
     },
     "tests/gasket/supplier-bills.mjs": {
-      "sha256": "ca5472202b5dc62e7c8cda0a5a2c44ff95c3bfe14fbd5a49b895dfbf71052efd",
+      "sha256": "9e8fb16437529b5ea2ac3cc2adb29e81f89e36d49b27a29931cee1e36ac4bc7a",
       "executable": false
     },
     "tests/gasket/vendor-follow-up-browser.mjs": {

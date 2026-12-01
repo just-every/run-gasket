@@ -1,7 +1,9 @@
 // BUY-005: exercise the PO panel, form posts, private JSON and accounting CSV.
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { harness } from './harness.mjs'
+import { installation } from './installation.mjs'
 
 export async function supplierBillsJourney(h, cookie) {
   const today = (await h.api('me', cookie.owner)).today
@@ -21,7 +23,7 @@ export async function supplierBillsJourney(h, cookie) {
   const html = async who => (await h.raw(page, { cookie: cookie[who] })).text()
   const panel = async who => (await html(who)).match(/<section[^>]+id="supplier-bills"[\s\S]*?<\/section>/)?.[0] ?? ''
   const panelText = async who => (await panel(who)).replace(/<[^>]+>/g, '')
-  const read = (who = 'lead', status = 200) => h.api(`purchase-orders/${order}/bills`, cookie[who], undefined, status)
+  const read = (who = 'owner', status = 200) => h.api(`purchase-orders/${order}/bills`, cookie[who], undefined, status)
   const receive = { order, revisionId, externalId: 'WS-DEL-1', freight: '3.00', salesTax: '6.00',
     lines: [{ line: 0, part, quantity: '4', bin: 'Shelf A' }, { line: 0, part, quantity: '2', quarantine: '2', bin: 'Inspection' }] }
   const first = (await h.api('receipt.receive', cookie.lead, receive)).receipt
@@ -29,9 +31,12 @@ export async function supplierBillsJourney(h, cookie) {
     ...receive, externalId: 'WS-DEL-2', freight: '1.50', salesTax: '3.00', lines: [{ line: 0, part, quantity: '3', bin: 'Shelf B' }],
   })).receipt
   assert.equal((await h.api(`purchase-orders/${order}/receipts`, cookie.lead)).revisions[0].lines[0].outstanding, '1')
-  assert.match(await panelText('lead'), /Record bill for receipt WS-DEL-1 · revision 1/)
-  assert.match(await panelText('lead'), /Record bill for receipt WS-DEL-2 · revision 1/)
+  assert.match(await panelText('owner'), /Record bill for receipt WS-DEL-1 · revision 1/)
+  assert.match(await panelText('owner'), /Record bill for receipt WS-DEL-2 · revision 1/)
+  assert.doesNotMatch(await panelText('sam'), /Record bill for receipt/)
+  assert.equal(await panel('lead'), '')
   assert.equal(await panel('max'), '')
+  await read('lead', 403)
   await read('max', 403)
   await read('missing', 401)
 
@@ -39,8 +44,9 @@ export async function supplierBillsJourney(h, cookie) {
     lines: [{ line: 0, quantity: '6', unitPrice: '10.00', salesTax: '6.00' }] }
   await h.api('purchase.bill.record', undefined, firstPayload, 401)
   await h.api('purchase.bill.record', cookie.sam, firstPayload, 403)
-  assert.equal((await h.api('purchase.bill.record', cookie.lead, { ...firstPayload, currency: 'CAD' }, 400)).error, 'usd_only')
-  const saved = await h.submit('purchase.bill.record', cookie.lead, {
+  await h.api('purchase.bill.record', cookie.lead, firstPayload, 403)
+  assert.equal((await h.api('purchase.bill.record', cookie.owner, { ...firstPayload, currency: 'CAD' }, 400)).error, 'usd_only')
+  const saved = await h.submit('purchase.bill.record', cookie.owner, {
     receipt: first, invoiceNumber: firstPayload.invoiceNumber, invoiceDate: today, freight: '3.00',
     line: ['0'], quantity: ['6'], unitPrice: ['10.00'], salesTax: ['6.00'],
   }, page)
@@ -48,9 +54,9 @@ export async function supplierBillsJourney(h, cookie) {
   const [matched] = await read()
   assert.deepEqual([matched.receipt_id, matched.revision_id, matched.approved, matched.match.total], [first, revisionId, true, 6900])
   assert.deepEqual(matched.match.lines[0].differences, [])
-  assert.match(await panelText('lead'), /Automatic approval · all values match/)
-  assert.deepEqual(await h.api('purchase.bill.record', cookie.lead, firstPayload), { id: order, bill: matched.id, replayed: true })
-  await h.api('purchase.bill.record', cookie.lead, { ...firstPayload, invoiceNumber: 'WS-INV-DUP' }, 409)
+  assert.match(await panelText('owner'), /Automatic approval · all values match/)
+  assert.deepEqual(await h.api('purchase.bill.record', cookie.owner, firstPayload), { id: order, bill: matched.id, replayed: true })
+  await h.api('purchase.bill.record', cookie.owner, { ...firstPayload, invoiceNumber: 'WS-INV-DUP' }, 409)
 
   // A newer PO revision must not change the price or tax used by either receipt.
   await h.api('purchase.save', cookie.owner, { ...facts, order, revision: 1, unitPrice: ['21'], salesTax: '21' })
@@ -63,7 +69,7 @@ export async function supplierBillsJourney(h, cookie) {
   const pending = (await read()).find(bill => bill.receipt_id === second)
   assert.deepEqual([pending.revision_id, pending.approved, pending.match.lines[0].approvedPrice], [revisionId, false, 1000])
   assert.deepEqual(pending.match.lines[0].differences, ['Quantity', 'Unit price', 'Sales tax'])
-  const download = (bill, who = 'lead', options = {}) => h.raw(`/app/purchase-bills/${bill.id}.csv`, { cookie: cookie[who], ...options })
+  const download = (bill, who = 'owner', options = {}) => h.raw(`/app/purchase-bills/${bill.id}.csv`, { cookie: cookie[who], ...options })
   const secondReceipt = await h.api(`receipts/${second}`, cookie.lead)
   const secondReturn = { receiptLine: secondReceipt.lines[0].id, kind: 'return', source: 'usable', quantity: '3',
     identity: 'ws-return-705', reason: 'Wrong stock returned in full' }
@@ -74,7 +80,7 @@ export async function supplierBillsJourney(h, cookie) {
   assert.deepEqual([pendingCredit.id, pendingCredit.quantity, pendingCredit.amount], [returnAttempts[0].event, 2000, 2200],
     'The return credit is capped at the billed quantity')
   assert.equal((await download(pending)).status, 409)
-  assert.doesNotMatch(await panel('lead'), new RegExp(`/app/purchase-bills/${pending.id}`))
+  assert.doesNotMatch(await panel('owner'), new RegExp(`/app/purchase-bills/${pending.id}`))
   assert.match(await panelText('sam'), /Accounting download is held/)
   assert.match(await panelText('sam'), /Approve discrepancy/)
 
@@ -93,7 +99,7 @@ export async function supplierBillsJourney(h, cookie) {
   assert.equal((await h.api('receipt.receive', cookie.lead, receive)).replayed, true)
   assert.equal((await read()).length, 2)
   assert.deepEqual((await read()).find(bill => bill.id === matched.id).credits, [credit])
-  assert.match(await panelText('lead'), /Download approved bill and linked credits \(CSV\)/)
+  assert.match(await panelText('owner'), /Download approved bill and linked credits \(CSV\)/)
 
   const approval = { bill: pending.id, reason: 'Supplier confirmed the reduced quantity and adjusted rate' }
   await h.api('purchase.bill.approve', cookie.lead, approval, 403)
@@ -102,7 +108,7 @@ export async function supplierBillsJourney(h, cookie) {
   const approved = await h.submit('purchase.bill.approve', cookie.sam, approval, page)
   assert.equal(approved.searchParams.has('error'), false, approved.search)
   await h.api('purchase.bill.approve', cookie.sam, { ...approval, reason: 'Attempt to rewrite the decision' }, 409)
-  assert.match(await panelText('lead'), new RegExp(approval.reason))
+  assert.match(await panelText('owner'), new RegExp(approval.reason))
   const final = (await read()).find(bill => bill.id === pending.id)
   assert.deepEqual([final.approved, final.approval_reason, final.approved_by], [true, approval.reason, (await h.api('me', cookie.sam)).id])
   const audit = (await h.api('audit?action=bill.approve', cookie.owner)).rows.find(row => row.subject === order)
@@ -115,20 +121,61 @@ export async function supplierBillsJourney(h, cookie) {
   assert.match(approvedCsv, new RegExp(`Credit,${pendingCredit.id},${pending.id},WS-INV-2,.*?,USD,1,Drive bearings,each,-2,1100,-2200,-220,-150,-2570,`))
   assert.equal((await download(matched, 'missing')).status, 303)
   assert.equal((await download(matched, 'max')).status, 403)
-  assert.equal((await download(matched, 'owner', { headers: { 'x-gasket-site': 'other-company' } })).status, 404)
+  assert.equal((await download(matched, 'lead')).status, 403)
+  const otherSite = { cookie: cookie.owner, headers: { 'x-gasket-site': 'other-company' } }
+  for (const [path, body] of [
+    [page], [`/app/purchase-bills/${matched.id}.csv`], [`/api/gasket/purchase-orders/${order}/bills`],
+    ['/api/gasket/purchase.bill.record', firstPayload], ['/api/gasket/purchase.bill.approve', approval],
+  ]) assert.equal((await h.raw(path, { ...otherSite, body })).status, 404)
   const csv = await download(matched)
   assert.equal(csv.status, 200)
   assert.match(csv.headers.get('content-disposition'), /^attachment; filename="supplier-bill-/)
   assert.equal(csv.headers.get('cache-control'), 'private, no-store')
-  const [header, billed, credited, end] = (await csv.text()).split('\r\n')
+  const matchedCsv = await csv.text()
+  const [header, billed, credited, end] = matchedCsv.split('\r\n')
   assert.match(header, /^Type,Document ID,Linked bill ID,.*Cost center/)
   assert.match(billed, new RegExp(`^Bill,${matched.id},,WS-INV-1,.*,${costCenter},BUY-005,.*?,USD,1,Drive bearings,each,6,1000,6000,600,300,6900,,`))
   assert.match(credited, new RegExp(`^Credit,${credit.id},${matched.id},WS-INV-1,.*?,USD,1,Drive bearings,each,-1,1000,-1000,-100,-50,-1150,${line.id},`))
   assert.equal(end, '')
+  return { order, firstPayload, returnPayload, matched, pending, credit, matchedCsv, approvedCsv }
+}
+
+async function checkRestore(h, cookie, source) {
+  const { order, firstPayload, returnPayload, matched, pending, credit, matchedCsv, approvedCsv } = source
+  const view = `purchase-orders/${order}/bills`
+  const before = await h.api(view, cookie.owner)
+  const csv = id => `/app/purchase-bills/${id}.csv`
+  assert.equal(credit.date, '2026-10-21')
+  await h.api('site.configure', cookie.owner, { name: 'West Shore Maintenance', timezone: 'UTC' })
+  assert.equal((await h.api('me', cookie.owner)).today, '2026-10-22')
+  assert.equal(await (await h.raw(csv(matched.id), { cookie: cookie.owner })).text(), matchedCsv)
+
+  await h.stop()
+  const archive = join(h.installation.root, 'exports', 'supplier-bills.rer')
+  await h.installation.rer('export', '--output', archive)
+  const empty = await installation()
+  try {
+    await empty.rer('import', '--input', archive, '--yes')
+    const restored = await harness({ vars: h.vars, installation: empty, clockInstant: h.clockInstant })
+    try {
+      const owner = await restored.signIn(h.vars.OWNER_EMAIL)
+      const lead = await restored.signIn('lead@example.test')
+      assert.equal((await restored.raw('/setup', { cookie: owner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+      assert.deepEqual(await restored.api(view, owner), before)
+      for (const [id, expected] of [[matched.id, matchedCsv], [pending.id, approvedCsv]]) {
+        const response = await restored.raw(csv(id), { cookie: owner })
+        assert.equal(response.status, 200)
+        assert.equal(await response.text(), expected)
+      }
+      assert.deepEqual(await restored.api('purchase.bill.record', owner, firstPayload), { id: order, bill: matched.id, replayed: true })
+      assert.deepEqual(await restored.api('receipt.inspect', lead, returnPayload), { id: order, receipt: matched.receipt_id, event: credit.id, replayed: true })
+      assert.deepEqual(await restored.api(view, owner), before)
+    } finally { await restored.close() }
+  } finally { await empty.remove() }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const h = await harness()
+  const h = await harness({ clockInstant: Date.parse('2026-10-22T01:00:00Z') })
   try {
     const cookie = { owner: await h.owner() }
     await h.api('site.configure', cookie.owner, { name: 'West Shore Maintenance', timezone: 'America/New_York' })
@@ -136,7 +183,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       await h.api('access.give', cookie.owner, { name: `Bill test ${key}`, email: `${key}@example.test`, role })
       cookie[key] = await h.signIn(`${key}@example.test`)
     }
-    await supplierBillsJourney(h, cookie)
-    console.log('BUY-005 supplier bill matching, discrepancy approval, credits and replay passed')
+    const source = await supplierBillsJourney(h, cookie)
+    await checkRestore(h, cookie, source)
+    console.log('BUY-005 supplier bill matching, discrepancy approval, credits, replay and restore passed')
   } finally { await h.close() }
 }

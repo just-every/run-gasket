@@ -46,6 +46,7 @@ interface Credit {
   tax: number
   freight: number
   at: number
+  date: string
   reason: string
 }
 interface BillRow {
@@ -70,14 +71,14 @@ interface BillRow {
   approver: string | null
 }
 
-export const canReadBills = (actor: Actor) => !actor.service && (can(actor, 'register.manage') || can(actor, 'work.review'))
+export const canReadBills = (actor: Actor) => !actor.service && (can(actor, 'site.manage') || can(actor, 'work.review'))
 
-function requireBillWrite(actor: Actor, capability: 'register.manage' | 'work.review') {
+function requireBillWrite(actor: Actor, capability: 'site.manage' | 'work.review') {
   insist(!actor.service, 'forbidden', 403)
   requireCapability(actor, capability)
 }
 
-function billAuthority(env: Bindings, actor: Actor, capability: 'register.manage' | 'work.review') {
+function billAuthority(env: Bindings, actor: Actor, capability: 'site.manage' | 'work.review') {
   const check = capabilitySql(actor.sessionId, capability)
   return guard(env, 'stale', check.sql, ...check.params)
 }
@@ -146,7 +147,7 @@ function compareDelivery(facts: Row, delivered: Row[], earlier: Row[], invoice: 
 }
 
 export async function recordSupplierBill(env: Bindings, actor: Actor, input: Input) {
-  requireBillWrite(actor, 'register.manage')
+  requireBillWrite(actor, 'site.manage')
   insist(!input.has('currency') || input.text('currency') === 'USD', 'usd_only')
   const receiptId = input.text('receipt'), invoiceNumber = input.text('invoiceNumber'), invoiceDate = input.text('invoiceDate', { max: 10 })
   insist(isDate(invoiceDate), 'invalid_invoice_date')
@@ -173,7 +174,7 @@ export async function recordSupplierBill(env: Bindings, actor: Actor, input: Inp
   const hasDiscrepancies = snapshot.freightMismatch || snapshot.lines.some(line => line.differences.length > 0)
   const id = newId()
   try {
-    await commit(env, [billAuthority(env, actor, 'register.manage'),
+    await commit(env, [billAuthority(env, actor, 'site.manage'),
       stmt(env, `INSERT INTO gk_supplier_bills
         (id,receipt_id,supplier_id,invoice_number,invoice_date,fingerprint,snapshot,has_discrepancies,created_by,created_at)
         VALUES (?,?,?,?,?,?,?,?,?,?)`, id, receiptId, receipt.supplier_id, invoiceNumber, invoiceDate, fingerprint, JSON.stringify(snapshot), Number(hasDiscrepancies), actor.id, now())],
@@ -208,7 +209,7 @@ const BILL_ROWS = `SELECT b.id,b.receipt_id,b.invoice_number,b.invoice_date,b.sn
  JOIN gk_purchase_revisions v ON v.id=r.revision_id LEFT JOIN gk_supplier_bill_approvals a ON a.bill_id=b.id
  LEFT JOIN gk_members reviewer ON reviewer.id=a.approved_by`
 
-const RETURNS = `SELECT e.id,e.at,e.reason,e.quantity_milli,l.id AS receipt_line,l.receipt_id,l.line_index
+const RETURNS = `SELECT e.id,e.at,e.returned_on,e.reason,e.quantity_milli,l.id AS receipt_line,l.receipt_id,l.line_index
  FROM gk_receipt_events e JOIN gk_receipt_lines l ON l.id=e.receipt_line_id
  JOIN gk_receipts r ON r.id=l.receipt_id WHERE e.kind='return'`
 
@@ -228,7 +229,8 @@ function billDetails(row: BillRow, returns: Row[]) {
     if (cumulative === previous) continue
     const share = (amount: number) => portion(amount, cumulative, line.quantity) - portion(amount, previous, line.quantity)
     credits.push({ id: event.id, receiptLine: event.receipt_line, line: line.line, quantity: cumulative - previous,
-      amount: share(line.extended), tax: share(line.tax), freight: share(line.freight), at: event.at, reason: event.reason })
+      amount: share(line.extended), tax: share(line.tax), freight: share(line.freight), at: event.at,
+      date: event.returned_on ?? today('UTC', event.at), reason: event.reason })
     credited.set(line.line, cumulative)
   }
   return { ...bill, match, credits, approved: !bill.has_discrepancies || Boolean(bill.approved_by),
@@ -272,7 +274,7 @@ export async function supplierBillCsv(env: Bindings, actor: Actor, id: string) {
   }
   for (const credit of bill.credits) {
     const line = lines.get(credit.line)!
-    rows.push(['Credit', credit.id, id, bill.invoice_number, today(actor.zone, credit.at), ...allocation, credit.line + 1, line.description, line.unit,
+    rows.push(['Credit', credit.id, id, bill.invoice_number, credit.date, ...allocation, credit.line + 1, line.description, line.unit,
       Number(fromMilli(-credit.quantity)), line.invoice!.unitPrice, -credit.amount, -credit.tax, -credit.freight, -(credit.amount + credit.tax + credit.freight),
       credit.receiptLine, credit.reason])
   }

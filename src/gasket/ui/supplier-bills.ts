@@ -1,7 +1,7 @@
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
 import { usd } from '../bad-actors'
-import { showInstant } from '../dates'
+import { showDate, showInstant } from '../dates'
 import { fromMilli } from '../quantity'
 import type { purchaseReceiving } from '../receiving'
 import { canReadBills, purchaseBills } from '../supplier-bills'
@@ -48,7 +48,7 @@ function billView(bill: Bill, actor: Actor, destination: string) {
     ${!bill.approved && can(actor, 'work.review') && bill.created_by !== actor.id ? form('purchase.bill.approve', destination,
       h`${hidden('bill', bill.id)}${area('Reason for approving the discrepancy', 'reason')}`, 'Approve discrepancy', { secondary: true }) : ''}
     ${bill.credits.length ? table(['Return date', 'PO line', 'Credited quantity', 'Credit (USD)', 'Reason'],
-      bill.credits.map(credit => [showInstant(credit.at, actor.zone), credit.line + 1, fromMilli(credit.quantity),
+      bill.credits.map(credit => [showDate(credit.date), credit.line + 1, fromMilli(credit.quantity),
         usd(credit.amount + credit.tax + credit.freight), credit.reason]), 'Linked supplier return credits', { wrap: [0, 4] }) : ''}
     ${bill.approved ? h`<p><a href="/app/purchase-bills/${bill.id}.csv">${bill.credits.length ? 'Download approved bill and linked credits (CSV)' : 'Download approved bill (CSV)'}</a></p>` : ''}
   </details>`
@@ -62,6 +62,6 @@ export async function supplierBillsPanel(env: Bindings, actor: Actor, receiving:
   return card('Supplier bills', h`<p>Match each bill to a delivery and its approved PO revision. Supplier returns credit the billed quantity at invoice prices, with prorated invoice tax and freight.</p>
     ${bills.map(bill => billView(bill, actor, destination))}
     ${receiving.receipts.length === 0 ? h`<p>Record a delivery to add its bill.</p>` : ''}
-    ${can(actor, 'register.manage') ? receiving.receipts.filter(receipt => !billedReceipts.has(receipt.id)).map(receipt => invoiceForm(receipt, destination)) : ''}
-    ${bills.length === 0 && receiving.receipts.length > 0 && !can(actor, 'register.manage') ? h`<p>No supplier bills recorded.</p>` : ''}`, { id: 'supplier-bills' })
+    ${can(actor, 'site.manage') ? receiving.receipts.filter(receipt => !billedReceipts.has(receipt.id)).map(receipt => invoiceForm(receipt, destination)) : ''}
+    ${bills.length === 0 && receiving.receipts.length > 0 && !can(actor, 'site.manage') ? h`<p>No supplier bills recorded.</p>` : ''}`, { id: 'supplier-bills' })
 }
