@@ -17,6 +17,7 @@ const workChildren: Record<string, string> = {
   gk_work_field_values: 'work_order_id=?', gk_step_exceptions: 'work_order_id=?',
   gk_work_tools: 'work_order_id=?', gk_work_documents: 'work_order_id=?',
   gk_planning_bookings: 'work_order_id=?', gk_planning_slots: 'work_order_id=?',
+  gk_work_shutdowns: 'work_order_id=?',
   gk_work_requirements: 'work_order_id=?', gk_time_entries: 'work_order_id=?',
 }
 const userChildren: Record<string, string> = {

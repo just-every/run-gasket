@@ -36,18 +36,18 @@ export async function planningPage(env: Bindings, actor: Actor, url: URL, settin
       <div class="gk-col-side">${card('Tool register',h`${table(['Tool','Identifier','Calibration valid through','Action'],data.tools.map(t=>[t.name,t.identifier,showDate(t.calibration_due),retire('tool',hidden('id',t.id),t.maintainable)]),'Tool register',{wrap:[0,1]})}${toolForm}${renew}`)}</div></div>${retired}`,{url})
   }
   const chosen=url.searchParams.get('workOrder')||'', selected=data.work.find(w=>w.id===chosen)
-  const selectedShutdown=url.searchParams.get('shutdown')??selected?.shutdown_id??''
+  const selectedShutdown=url.searchParams.get('shutdown')||selected?.shutdown_id||''
   let preview: any=null
   if(chosen&&(url.searchParams.has('starts')||url.searchParams.has('ends'))) {
     try {preview=await planSlot(env,actor,Input.of({workOrder:chosen,starts:url.searchParams.get('starts'),ends:url.searchParams.get('ends'),shutdown:selectedShutdown,tool:url.searchParams.getAll('tool'),revision:data.revision,preview:true}))}
     catch(error) {preview={conflicts:[error instanceof Error?error.message:'preview_failed'],schedulable:false}}
   }
   const previewFields=h`${hidden('from',data.from)}${hidden('view',data.days===1?'day':'week')}${select('Work order','workOrder',orders,chosen)}
-    ${select('Shutdown window','shutdown',data.shutdowns.map(s=>({value:s.id,label:`${s.label} · ${showLocal(s.starts)}`})),selectedShutdown,{required:false,blank:'No shutdown window'})}
+    ${select('Shutdown window','shutdown',[{value:'none',label:'No shutdown window'},...data.shutdowns.map(s=>({value:s.id,label:`${s.label} · ${showLocal(s.starts)}`}))],selectedShutdown,{required:false,blank:'Use the work order’s linked window, if any'})}
     ${field('Starts','starts',{type:'datetime-local',value:url.searchParams.get('starts')||`${data.from}T08:00`})}${field('Ends','ends',{type:'datetime-local',value:url.searchParams.get('ends')||`${data.from}T09:00`})}<fieldset><legend>Book tools</legend>${data.tools.map(t=>checkbox(`${t.name} · ${t.identifier}`,'tool',url.searchParams.getAll('tool').includes(t.id)).html.replace('value="yes"',`value="${t.id}"`)).map(s=>raw(s))}</fieldset>`
   const previewCard=card('Preview a slot',h`<p>Assign work through its work order first. Moving a slot preserves its original PM due date and policy.</p><form method="get" action="/app/planning" id="planning-preview" class="gk-form">${previewFields}<button type="submit">Preview slot</button></form>
     ${preview?h`<div id="slot-preview" role="status"><h3>${preview.schedulable?'Slot is schedulable':'Resolve constraints'}</h3>${preview.conflicts.length?h`<ul>${preview.conflicts.map((c:string)=>h`<li>${conflictText(c)}</li>`)}</ul>`:h`<p>${showLocal(preview.starts)} → ${showLocal(preview.ends)} · ${hours(preview.estimatedMinutes)}. Due date remains ${showDate(preview.pmDue)}.</p>`}
-      ${preview.schedulable?form('planning.slot',back,h`${revision}${hidden('workOrder',chosen)}${hidden('starts',preview.starts)}${hidden('ends',preview.ends)}${hidden('shutdown',preview.shutdown??'')}${url.searchParams.getAll('tool').map(id=>hidden('tool',id))}`,'Confirm slot'):''}</div>`:''}
+      ${preview.schedulable?form('planning.slot',back,h`${revision}${hidden('workOrder',chosen)}${hidden('starts',preview.starts)}${hidden('ends',preview.ends)}${hidden('shutdown',preview.shutdown??'none')}${url.searchParams.getAll('tool').map(id=>hidden('tool',id))}`,'Confirm slot'):''}</div>`:''}
     ${selected?.starts?form('planning.slot',back,h`${revision}${hidden('workOrder',chosen)}${hidden('remove','yes')}`,'Unschedule work',{secondary:true}):''}`)
   const dependencyCard=selected?card('Work dependencies',h`<p>${woNumber(selected.number)} · ${selected.title}</p>
     ${selected.dependencies.length?table(['Dependency','Readiness','Action'],selected.dependencies.map((d:{id:string;label:string;ready:boolean})=>[
@@ -80,7 +80,7 @@ export async function planningPage(env: Bindings, actor: Actor, url: URL, settin
   const unscheduledCard=card('Unscheduled, unassigned and overdue work',table(['Work','Assignee','Estimate','Due','State'],unscheduled.map(w=>[
     h`<a href="/app/work/${w.id}">${woNumber(w.number)} · ${w.title}</a><span class="gk-sub"><a href="${back}&workOrder=${w.id}#work-dependencies">Plan dependencies</a></span>`,
     data.people.find(p=>p.id===w.assignee_id)?.name??'Unassigned',w.estimate_minutes?hours(w.estimate_minutes):'Not estimated',showDate(w.due_date),
-    h`${w.overdue?tag('Overdue'):''}${w.conflicts.length?h`${tag('Blocked')}${w.conflicts.map((c:string)=>h`<span class="gk-sub">${conflictText(c)}</span>`)}`:tag(w.dependencies.length?'Dependencies ready':'Open')}`]),
+    h`${w.overdue?tag('Overdue'):''}${w.shutdown_id?tag(data.shutdowns.find(s=>s.id===w.shutdown_id)?.label??'Shutdown required'):''}${w.conflicts.length?h`${tag('Blocked')}${w.conflicts.map((c:string)=>h`<span class="gk-sub">${conflictText(c)}</span>`)}`:tag(w.dependencies.length?'Dependencies ready':'Open')}`]),
     'Unscheduled work',{wrap:[0,4]}))
   const summarize=(rows:any[])=>table(['Capacity for','Available','Unavailable','Denominator','Assigned','Productive'],rows.map(p=>[p.name,hours(p.availableMinutes),hours(p.unavailableMinutes),hours(p.capacityMinutes),hours(p.assignedMinutes),hours(p.productiveMinutes)]),'Utilization')
   return page(env,'Work calendar',actor,h`<h1>Work calendar</h1>${controls}<form method="get" class="gk-form"><div class="gk-grid">${field('Starting day','from',{type:'date',value:data.from})}${select('Calendar view','view',[{value:'day',label:'Day'},{value:'week',label:'Week'}],data.days===1?'day':'week')}</div><button type="submit">Show calendar</button></form>

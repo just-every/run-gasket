@@ -38,10 +38,18 @@ export async function shutdownPlanningJourney() {
     assert.equal((await form('planning.shutdown.publish',original)).searchParams.get('error'),null)
     const shutdown=(await view()).shutdowns.find(s=>s.label===original.label).id
     assert.match(await page(),/Press line shutdown/)
+    const plannedSite=(await h.api('site.create',owner,{name:'Another plant',timezone:'America/Chicago'})).id
+    const elsewhere={'x-gasket-site':plannedSite}
+    const denied=await h.raw(`/api/gasket/planning?from=${day}`,{cookie:owner,headers:elsewhere})
+    assert.equal(denied.status,409)
+    assert.deepEqual(await denied.json(),{error:'site_not_operational'})
+    assert.equal((await h.raw('/api/gasket/planning.shutdown.move',{cookie:owner,headers:elsewhere,
+      body:{...original,shutdown,reason:'Refused planned-site move',revision:(await view()).revision}})).status,409)
 
     const predecessor=await work('Isolate press line'), repair=await work('Replace press drive seal')
     const second=await work('Inspect guard interlock'), third=await work('Test restart alarms',people.luis)
     const unrelated=await work('Routine panel inspection',people.luis)
+    const inReview=await work('Inspect coupling alignment')
     const part=(await h.api('part.create',owner,{number:'PRESS-SEAL',name:'Press drive seal',unit:'each'})).id
     const supplier=(await h.api('supplier.save',owner,{
       name:'Press Supply',contact:'Receiving Desk',email:'press-supply@example.test',phone:'+1 216 555 0124',
@@ -57,6 +65,11 @@ export async function shutdownPlanningJourney() {
     assert.equal((await form('planning.dependency',{workOrder:repair,predecessor},manage)).searchParams.get('error'),null)
     assert.equal((await form('planning.dependency',{workOrder:repair,receipt:`${revisionId}:0`},manage)).searchParams.get('error'),null)
     assert.equal((await change('planning.dependency',{workOrder:predecessor,predecessor:repair},409)).error,'planning_dependency_cycle')
+    const previewCancel=await h.api('workorders.bulk',cookies.lead,{
+      workOrder:[predecessor,repair],version:['1','1'],action:'cancel',reason:'Preview only',preview:true
+    })
+    assert.match(previewCancel.rows[0].notes.join('\n'),/stays blocked until this predecessor/)
+    assert.match(previewCancel.rows[1].notes.join('\n'),/Parts receipt .*blocking booking/)
 
     const proposal=slot(repair,day,'09:00','10:00',{shutdown})
     const conflicts=async()=> (await change('planning.slot',{...proposal,preview:true})).conflicts
@@ -95,6 +108,8 @@ export async function shutdownPlanningJourney() {
     await change('planning.slot',slot(second,day,'10:00','11:00',{shutdown,tool:[tool]}))
     await change('planning.slot',slot(third,day,'09:30','10:30',{shutdown}))
     await change('planning.slot',slot(unrelated,day,'11:00','12:00'))
+    await change('planning.slot',slot(inReview,day,'11:00','11:30',{shutdown}))
+    const reviewVersion=(await h.api('workorder.submit',cookies.maya,{workOrder:inReview,version:1})).version
 
     const moved={shutdown,starts:`${tomorrow}T08:00`,ends:`${tomorrow}T13:00`,reason:'Production needs an extra shift'}
     const oldRevision=(await view()).revision
@@ -110,13 +125,17 @@ export async function shutdownPlanningJourney() {
     assert.deepEqual(history.bookings.map(b=>[b.work_order_id,b.member_id,b.starts,b.ends,b.tools]),[
       [repair,people.maya,proposal.starts,proposal.ends,[]],
       [second,people.maya,`${day}T10:00`,`${day}T11:00`,[tool]],
-      [third,people.luis,`${day}T09:30`,`${day}T10:30`,[]]
+      [third,people.luis,`${day}T09:30`,`${day}T10:30`,[]],
+      [inReview,people.maya,`${day}T11:00`,`${day}T11:30`,[]]
     ])
-    assert.ok(after.work.filter(w=>[repair,second,third].includes(w.id)).every(w=>w.starts===null&&!w.toolIds.length))
+    assert.ok(after.work.filter(w=>[repair,second,third].includes(w.id)).every(w=>w.starts===null&&!w.toolIds.length&&w.shutdown_id===shutdown))
     assert.equal(after.work.find(w=>w.id===unrelated).starts,`${day}T11:00`)
+    await h.api('workorder.review',cookies.supervisor,{workOrder:inReview,version:reviewVersion,decision:'return',reason:'Verify alignment measurement'})
+    const returned=(await view()).work.find(w=>w.id===inReview)
+    assert.deepEqual([returned.status,returned.starts,returned.shutdown_id],['returned',null,shutdown])
     assert.match(await page(),/Original bookings/)
     const notices=async who=>(await h.api('notices',who)).filter(n=>n.kind==='shutdown_moved')
-    for (const [who,affected] of [[cookies.maya,[repair,second]],[cookies.luis,[third]]]) {
+    for (const [who,affected] of [[cookies.maya,[repair,second,inReview]],[cookies.luis,[third]]]) {
       const received=await notices(who)
       assert.equal(received.length,1)
       assert.ok(affected.includes(received[0].work_order_id))
@@ -124,8 +143,20 @@ export async function shutdownPlanningJourney() {
       assert.match(await page('/app/notices',who),/Press line shutdown moved from/)
     }
     assert.deepEqual(await notices(cookies.lead),[])
-    await change('planning.slot',slot(repair,tomorrow,'09:00','10:00',{shutdown}))
+    assert.match(await page(manage),new RegExp(`<option value="${shutdown}" selected>`))
+    assert.deepEqual((await change('planning.slot',slot(repair,day,'09:00','10:00',{preview:true}))).conflicts,['outside_shutdown_window'])
+    await change('planning.slot',slot(repair,day,'09:00','10:00'),409)
+    await change('planning.slot',slot(repair,tomorrow,'09:00','10:00'))
+    assert.equal((await readRepair()).shutdown_id,shutdown)
     assert.equal((await view()).shutdownMoves[0].bookings.find(b=>b.work_order_id===repair).starts,proposal.starts)
+    await change('planning.slot',slot(repair,day,'09:00','10:00',{shutdown:'none'}))
+    assert.equal((await readRepair()).shutdown_id,null,'an explicit decision can rebook outside the shutdown')
+    await h.api('workorder.reopen',cookies.lead,{workOrder:predecessor,reason:'Isolation needs a fresh review'})
+    await h.api('receipt.inspect',cookies.lead,{receiptLine:receipt.lines[0].id,kind:'return',source:'usable',quantity:'1',reason:'Seal sent back to supplier'})
+    const noLongerReady=await readRepair()
+    assert.equal(noLongerReady.starts,proposal.starts,'later blockers keep the booked slot visible')
+    assert.ok(noLongerReady.conflicts.some(conflict=>conflict.startsWith('Predecessor must close')))
+    assert.ok(noLongerReady.conflicts.some(conflict=>conflict.startsWith('Parts receipt outstanding')))
   } finally {await h.close()}
 }
 

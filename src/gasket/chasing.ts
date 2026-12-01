@@ -26,8 +26,9 @@ const OPEN = "('open', 'in_progress', 'returned')"
 export function shutdownMoveNotices(env: Bindings, move: string, window: Row, next: { starts: string; ends: string }) {
   const text = `${window.label} moved from ${showLocal(window.starts)} – ${showLocal(window.ends)} to ${showLocal(next.starts)} – ${showLocal(next.ends)}. Your affected bookings need new slots.`
   return stmt(env, `INSERT INTO gk_notices(id,recipient_id,work_order_id,kind,occasion,text,created_at)
-    SELECT lower(hex(randomblob(16))),member_id,MIN(work_order_id),'shutdown_moved',?,?,?
-    FROM gk_shutdown_slot_history WHERE move_id=? GROUP BY member_id`, `shutdown:${move}`, text, now(), move)
+    SELECT lower(hex(randomblob(16))),h.member_id,MIN(h.work_order_id),'shutdown_moved',?,?,?
+    FROM gk_shutdown_slot_history h JOIN gk_work_orders w ON w.id=h.work_order_id
+    WHERE h.move_id=? AND w.status IN ('open','in_progress','returned','submitted') GROUP BY h.member_id`, `shutdown:${move}`, text, now(), move)
 }
 
 export const chaseRule = async (env: Bindings) => await one(env, 'SELECT * FROM gk_chase_rules ORDER BY number DESC LIMIT 1') ?? DEFAULT_RULE

@@ -790,8 +790,8 @@ Core · target · **partial**
 **Acceptance.**
 1. Plan a repair after isolation and parts receipt in a production window, move that window from the connected calendar and inspect blocked/ready states and affected owner notices.
 
-**Evidence.** `src/gasket/planning.ts`; `src/gasket/ui/planning.ts`; `src/gasket/chasing.ts`; `tests/gasket/planning.mjs`; `tests/gasket/flows.mjs`
-**Gap.** The work calendar publishes and moves local shutdown windows, enforces closed predecessors and usable receipts against approved purchase order lines, and retains released bookings with one in-app notice per affected assignee. Owned access and parts blockers keep their promises and attributed resolution. Enforced access and permit dependencies and connected production-calendar moves remain open.
+**Evidence.** `tests/gasket/planning.mjs` — shutdownPlanningJourney; `tests/gasket/flows.mjs`; `tests/gasket/recovery.mjs` — recoveryJourney
+**Gap.** The Work calendar publishes and moves local shutdown windows and enforces closed predecessors and usable receipts against approved purchase order lines. Released bookings stay in history, work keeps its window for rebooking, and each affected assignee gets one in-app notice. Portable restore preserves the shutdown plan and history. Owned access and parts blockers keep their promises and attributed resolution. Enforced access and permit dependencies and connected production-calendar moves remain open.
 
 #### PLAN-006 — Comments, mentions and shift handoff
 
@@ -817,8 +817,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
 2. Inspect per-row outcomes, retained evidence and an overdue PM obligation until explicitly resolved.
 3. Select several rows on the Work page and apply a bulk action there.
 
-**Evidence.** `src/gasket/control.ts`; `src/gasket/work.ts`; `src/gasket/schedules.ts`; `migrations/core/0019_work_merge.sql`; `tests/gasket/flows.mjs`
-**Gap.** Bulk assign, reschedule and cancel with preview and per-row outcomes, reopen, merge and PM skip are served through the JSON door; selecting work in bulk on the Work page is still owed and arrives with the Work table look.
+**Evidence.** `src/gasket/control.ts`; `src/gasket/work.ts`; `src/gasket/schedules.ts`; `migrations/core/0019_work_merge.sql`; `tests/gasket/flows.mjs`; `tests/gasket/planning.mjs` — shutdownPlanningJourney
+**Gap.** Bulk assign, reschedule and cancel with preview and per-row outcomes, including predecessor, parts receipt and shutdown consequences, reopen, merge and PM skip are served through the JSON door; selecting work in bulk on the Work page is still owed and arrives with the Work table look.
 
 #### PLAN-008 — Team, group and direct messaging
 
