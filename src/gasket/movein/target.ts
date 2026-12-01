@@ -28,7 +28,7 @@ const free = (expression: string, id: string) => ({ text: `${expression} = 0`, p
 
 // Later Gasket records that rely on an imported row.
 // Work history moved in by a later move-in (another date range) depends on the asset; its own move-in's history does not.
-const ASSET_DEPENDENTS = `((SELECT COUNT(*) FROM gk_work_orders WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_schedules WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_meters WHERE asset_id = ? AND origin = 'native')
+export const ASSET_DEPENDENTS = `((SELECT COUNT(*) FROM gk_work_orders WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_schedules WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_meters WHERE asset_id = ? AND origin = 'native')
   + (SELECT COUNT(*) FROM gk_sightings WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_asset_versions WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_downtime WHERE asset_id = ?) + (SELECT COUNT(*) FROM gk_assets WHERE id = ? AND retired_at IS NOT NULL)
   + (SELECT COUNT(*) FROM gk_custom_values WHERE entity_type='asset' AND entity_id=? AND revision>1)
   + (SELECT COUNT(*) FROM gk_custom_history WHERE entity_type='asset' AND entity_id=? AND revision>1)

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { file, harness } from './harness.mjs'
@@ -41,8 +42,12 @@ export async function limbleMoveInJourney() {
     const reviewHtml = await reviewPage.text()
     assert.match(reviewHtml, /12 new · 0 already imported · 4 rejected/)
     assert.match(reviewHtml, /Duplicate Limble asset ID 740211/)
+    assert.match(reviewHtml, /Manually Associated Parts/)
+    assert.match(reviewHtml, /Retained in the original export only/)
     const preview = await company.api('limble.preview', lead, previewInput)
     assert.equal(preview.accepted.length, 12)
+    assert.equal(preview.sourceSha256, createHash('sha256').update(workbook).digest('hex'))
+    assert.ok(preview.attention.some(item => item.field === 'Manually Associated Parts' && /original export only/.test(item.reason)))
     assert.deepEqual(preview.rejected.map(row => row.row), [14, 15, 16, 17])
     assert.match(preview.rejected[1].reason, /Asset Name/)
     assert.match(preview.rejected[2].reason, /numeric Limble asset ID/)
@@ -65,7 +70,8 @@ export async function limbleMoveInJourney() {
       assert.deepEqual([compressor.name, compressor.location, compressor.serial, compressor.model, compressor.category],
         ['Compressor, north bay', 'North plant', '000812', 'GA 22', 'Air systems'])
       assert.match(compressor.notes, /Label reads "AIR, NORTH"\.\nCheck after shutdown\./)
-      assert.match(compressor.notes, /Limble parent asset ID: 740225/)
+      assert.equal(compressor.hierarchy.parent.tag, 'LIM-740225')
+      assert.equal(compressor.hierarchy.level, 'component')
       assert.match(compressor.notes, /Limble Purchase Date: 7-5-21/)
       const pump = await company.api(`assets/${assets.find(asset => asset.tag === 'LIM-740212').id}`, owner)
       assert.equal(pump.name, 'Pompe d’eau — réserve')
@@ -78,6 +84,15 @@ export async function limbleMoveInJourney() {
       assert.ok(repeated.accepted.every(row => row.alreadyImported))
       const job = await company.api('limble.apply', owner, applyInput(repeated))
       assert.equal(job.state, 'completed')
+      const originalPath = `${pagePath}/${job.job}/original`
+      const original = await company.raw(originalPath, { cookie: lead })
+      assert.equal(original.status, 200)
+      assert.equal(original.headers.get('cache-control'), 'private, no-store')
+      assert.deepEqual(Buffer.from(await original.arrayBuffer()), workbook)
+      assert.equal((await company.raw(originalPath, { cookie: maintainer })).status, 403)
+      assert.equal((await other.raw(originalPath, { cookie: otherOwner })).status, 404)
+      const audit = await company.raw('/app/audit?action=limble.apply', { cookie: owner })
+      assert.match(await audit.text(), /Started a Limble move-in/)
       assert.deepEqual(await company.api('limble.apply', lead, applyInput(repeated)), job)
       assert.equal((await company.api('assets', owner)).length, 12)
 
@@ -89,9 +104,9 @@ export async function limbleMoveInJourney() {
       assert.ok((await company.api('assets', owner)).every(asset => asset.location === 'North plant'))
 
       const laterCsv = [
-        'Asset To Update (AssetID or Asset Name),Asset Name,Location,Serial Number',
-        '740211,Renamed in Limble,Old workshop,000812',
-        '740227,"Reducer, line 4",Assembly,000311',
+        'Asset To Update (AssetID or Asset Name),Asset Name,Location,Serial Number,Parent Asset ID',
+        '740211,Renamed in Limble,Old workshop,000812,0',
+        '740227,"Reducer, line 4",Assembly,000311,740211',
       ].join('\r\n')
       const later = await company.api('limble.preview', owner, { assets: file('later-asset-list.csv', laterCsv) })
       assert.deepEqual(later.accepted.map(row => row.alreadyImported), [true, false])
@@ -102,12 +117,75 @@ export async function limbleMoveInJourney() {
       assert.equal(withNew.find(asset => asset.tag === 'LIM-740211').name, compressor.name)
       const reducer = withNew.find(asset => asset.tag === 'LIM-740227')
       assert.deepEqual([reducer.name, reducer.location, reducer.serial], ['Reducer, line 4', 'Assembly', '000311'])
+      assert.equal(reducer.parent_id, compressor.id)
+
+      const refusal = await company.api('limble.job', lead, { job: job.job, action: 'undo' }, 409)
+      assert.equal(refusal.error, 'undo_blocked')
+      assert.ok(refusal.detail.blockers.some(blocker => blocker.asset === 'LIM-740211'))
+      assert.equal((await company.api('assets', owner)).length, 13)
+      const blockedPage = await company.raw(pagePath, { cookie: lead })
+      assert.equal(blockedPage.status, 200)
+      const journal = (await blockedPage.text()).split('Limble journal').at(-1)
+      assert.match(journal, /LIM-740211[^<]*Later Gasket records depend on this asset/)
 
       assert.equal((await company.api('limble.job', owner, { job: laterJob.job, action: 'undo' })).state, 'undone')
       assert.equal((await company.api('assets', owner)).length, 12)
       assert.equal((await company.api('limble.job', owner, { job: job.job, action: 'undo' })).state, 'undone')
       assert.deepEqual(await company.api('assets', owner), [])
       assert.equal((await other.api('assets', otherOwner)).length, 12)
+
+      const inspectionZone = (await company.api('customfield.save', owner, {
+        entityType: 'asset', scope: 'organization', name: 'Inspection Zone', type: 'text',
+      })).id
+      const graph = [
+        'Asset ID,Asset Name,Location,Parent Asset ID,Inspection Zone',
+        '8101,First,South,8102,',
+        '',
+        '8102,Second,South,8101,',
+        '8103,Missing parent,South,8199,',
+        '8104,Self parent,South,8104,',
+        '8105,Rejected ancestor,South,8103,',
+        // The root appears after its children and requires a later apply checkpoint.
+        ...Array.from({ length: 75 }, (_, n) => `${8200 + n},Component ${n},South,8299,Zone 3`),
+        '8299,Assembly,South,,',
+      ].join('\r\n')
+      const graphPreview = await company.api('limble.preview', lead, { assets: file('hierarchy.csv', graph) })
+      assert.deepEqual(graphPreview.rejected.map(row => row.row), [2, 4, 5, 6, 7])
+      assert.match(graphPreview.rejected[0].reason, /cycle/)
+      assert.match(graphPreview.rejected[2].reason, /missing or rejected/)
+      assert.equal(graphPreview.accepted.length, 76)
+      const graphJob = await company.api('limble.apply', lead, applyInput(graphPreview))
+      assert.equal(graphJob.state, 'applying')
+      const partiallyApplied = await company.api('assets', owner)
+      assert.ok(partiallyApplied.length > 0 && partiallyApplied.length < 76)
+      const root = partiallyApplied.find(asset => asset.tag === 'LIM-8299')
+      assert.ok(root)
+      assert.ok(partiallyApplied.filter(asset => asset.id !== root.id).every(asset => asset.parent_id === root.id))
+      const partialReplay = await company.api('limble.preview', lead, { assets: file('hierarchy.csv', graph) })
+      assert.equal(partialReplay.fingerprint, graphPreview.fingerprint)
+      let progress = graphJob
+      for (let i = 0; i < 10 && progress.state !== 'completed'; i++) {
+        progress = await company.api('limble.job', lead, { job: graphJob.job, action: 'resume' })
+      }
+      assert.equal(progress.state, 'completed')
+      const landed = await company.api('assets', owner)
+      assert.equal(landed.length, 76)
+      const component = await company.api(`assets/${landed.find(asset => asset.tag === 'LIM-8200').id}`, owner)
+      assert.equal(component.customFields.find(field => field.id === inspectionZone).value, 'Zone 3')
+      let reversal = await company.api('limble.job', lead, { job: graphJob.job, action: 'undo' })
+      for (let i = 0; i < 10 && reversal.state !== 'undone'; i++) {
+        reversal = await company.api('limble.job', lead, { job: graphJob.job, action: 'resume' })
+      }
+      assert.equal(reversal.state, 'undone')
+      assert.deepEqual(await company.api('assets', owner), [])
+      const retry = await company.api('limble.apply', lead, applyInput(graphPreview))
+      assert.notEqual(retry.job, graphJob.job, 'applying after undo creates a fresh job')
+      let rollback = await company.api('limble.job', lead, { job: retry.job, action: 'rollback' })
+      for (let i = 0; i < 10 && rollback.state !== 'rolled_back'; i++) {
+        rollback = await company.api('limble.job', lead, { job: retry.job, action: 'resume' })
+      }
+      assert.equal(rollback.state, 'rolled_back')
+      assert.deepEqual(await company.api('assets', owner), [])
     } finally {
       await other.close()
     }

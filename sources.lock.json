@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "872f392536d1af284f99d84aa6ba49c79605626fe6aa67ce1fe0ba64ba36fb0f",
+      "sha256": "b2a638fee29d1bd5da7c47633dab83856c5f13aa69cc60106d94b0f8a6a9151c",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "41dfda66522c3c2ca521e74fd95c40a2aa21bb7fcad4e9ea14fad59bb5d1e816",
+      "sha256": "f9e53326f3cc9f114ec600549c630747dcfb400193d1a2e23c8d53d7d19ca439",
       "executable": false
     },
     "DEMO.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "66591ebf19b6197fd706cc964c3a5892cf3983b30f370658801e8ec5a41ce47c",
+      "sha256": "4e0c63ffeed00e29ad19daee80a2a006d45b32afe7a5825827c3f9934028cec1",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -269,6 +269,10 @@
     },
     "docs/migration-sources.md": {
       "sha256": "643a3182a69bdba0993f1c93f576e5d6fcdc37757c1c52b831bdc1265639a3f9",
+      "executable": false
+    },
+    "docs/move-in-limble.md": {
+      "sha256": "cb7ac3c0eb3f2677dd4ccc70fffb78c157cc9cbbdb4973272e7c0c93575cf12b",
       "executable": false
     },
     "docs/move-in.md": {
@@ -308,7 +312,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "13759e8df26fa8da0822b65fb0ec80fed2950097cff98b83d3a783ef5c475b33",
+      "sha256": "c3adaeea111fd47f90925011cc9dbbf9f14fa6cda1a96f4091984134cf364c14",
       "executable": false
     },
     "LICENSE": {
@@ -1432,7 +1436,7 @@
       "executable": false
     },
     "src/gasket/actions.ts": {
-      "sha256": "ce28b62d5c9ccae16897b57d4159a136b2b10bc511eb1394605760cb36a629fb",
+      "sha256": "3ce4b0e07bab6c3589506b857a66799dbc394e96cb0c9d3a3c31621359c9b219",
       "executable": false
     },
     "src/gasket/actor.ts": {
@@ -1676,7 +1680,7 @@
       "executable": false
     },
     "src/gasket/doors.ts": {
-      "sha256": "534a55cfbaeb81a6f3230d0780c34321072eaeb6af6d7e05e0c1a8e06db47d62",
+      "sha256": "d1fe92fd78ed4c438a12f819d8f6a9865759aa6f6a0b2e0feb2d2102091c0ddf",
       "executable": false
     },
     "src/gasket/exceptions.ts": {
@@ -1700,7 +1704,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "953fc6b9fd6c6bba02af62881d40967fa759f287b1326662bcc488df6f9800d9",
+      "sha256": "a8506e08a5cfd6ed6e42e86ed70dd54a4e2336dc8cef2a4e824179139f704917",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -1772,7 +1776,7 @@
       "executable": false
     },
     "src/gasket/movein/csv.ts": {
-      "sha256": "5fca36c2c960d89f6b21f1264876625f73ff5e20edd1713441e16dec32c4624d",
+      "sha256": "f39a622717bed9d5d29f6d4788cc3ae696bea5059c84a464884bd198d3c4a02f",
       "executable": false
     },
     "src/gasket/movein/custom-target.ts": {
@@ -1803,6 +1807,10 @@
       "sha256": "995c5762109152605f246ff8bd9c8d4a773a9faf8f66946c55952aacc1cdabf4",
       "executable": false
     },
+    "src/gasket/movein/limble.ts": {
+      "sha256": "1dcad09f0d53bb7f3bfbf1898801b3f8d3e3af42813151d8c88c260a74c39eb0",
+      "executable": false
+    },
     "src/gasket/movein/maintainx-custom.ts": {
       "sha256": "a804564596d0f4a0d54df8d5d755356f7d49e2ffea5b4bd5741adca1e6ca937c",
       "executable": false
@@ -1816,11 +1824,11 @@
       "executable": false
     },
     "src/gasket/movein/spreadsheet.ts": {
-      "sha256": "1336d853029fad641c647220709dbd8497aa35bbcc64453c403d1a8c4bcb6f6d",
+      "sha256": "2382a71f5ca72f8cfd5159b8393563d7ad0dd01222308d8ce5be62dfded4a82c",
       "executable": false
     },
     "src/gasket/movein/target.ts": {
-      "sha256": "969512004d92b08ee94da4893ac66d8925f2785a9f4334c26aa956eb00a3ebd2",
+      "sha256": "ee8b5d98c39e7766c91887e1e2fb23a450b4abc6910e7050cec422a6ab39a3a3",
       "executable": false
     },
     "src/gasket/nested.ts": {
@@ -2271,6 +2279,10 @@
       "sha256": "1892c92ecb065001f832fabf9400198065b539df95c0c8dc29a9d97b7fa55409",
       "executable": false
     },
+    "src/gasket/ui/limble-movein.ts": {
+      "sha256": "268800acaffe949cd742c0d43b7f20ac35bd80cb29ff91f33c140feae26dce3e",
+      "executable": false
+    },
     "src/gasket/ui/messages.ts": {
       "sha256": "cf6349eb8afeadb22110e27974e0946008385f61ff8746b10c826321ade667d0",
       "executable": false
@@ -2376,11 +2388,11 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "c73ad828b1a5d2786c9c689ff79a19eb35dfa4fae5c2a9b3849688def21408d6",
+      "sha256": "5bc9901ffcc6cf32a40a7246f015fd2cbfc54e0c864ef0940281b75e7451a1b0",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "11f583863b47d30aa0b8936e8bfb6587921e28f300408f247bc691b55ce34239",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -4859,8 +4871,12 @@
       "sha256": "93ea13d471daaa83345e9c4708b70cece072db1aca691f6ba05e6e307b64e9d8",
       "executable": false
     },
+    "tests/gasket/fixtures/limble-asset-list.xlsx": {
+      "sha256": "909bf0e4ec2473314b56b80d218839867d28c72d6ee05d806b7f4a9f56c608ec",
+      "executable": false
+    },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "ec679f9b976c9f1be72a35fe017752696470dd396039b462c675e85b59a5ab50",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -4905,6 +4921,10 @@
     },
     "tests/gasket/languages.mjs": {
       "sha256": "1e982c336def212cc749641089541c92b2b049411254c4b9e19e31eef7f47fdb",
+      "executable": false
+    },
+    "tests/gasket/limble-movein.mjs": {
+      "sha256": "3ed772f0321d7b91f6ed0e236fa342db32b8dd48824446be6009b2ca15342063",
       "executable": false
     },
     "tests/gasket/messages.mjs": {

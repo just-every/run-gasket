@@ -74,7 +74,7 @@ import { moveInPage, previewPage } from './ui/movein'
 import { genericPreviewPage, reconciliationPage } from './ui/generic-movein'
 import { HEADERS, type SheetKind } from './movein/generic-mapping'
 import { spreadsheetTemplate } from './movein/spreadsheet'
-import { limblePage, limblePreviewPage } from './ui/limble-movein'
+import { limbleOriginal, limblePage, limblePreviewPage } from './ui/limble-movein'
 import { partPage, partsPage } from './ui/parts'
 import { countPage } from './ui/counts'
 import { automationPage } from './ui/automation'
@@ -248,11 +248,11 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     return page(env, 'Save receipt', actor, h`<h1>Save receipt</h1><p role="status">${saveMessage(receipt)}</p><p>Action: ${receipt.action}</p><p><a href="${receipt.destination || '/app'}">Inspect saved records</a></p>`, { url })
   }
   if (request.method === 'POST') {
+    if (path === '/app/move-in/limble/preview') return limblePreviewPage(env, actor, await Input.from(request), url)
     const previews: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
       '/app/parts/catalog-preview': { name: 'catalog.review', run: (bindings,member,input) => catalogPreviewPage(bindings,member,input,url) },
       '/app/move-in/preview': { name: 'movein.review', run: (bindings,member,input) => previewPage(bindings,member,input,url) },
       '/app/move-in/spreadsheet-preview': { name: 'spreadsheet.review', run: (bindings,member,input) => genericPreviewPage(bindings,member,input,url) },
-      '/app/move-in/limble/preview': { name: 'limble.review', run: (bindings, member, input) => limblePreviewPage(bindings, member, input, url) },
     }
     const preview = Object.hasOwn(previews, path) ? previews[path] : undefined
     const name = preview?.name || path.match(/^\/app\/do\/([\w.]+)$/)?.[1]
@@ -392,6 +392,7 @@ const pages: Record<string, Page> = {
   proposals: (env, actor, url) => proposalsPage(env, actor, url),
   moveIn: guarded(actor => can(actor, 'import.run'), (env, actor, url) => moveInPage(env, actor, url)),
   limbleMoveIn: limblePage,
+  limbleOriginal: (env, actor, _url, id) => limbleOriginal(env, actor, id),
   site: guarded(actor => can(actor, 'site.manage'), (env, actor, url) => sitePage(env, actor, url)),
   access: guarded(actor => can(actor, 'site.manage'), (env, actor, url) => accessPage(env, actor, url)),
   audit: guarded(actor => can(actor, 'audit.read'), (env, actor, url) => auditPage(env, actor, url)),

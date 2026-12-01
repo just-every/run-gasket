@@ -63,6 +63,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/move-in/templates/((?:assets|parts|work|locations|pms)\\.(?:csv|xls|xlsx))$', 'spreadsheetTemplate'],
   ['^/app/move-in/reconciliation/([\\w-]+)$', 'spreadsheetReconciliation'],
   ['^/app/move-in/limble$', 'limbleMoveIn'],
+  ['^/app/move-in/limble/([\\w-]+)/original$', 'limbleOriginal'],
   ['^/app/settings/reports$', 'reportSchedules'],
   ['^/app/report-packs/([\\w-]+)\\.pdf$', 'reportPackPdf'],
   ['^/app/report-packs/([\\w-]+)\\.csv$', 'reportPackCsv'],
