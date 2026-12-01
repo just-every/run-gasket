@@ -121,7 +121,9 @@ export async function purchasingDocumentsJourney(h, cookie) {
     await priorReceiptLine.getByLabel('Stock part').selectOption(part)
     await priorReceiptLine.getByLabel('Delivered quantity').fill('3')
     await firstReceiptLine.getByLabel('Lot').fill('PRIOR-LOT')
-    await receiving.getByLabel('Choose packing slip').setInputFiles({ name: 'delivery.png', mimeType: 'image/png', buffer: slip })
+    const packingSlipPicker = receiving.getByLabel('Choose packing slip')
+    await expect(packingSlipPicker).toBeVisible()
+    await packingSlipPicker.setInputFiles({ name: 'delivery.png', mimeType: 'image/png', buffer: slip })
     await expect(receiving.getByText('Document ready to review.')).toBeVisible({ timeout: 45_000 })
     const slipReview = receiving.locator('[data-document-review]')
     await expect(slipReview.getByText(/supplier name is uncertain/i)).toBeVisible()
@@ -172,7 +174,9 @@ export async function purchasingDocumentsJourney(h, cookie) {
     const invoice = Buffer.from(await pdf.save())
     await bills.goto(h.origin + orderPath)
     await bills.getByRole('link', { name: 'Draft supplier bill for this revision' }).click()
-    await bills.getByLabel('Choose invoice').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: invoice })
+    const invoicePicker = bills.getByLabel('Choose invoice')
+    await expect(invoicePicker).toBeVisible()
+    await invoicePicker.setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: invoice })
     await expect(bills.getByText('Document ready to review.')).toBeVisible({ timeout: 45_000 })
     const invoiceReview = bills.locator('[data-document-review]')
     await invoiceReview.getByRole('button', { name: /show review sales tax.*source/i }).click()
@@ -200,8 +204,12 @@ export async function purchasingDocumentsJourney(h, cookie) {
     const savedLine = bills.getByRole('table', { name: 'Reviewed bill lines' }).locator('tbody td .gk-cell')
     await expect(savedLine).toHaveText(['DOC-7420 · Drive seal', 'MS7420', '8', 'each', '$6.00'])
     await expect(bills.getByText('$2.25', { exact: true })).toBeVisible()
+    const draft = new URL(bills.url()).pathname
     const download = await bills.getByRole('link', { name: 'Download invoice.pdf' }).getAttribute('href')
-    assert.equal((await h.raw(download, { cookie: cookie.lead })).status, 403)
+    for (const path of [draft, download]) {
+      assert.equal((await h.raw(path, { cookie: cookie.lead })).status, 403)
+      assert.equal((await h.raw(path, { cookie: cookie.owner, headers: { 'x-gasket-site': 'another-installation' } })).status, 404)
+    }
     const original = await h.raw(download, { cookie: cookie.owner })
     assert.equal(digest(Buffer.from(await original.arrayBuffer())), digest(invoice))
     assert.equal(await getStock(), '0', 'saving an invoice draft does not receive stock')
@@ -216,7 +224,7 @@ export async function purchasingDocumentsJourney(h, cookie) {
     assert.equal(received.evidence[0].sha256, digest(slip))
     assert.deepEqual(writes, ['/app/do/bill.draft', '/app/do/receipt.receive'])
     assert.deepEqual(outbound, [], 'browser document reading makes no third-party requests')
-    return { draft: new URL(bills.url()).pathname, download, invoice }
+    return { draft, download, invoice }
   } finally { await browser.close() }
 }
 
@@ -232,7 +240,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     })
     const saved = await h.raw(draft, { cookie: owner })
     assert.equal(saved.status, 200)
-    const invoiceDetails = html => html.match(/<h1>Bill draft[\s\S]*?<\/main>/)?.[0]
+    const invoiceDetails = html => html.match(/<h1>Bill draft[\s\S]*?<\/main>/)?.[0].replace(/f-card-\d+/g, 'f-card')
     const expected = invoiceDetails(await saved.text())
     assert.ok(expected?.includes(digest(invoice)))
     await h.stop()
