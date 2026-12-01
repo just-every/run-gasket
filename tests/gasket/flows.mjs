@@ -1,6 +1,7 @@
 import { printPacksJourney } from './print-packs.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
+import { workBulkBrowserJourney } from './work-bulk-browser.mjs'
 import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
 import { siteAccessJourney } from './site-access.mjs'
@@ -55,7 +56,7 @@ import { now, zone } from './clock.mjs'
 // so reports keeps its required report-pack, PDF and retention journeys in budget.
 const requiredMigrationJourney=()=>genericMigrationJourney({requiredRows:2_000})
 const independent = new Map([
-  [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
+  [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [workBulkBrowserJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
   [requiredMigrationJourney,'inventory-1'],
@@ -104,6 +105,7 @@ try {
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
+  await check('PLAN-007 Work page bulk preview and per-row results', workBulkBrowserJourney)
   await check('Intake language preferences and localized capture', languageJourney)
   await check('Private manual links retain session and revision boundaries', privateFileLinksJourney)
   await check('Versioned API paging and durable write retries', apiJourney)

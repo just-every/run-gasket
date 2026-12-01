@@ -41,6 +41,7 @@ import { OUTCOME, STATUS, amount, area, backLink, band as headerBand, card, chec
 import { ICON, actionIcon, machine } from './icons'
 import { ACTIONS, ZONE_LABELS, auditRecords } from './settings'
 import { page, zoneName } from './shell'
+import { workBulkControls } from './work-bulk'
 
 const condition = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
 const dueTag = (due: string, status: string, today: string) => !['closed', 'cancelled', 'submitted'].includes(status) && due < today ? tag('Overdue') : ''
@@ -65,10 +66,10 @@ function chip(row: { status: string; due_date: string }, today: string): Html {
 const dueText = (due: string, today: string) => due === today ? 'Today' : daysBetween(due, today) === 1 ? 'Yesterday' : daysBetween(today, due) === 1 ? 'Tomorrow' : showDay(due, { short: true })
 const person = (name: string | null) => name ? h`<span class="gk-person-cell"><span class="gk-avatar" aria-hidden="true">${initials(name)}</span><span>${name}</span></span>` : h`<span class="gk-muted">Not assigned</span>`
 
-function workTable(rows: any[], today: string, alert: string | null) {
-  return h`<table class="gk-work-table"><caption class="gk-visually-hidden">Work orders</caption><thead><tr><th scope="col">WO</th><th scope="col">Asset</th><th scope="col">Task</th><th scope="col">Assigned</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
+function workTable(rows: any[], today: string, alert: string | null, bulkSelection: boolean) {
+  return h`<table class="gk-work-table${bulkSelection ? ' gk-work-selectable' : ''}"><caption class="gk-visually-hidden">Work orders</caption><thead><tr><th scope="col">WO</th><th scope="col">Asset</th><th scope="col">Task</th><th scope="col">Assigned</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
     <tbody>${rows.map(row => h`<tr${row.id === alert ? raw(' class="gk-row-alert"') : ''}>
-      <td data-label="WO" class="gk-num"><a class="gk-wo" href="/app/work/${row.id}">${woDigits(row.number)}</a></td>
+      <td data-label="WO" class="gk-num"><span class="gk-wo-selection">${bulkSelection && isOpen(row.status) ? h`<input type="checkbox" name="selection" value="${row.id}:${row.version}" aria-label="Select ${woNumber(row.number)} ${row.title}">` : ''}<a class="gk-wo" href="/app/work/${row.id}">${woDigits(row.number)}</a></span></td>
       <td data-label="Asset">${row.asset_id ? h`<a class="gk-asset-cell" href="/app/assets/${row.asset_id}">${machine({ name: row.asset_name, category: row.asset_category })}<span>${row.asset_name}</span></a>` : h`<span class="gk-asset-cell">${machine({ name: row.asset_name, category: null })}<span>${row.asset_name}<span class="gk-sub">Location, no asset</span></span></span>`}</td>
       <td data-label="Task" class="gk-task"><a href="/app/work/${row.id}">${row.title}</a></td>
       <td data-label="Assigned">${person(row.assignee)}</td>
@@ -119,8 +120,9 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const selection = new URL(url)
   if (!selection.searchParams.has('limit')) selection.searchParams.set('limit', selection.searchParams.get('all') === '1' ? '100' : String(SHOWN))
   const result = filtered ? await workPageRows(env, actor, selection) : await todayPageRows(env, actor, selection)
-  const rows = result.rows, shown = rows
+  const rows = result.rows
   const assigner = can(actor, 'work.assign')
+  const bulkSelection = assigner && rows.some(row => isOpen(row.status))
   const here = (params: string) => `/app${params ? `?${params}` : ''}`
 
   const tabs = h`<nav class="gk-count-tabs" aria-label="Today's work">${TABS.map((key, index) => h`${index === 1 ? raw('<span class="gk-tab-rule" aria-hidden="true"></span>') : ''}<a href="${here(key === 'today' ? '' : `tab=${key}`)}" class="gk-count-tab gk-count-${key}"${!filtered && key === tab ? raw(' aria-current="page"') : ''}>${TAB_LABEL[key]} <b class="gk-num">${today.counts[key]}</b></a>`)}</nav>`
@@ -140,6 +142,8 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const continuation = new URLSearchParams(selection.searchParams)
   continuation.set('cursor', result.next ?? '')
   const first = new URLSearchParams(selection.searchParams); first.delete('cursor')
+  const list = rows.length ? workTable(rows, actor.today, today.exception?.order.id ?? null, bulkSelection) : empty
+  const tableBody = bulkSelection ? h`<form method="post" action="/app/work/bulk-preview" data-gk-preview id="work-bulk">${list}${workBulkControls(await assignable(env), here(first.toString()))}</form>` : list
   const exportParams = new URLSearchParams(selection.searchParams); exportParams.delete('cursor'); exportParams.set('snapshot', result.start)
   const more = h`<nav class="gk-more-rows" aria-label="Work pages"><span role="status">${result.total ? result.offset + 1 : 0}–${result.offset + rows.length} of ${result.total} work orders</span> ${result.offset ? h`<a href="${here(first.toString())}">First page</a> ` : ''}${result.next ? h`<a href="${here(continuation.toString())}">Next page</a>` : ''}</nav>${filtered ? h`<p><a href="/app/work.csv?${exportParams.toString()}">Download work CSV</a> · Up to 2,000 matching work orders. Larger or changed lists are refused; accepted work and files are preserved.</p>` : ''}`
 
@@ -157,9 +161,9 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const body = h`<div class="gk-work">
     <header class="gk-work-head"><div class="gk-work-title"><h1>Work</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today)}</p></div><div class="gk-work-tools">${filters}${generate}</div>
       <p class="gk-site-clock"><strong class="gk-num">${showClock(clock.slice(11))}</strong><span>${showDay(actor.today)} · ${zoneName(actor.zone)}</span><span>${ZONE_LABELS[actor.zone] ?? actor.zone} site clock</span></p></header>
-    <div class="gk-work-main">${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? 'Work orders' : TAB_LABEL[tab]}">${rows.length ? workTable(shown, actor.today, today.exception?.order.id ?? null) : empty}${more}${next}</section></div>
+    <div class="gk-work-main">${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? 'Work orders' : TAB_LABEL[tab]}">${tableBody}${more}${next}</section></div>
     ${exceptionPanel(actor, today.exception, today.own)}${log}</div>`
-  return page(env, 'Work', actor, body, { url })
+  return page(env, 'Work', actor, body, { url, script: bulkSelection ? '/work-bulk.js' : undefined })
 }
 
 export async function workOrderPage(env: Bindings, actor: Actor, id: string, url: URL) {

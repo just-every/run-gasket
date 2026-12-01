@@ -93,6 +93,7 @@ import { badActorsCsv } from './bad-actors'
 import { templatesPage } from './ui/templates'
 import { accessPage, auditPage, morePage, sitePage, languagePage } from './ui/settings'
 import { workOrderPage, workPage } from './ui/work'
+import { workBulkPage } from './ui/work-bulk'
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
 
@@ -247,14 +248,16 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     return page(env, 'Save receipt', actor, h`<h1>Save receipt</h1><p role="status">${saveMessage(receipt)}</p><p>Action: ${receipt.action}</p><p><a href="${receipt.destination || '/app'}">Inspect saved records</a></p>`, { url })
   }
   if (request.method === 'POST') {
-    const previews: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
+    if (path === '/app/work/bulk-preview') return workBulkPage(env, actor, await Input.from(request), url, true)
+    const formPages: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
       '/app/parts/catalog-preview': { name: 'catalog.review', run: (bindings,member,input) => catalogPreviewPage(bindings,member,input,url) },
       '/app/move-in/preview': { name: 'movein.review', run: (bindings,member,input) => previewPage(bindings,member,input,url) },
       '/app/move-in/spreadsheet-preview': { name: 'spreadsheet.review', run: (bindings,member,input) => genericPreviewPage(bindings,member,input,url) },
+      '/app/work/bulk-apply': { name: 'workorders.bulk', run: (bindings, member, input) => workBulkPage(bindings, member, input, url, false) },
     }
-    const preview = Object.hasOwn(previews, path) ? previews[path] : undefined
-    const name = preview?.name || path.match(/^\/app\/do\/([\w.]+)$/)?.[1]
-    const action: typeof actions[string] | undefined = preview ? (bindings, member, input) => preview.run(bindings, member, input) : name && Object.hasOwn(actions, name) ? actions[name] : undefined
+    const formPage = Object.hasOwn(formPages, path) ? formPages[path] : undefined
+    const name = formPage?.name || path.match(/^\/app\/do\/([\w.]+)$/)?.[1]
+    const action: typeof actions[string] | undefined = formPage?.run ?? (name && Object.hasOwn(actions, name) ? actions[name] : undefined)
     if (!action) throw new GasketError('not_found', 404)
     const enhanced = request.headers.get('accept') === ['application', 'json'].join('/')
     const input = await Input.from(request)

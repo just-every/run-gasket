@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 55 | 52 | 37 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 55 | 59 | 37 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -389,8 +389,8 @@ Core · target · **partial** · Cites BASE-ROLE-001
 1. Find a serial among thousands of assets, save a cross-filtered view, bulk reassign selected work including a forbidden record and export all pages.
 2. Inspect exact selection, denial and totals.
 
-**Evidence.** `src/gasket/search.ts`; `tests/gasket/search.mjs` searchJourney: exact serial search, cross-filtered saved views, complete paged JSON export, scoped work and request denial; `tests/gasket/flows.mjs` PLAN-007 bulk actions and controlled cancellation: per-row bulk outcomes.
-**Gap.** JSON search covers current assets, work, requests, procedures, parts and vendors with totals and cursors; existing work custom fields and asset and part custom fields are filterable. `tests/gasket/custom-fields.mjs` customFieldsJourney proves asset and part value filters and a saved custom-field view. Multi-site scope, UI search and saved views, and Work-page bulk selection remain unproved; the last item stays with br under PLAN-007. Ct approved: saved filters are private by default, sharing is owner-only and every read re-evaluates record access. searchJourney asserts a shared filter returns no rows on the next read after revoking request-record permission, and direct request detail is refused.
+**Evidence.** `src/gasket/search.ts`; `tests/gasket/search.mjs` searchJourney: exact serial search, cross-filtered saved views, complete paged JSON export, scoped work and request denial; `tests/gasket/flows.mjs` PLAN-007 bulk actions and controlled cancellation: per-row bulk outcomes; `tests/gasket/work-bulk-browser.mjs`: Work-page selection, preview and per-row outcomes.
+**Gap.** JSON search covers current assets, work, requests, procedures, parts and vendors with totals and cursors; existing work custom fields and asset and part custom fields are filterable. `tests/gasket/custom-fields.mjs` customFieldsJourney proves asset and part value filters and a saved custom-field view. Multi-site scope, UI search and saved views remain unproved. Ct approved: saved filters are private by default, sharing is owner-only and every read re-evaluates record access. searchJourney asserts a shared filter returns no rows on the next read after revoking request-record permission, and direct request detail is refused.
 
 #### ADMIN-013 — Per-person display language
 
@@ -808,17 +808,17 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT
 
 #### PLAN-007 — Bulk actions and controlled cancellation
 
-Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
+Core · target · **done** · Cites BASE-ROLE-001, BASE-INPUT-001
 
-**Requirement.** Leads bulk assign, reschedule or cancel selected work after seeing affected dependencies and PM consequences: until PLAN-005 work dependencies exist, each selected row shows its schedule consequence and open follow-up work, and PLAN-005 adds dependency consequences. Bulk operations through the JSON door (`workorders.bulk`, a preview then per-row outcomes) satisfy the bulk operation itself; bulk selection on the Work page remains a requirement, delivered with the owner-chosen Work table look. Merge, reopen and skip-occurrence live on the work-order and schedules pages. Reopening a returned repair means a reviewed, closed corrective repair whose fault came back reopens to Returned for rework and fresh review; canceled work reopens to Open. Cancellation, reopening and merging duplicate work retain reasons, original evidence and links; partial failures are reported per item and cannot fabricate completed maintenance.
+**Requirement.** Leads bulk assign, reschedule or cancel selected work after seeing affected dependencies and PM consequences: until PLAN-005 work dependencies exist, each selected row shows its schedule consequence and open follow-up work, and PLAN-005 adds dependency consequences. Bulk actions provide a preview and per-row outcomes through both the JSON door (`workorders.bulk`) and bulk selection in the owner-chosen Work table. Merge, reopen and skip-occurrence live on the work-order and schedules pages. Reopening a returned repair means a reviewed, closed corrective repair whose fault came back reopens to Returned for rework and fresh review; canceled work reopens to Open. Cancellation, reopening and merging duplicate work retain reasons, original evidence and links; partial failures are reported per item and cannot fabricate completed maintenance.
 
 **Acceptance.**
 1. Select mixed authorized/stale work, preview a bulk reschedule (each row shows its schedule consequence and open follow-up work) and cancel one PM, then reopen a reviewed, closed corrective repair whose fault came back and see it Returned for rework and fresh review, and reopen canceled work to Open.
 2. Inspect per-row outcomes, retained evidence and an overdue PM obligation until explicitly resolved.
 3. Select several rows on the Work page and apply a bulk action there.
 
-**Evidence.** `src/gasket/control.ts`; `src/gasket/work.ts`; `src/gasket/schedules.ts`; `migrations/core/0019_work_merge.sql`; `tests/gasket/flows.mjs`
-**Gap.** Bulk assign, reschedule and cancel with preview and per-row outcomes, reopen, merge and PM skip are served through the JSON door; selecting work in bulk on the Work page is still owed and arrives with the Work table look.
+**Evidence.** `src/gasket/control.ts`; `src/gasket/ui/work.ts`; `src/gasket/ui/work-bulk.ts`; `src/gasket/work.ts`; `src/gasket/schedules.ts`; `migrations/core/0019_work_merge.sql`; `tests/gasket/flows.mjs`; `tests/gasket/work-bulk-browser.mjs` workBulkBrowserJourney proves Work-page assignment, rescheduling and cancellation, a no-write preview with PM and follow-up consequences, and a stale row beside a successful change.
+**Gap.** None.
 
 #### PLAN-008 — Team, group and direct messaging
 
