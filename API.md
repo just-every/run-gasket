@@ -166,6 +166,20 @@ The signed-in agent (or existing proposal preparer) reads `GET /api/gasket/agent
 
 After a canonical merge, `part.count` requests with an observed `seen` also include the part detail's `revision`; an older revision or a missing revision on such a merged-item count is stale. The Parts form carries both automatically.
 
+Stock `onHand` includes both storerooms. `mainOnHand` and `secondaryOnHand` are the individual room balances. `available` is Main on-hand less active work reservations. `part.count` records a Main shelf count, and requires `storeroom: "main"` when Secondary has stock. The Parts form supplies it automatically.
+
+Use `GET /api/gasket/stores` for the current transfer balances and the dated transfer history. The following member-session actions use `POST /api/gasket/` with the action name appended:
+
+| Action | Fields | Authority |
+| --- | --- | --- |
+| `transfer.request` | `part`, `sender`, `receiver` (`main` or `secondary`), `quantity` | Lead |
+| `transfer.approve` | `transfer` | Supervisor or owner, different from requester |
+| `transfer.dispatch` | `transfer` | Lead or owner, different from approver |
+| `transfer.receive` | `transfer`, `quantity`, `identity` | Supervisor or owner, different from requester and dispatcher |
+| `transfer.loss` | `transfer`, `quantity`, `identity`, `reason`, `confirmed: true` | Owner, different from requester and dispatcher |
+
+Use the same transfer and identity when retrying an unchanged receipt or loss. The reply returns the original quantity and value with `replayed: true`. Reusing that identity for a different action, quantity or loss reason returns 409.
+
 ### Evidence-backed PM interval changes (AGENT-003)
 
 `interval.limit` (existing register managers: lead/owner) records immutable declarations for a `schedule`, `source` (`oem`, `legal`, `site`), the last `revision` (0 initially), and a source `reference`. Calendar schedules need inclusive integer `minDays`/`maxDays`; counter schedules need positive exact `minUnits`/`maxUnits` in that meter's recorded units. Combined schedules need both. These are human declarations, not verified standards. All three sources are required before an interval proposal; the tightest bound applies. Existing manual `schedule.edit` also enforces recorded bounds.

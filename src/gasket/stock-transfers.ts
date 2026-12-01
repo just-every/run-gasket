@@ -1,5 +1,5 @@
 import type { Bindings } from '../auth.server'
-import { capabilitySql, requireCapability, type Actor, type Capability } from './actor'
+import { can, capabilitySql, requireCapability, type Actor, type Capability } from './actor'
 import { all, commit, guard, insist, newId, now, one, stmt } from './core'
 import { daysBetween, localNow } from './dates'
 import type { Input } from './input'
@@ -14,8 +14,11 @@ type Room = keyof typeof STOREROOMS
 type Step = 'approve' | 'dispatch' | 'receive' | 'loss'
 type TransferStatus = 'requested' | 'approved' | 'in_transit' | 'closed'
 
-export const TRANSFER_CAPABILITY: Record<Step, Capability> = {
+const TRANSFER_CAPABILITY: Record<Step, Capability> = {
   approve: 'transfer.approve', dispatch: 'transfer.send', receive: 'transfer.receive', loss: 'site.manage',
+}
+const NEXT_STEPS: Record<TransferStatus, Step[]> = {
+  requested: ['approve'], approved: ['dispatch'], in_transit: ['receive', 'loss'], closed: [],
 }
 
 type Transfer = {
@@ -55,6 +58,11 @@ function transferAccess(actor: Actor, capability: Capability) {
   insist(!actor.service, 'forbidden', 403)
 }
 
+function separateDuties(transfer: { requested_by: string; events: TransferEvent[]; dispatched?: TransferEvent }, step: Step, member: string) {
+  if (step === 'dispatch') return transfer.events.find(event => event.kind === 'approve')?.actor !== member
+  return transfer.requested_by !== member && transfer.dispatched?.actor !== member
+}
+
 function transferAuthority(env: Bindings, actor: Actor, capability: Capability) {
   const authority = capabilitySql(actor.sessionId, capability)
   return guard(env, 'transfer_authority_changed', authority.sql, ...authority.params)
@@ -86,6 +94,7 @@ export async function advanceTransfer(env: Bindings, actor: Actor, input: Input,
   const row = await one<Transfer & { events: string }>(env, `${TRANSFERS} WHERE t.id = ?`, id)
   insist(row, 'transfer_not_found', 404)
   const transfer = transferState(row)
+  insist(separateDuties(transfer, step, actor.id), 'transfer_independent_actor_required', 403)
   const replay = (event: Pick<TransferEvent, 'kind' | 'quantity_milli' | 'value_cents' | 'reason'>) => {
     insist(event.kind === step && event.quantity_milli === quantity && event.reason === reason, 'transfer_identity_conflict', 409)
     return { id, quantity: fromMilli(quantity), valueCents: event.value_cents, replayed: true }
@@ -117,7 +126,8 @@ export async function advanceTransfer(env: Bindings, actor: Actor, input: Input,
       insist(stock.quantity - sources.reduce((sum, source) => sum + Math.max(0, source.on_hand_milli), 0) >= moved, 'transfer_stock_source_required', 409)
       statements.push(guard(env, 'transfer_stock_reserved', `? - ${RESERVED_OF} >= ?`, stock.quantity, row.part_id, moved))
     }
-    value = portion(Math.max(0, stock.value), moved, stock.quantity)
+    insist(stock.value >= 0, 'transfer_stock_value_unreconciled', 409)
+    value = portion(stock.value, moved, stock.quantity)
     statements.push(guard(env, 'stale', '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_moves WHERE part_id = ?) = ?', row.part_id, stock.seq))
     moveId = newId()
     statements.push(transferMove(env, moveId, row, actor, 'transfer_out', -moved, -value, row.sender_room, at))
@@ -164,6 +174,8 @@ export async function transferReport(env: Bindings, actor: Actor, start: number,
       sender: row.sender_room, receiver: row.receiver_room, requested: fromMilli(row.quantity_milli),
       senderOnHand: fromMilli(row.sender_stock), receiverOnHand: fromMilli(row.receiver_stock),
       requestedAt: row.requested_at, requester: row.requester, status: row.status,
+      allowedSteps: NEXT_STEPS[row.status]
+        .filter(step => !actor.service && can(actor, TRANSFER_CAPABILITY[step]) && separateDuties(row, step, actor.id)),
       ageDays: daysBetween(localNow(actor.zone, row.requested_at).slice(0, 10), actor.today),
       dispatched: fromMilli(row.dispatched?.quantity_milli ?? 0), dispatchedCents: row.dispatched?.value_cents ?? 0,
       received: fromMilli(row.receivedMilli), receivedCents: row.receivedCents,

@@ -8,7 +8,7 @@ import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
 import { AUDIT_INSERT, all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { Input } from './input'
-import { countPart, partDetail } from './parts'
+import { countPart, partDetail, requireMainCountScope } from './parts'
 import { varianceValue } from './valuation'
 import { createSchedule, scheduleFields } from './schedules'
 import { assign, createCorrective } from './work'
@@ -44,11 +44,13 @@ async function basisOf(env: Bindings, kind: Kind, payload: Record<string, string
   }
   if (kind === 'count') {
     const part = await partDetail(env, actor, payload.part)
-    const quantityDelta = toMilli(payload.counted, 'counted', { allowZero: true }) - part.on_hand
+    requireMainCountScope(Input.of(payload), part.on_hand - part.main_on_hand)
+    const quantityDelta = toMilli(payload.counted, 'counted', { allowZero: true }) - part.main_on_hand
     return { part: part.id, partRevision: part.revision, moves: part.seen,
-      number: part.number, unit: part.unit, observed: part.onHand, counted: payload.counted, valueCents: part.valueCents,
+      number: part.number, unit: part.unit, observed: part.mainOnHand, counted: payload.counted, valueCents: part.main_stock_value,
       quantityDelta: fromMilli(quantityDelta), valueDeltaCents: await varianceValue(env, part.id, quantityDelta),
-      movements: part.moves.map((move: Row) => ({ id: move.id, kind: move.kind, quantity: move.quantity, valueCents: move.value_cents, workOrder: move.work_order_id, at: move.at })),
+      movements: part.moves.filter((move: Row) => move.storeroom === 'main')
+        .map((move: Row) => ({ id: move.id, kind: move.kind, quantity: move.quantity, valueCents: move.value_cents, workOrder: move.work_order_id, at: move.at })),
     }
   }
   const asset = await one(env, 'SELECT id, revision FROM gk_assets WHERE id = ?', payload.asset)
@@ -69,7 +71,7 @@ function payloadOf(kind: Kind, input: Input): Record<string, string> {
   const fields: Record<Kind, [string, boolean][]> = {
     schedule: [['asset', true], ['checklist', true], ['title', true], ['everyDays', false], ['meter', false], ['everyUnits', false], ['firstDue', false], ['firstDueMeter', false], ['assignee', false]],
     corrective: [['asset', true], ['title', true], ['description', false], ['due', true], ['assignee', false], ['outcome', false]],
-    count: [['part', true], ['counted', true], ['note', false]],
+    count: [['part', true], ['counted', true], ['note', false], ['storeroom', false]],
     interval: [['schedule', true], ['everyDays', false], ['everyUnits', false], ['from', true], ['to', true], ['peers', true], ['rollbackPlan', true], ['rollbackOf', false], ['outcome', false]],
     merge: [['source', true], ['canonical', true], ['reason', true]],
     reassign: [['workOrder', true], ['assignee', true], ['note', true]],

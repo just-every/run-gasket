@@ -5,7 +5,7 @@ import { all, GasketError, insist, now, one, sha256Hex, stmt } from './core'
 import { Input } from './input'
 import { searchEstate } from './search'
 import { createsWork } from './site'
-import { ON_HAND } from './parts'
+import { MAIN_ON_HAND, ON_HAND } from './parts'
 import { RESERVED } from './reservations'
 import { fromMilli } from './quantity'
 import { workOrder, workOrderDetail } from './work'
@@ -105,10 +105,14 @@ export async function apiEstate(env: Bindings, actor: Actor, path: string, url: 
   const result = await searchEstate(env, actor, selection)
   // Keep a page bounded in database calls, even at the 200-row limit. Full
   // records stay behind their individually authorized detail doors.
-  const balances = kind === 'part' && result.rows.length ? await all(env, `SELECT p.id,p.unit,p.revision,${ON_HAND} AS on_hand,${RESERVED} AS reserved FROM gk_parts p WHERE p.id IN (${result.rows.map(() => '?').join(',')})`, ...result.rows.map(row => row.id)) : []
+  const balances = kind === 'part' && result.rows.length ? await all(env, `SELECT p.id,p.unit,p.revision,${ON_HAND} AS on_hand,${MAIN_ON_HAND} AS main_on_hand,${RESERVED} AS reserved FROM gk_parts p WHERE p.id IN (${result.rows.map(() => '?').join(',')})`, ...result.rows.map(row => row.id)) : []
   const rows = result.rows.map(row => {
     const balance = balances.find(balance => balance.id === row.id)
-    return { ...row, sourceDoor: `/api/gasket/v1/${path}/${row.id}`, ...(balance ? { unit: balance.unit, revision: balance.revision, onHand: fromMilli(balance.on_hand), reserved: fromMilli(balance.reserved), available: fromMilli(balance.on_hand - balance.reserved) } : {}) }
+    return { ...row, sourceDoor: `/api/gasket/v1/${path}/${row.id}`, ...(balance ? {
+      unit: balance.unit, revision: balance.revision, onHand: fromMilli(balance.on_hand),
+      mainOnHand: fromMilli(balance.main_on_hand), secondaryOnHand: fromMilli(balance.on_hand - balance.main_on_hand),
+      reserved: fromMilli(balance.reserved), available: fromMilli(balance.main_on_hand - balance.reserved),
+    } : {}) }
   })
   return { ...result, rows }
 }

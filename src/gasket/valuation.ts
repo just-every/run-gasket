@@ -66,7 +66,7 @@ export const returnInsert = (env: Bindings, id: string, part: string, quantity: 
 export async function varianceValue(env: Bindings, part: string, varianceMilli: number) {
   if (varianceMilli === 0) return 0
   const stock = (await one<{ value: number; qty: number }>(env, `SELECT s.value, s.qty FROM ${STOCK} s`, part))!
-  insist(stock.qty + varianceMilli >= 0, 'count_below_main_storeroom', 409)
+  insist(stock.qty + varianceMilli >= 0, 'count_below_zero', 409)
   if (varianceMilli < 0) return -share(stock.value, -varianceMilli, stock.qty)
   if (stock.qty > 0) return share(stock.value, varianceMilli, stock.qty)
   const last = await one<{ value_cents: number; quantity_milli: number }>(env, "SELECT value_cents, quantity_milli FROM gk_stock_moves WHERE part_id = ? AND kind = 'receive' AND (unit_price_cents IS NOT NULL OR catalog_item_id IS NOT NULL) ORDER BY seq DESC LIMIT 1", part)

@@ -11,6 +11,7 @@ const REFERENCES: Record<string, string[]> = {
   gk_part_merges:['source_id','canonical_id'], gk_part_canonical:['part_id','canonical_id'], gk_part_moves: ['part_id'], gk_part_substitutes: ['part_id','substitute_id'], gk_kit_lines: ['part_id'],
   gk_reservations: ['part_id','requested_part_id'], gk_bom_lines: ['part_id'], gk_bom_alternates: ['part_id','alternate_id'],
   gk_count_lines: ['part_id'], gk_receipt_lines: ['part_id'], gk_replenishment_policies: ['part_id'],
+  gk_stock_transfers: ['part_id'],
   gk_replenishment_policy_revisions: ['part_id'], gk_replenishments: ['part_id'], gk_notices: ['part_id'],
   gk_supplier_items: ['part_id'], gk_part_aliases: ['part_id'], gk_part_photos: ['part_id'],
 }
@@ -32,6 +33,7 @@ async function mergeSnapshot(env: Bindings, input: Input) {
     const select=table==='gk_part_photos' ? 'id,part_id,filename,media_type,sha256,added_by,added_at' : '*'
     dependencies[table]=await all(env, `SELECT ${select} FROM ${table} WHERE ${columns.map(c=>`${c} IN (SELECT value FROM json_each(?))`).join(' OR ')} ORDER BY rowid`,...columns.map(()=>json))
   }
+  dependencies.transferEvents=await all(env, 'SELECT e.* FROM gk_stock_transfer_events e JOIN gk_stock_transfers t ON t.id=e.transfer_id WHERE t.part_id IN (SELECT value FROM json_each(?)) ORDER BY e.seq',json)
   dependencies.quarantines=await all(env, 'SELECT q.* FROM gk_work_return_quarantine q JOIN gk_part_moves m ON m.id=q.return_id WHERE m.part_id IN (SELECT value FROM json_each(?)) ORDER BY q.return_id',json)
   dependencies.catalogImports=await all(env,`SELECT id,supplier_id,digest,filename,applied_by,applied_at,undone_at FROM gk_catalog_imports WHERE EXISTS(SELECT 1 FROM json_each(scope_json,'$.parts') a JOIN json_each(?) b ON a.value=b.value) ORDER BY id`,json)
   dependencies.imports=await all(env, "SELECT * FROM ik_provenance WHERE target_kind='part' AND target_id IN (SELECT value FROM json_each(?)) ORDER BY id", json)

@@ -4,13 +4,13 @@ import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
 import { all, now, one, type Row } from './core'
 import { CURRENT_REPLENISHMENT } from './replenishment-policy'
-import { ON_HAND } from './parts'
+import { MAIN_ON_HAND } from './parts'
 import { RESERVED } from './reservations'
 import { fromMilli } from './quantity'
 
 export async function replenishmentInputs(env: Bindings, day: string) {
   const [policies,parts,documents,receipts,receiptLines,receiptEvents,envelopes,approvals,revocations,uses] = await Promise.all([
-    all(env, `SELECT v.* ${CURRENT_REPLENISHMENT} ORDER BY v.part_id`), all(env, `SELECT p.*,${ON_HAND} AS on_hand,${RESERVED} AS reserved,(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves m WHERE m.part_id=p.id) AS seen FROM gk_parts p WHERE ${UNMERGED}`),
+    all(env, `SELECT v.* ${CURRENT_REPLENISHMENT} ORDER BY v.part_id`), all(env, `SELECT p.*,${MAIN_ON_HAND} AS on_hand,${RESERVED} AS reserved,(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves m WHERE m.part_id=p.id) AS seen FROM gk_parts p WHERE ${UNMERGED}`),
     all(env, 'SELECT * FROM gk_stock_replenishments ORDER BY opened_at,id'), all(env, 'SELECT id,revision_id FROM gk_receipts'), all(env, 'SELECT id,receipt_id,line_index,quantity_milli,quarantine_milli FROM gk_receipt_lines'),
     all(env, 'SELECT id,receipt_line_id,quarantine_delta,kind,quantity_milli FROM gk_receipt_events'), all(env, 'SELECT * FROM gk_replenishment_envelopes'),
     all(env, 'SELECT * FROM gk_replenishment_envelope_approvals'), all(env, 'SELECT * FROM gk_replenishment_envelope_revocations'), all(env, 'SELECT * FROM gk_replenishment_envelope_uses')])

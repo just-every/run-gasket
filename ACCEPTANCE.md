@@ -1193,7 +1193,7 @@ Core · target · **partial**
 2. Inspect source/destination/transit movements and variance cost without a second receipt.
 
 **Evidence.** `src/gasket/stock-transfers.ts`; `src/gasket/stores.ts`; `src/gasket/ui/stores.ts`; `tests/gasket/stock-transfers.mjs` (stockTransferJourney)
-**Gap.** The operational site has Main and Secondary storerooms. Leads request and dispatch, supervisors approve and receive, and owners approve loss write-offs. Stores shows open transfer age, source and destination balances, transit custody and value, and the approved loss. The journey exercises dispatch of ten units, receipt of eight, approval of two lost, and receipt replay without duplicate quantity or value. Gap: Transfers between sites, controlled receipt lots and serials, and storeroom-level physical counts remain outstanding.
+**Gap.** The operational site has Main and Secondary storerooms. Leads request and dispatch, supervisors approve and receive, and owners approve loss write-offs. Only leads can send so the owner remains available for loss approval. The server enforces independent approval and separates senders from receivers even after a role change. Stores shows open transfer age, source and destination balances, transit custody and value, and the approved loss. The journey exercises dispatch of ten units, receipt of eight, approval of two lost, and receipt replay without duplicate quantity or value, including after portable restore. Gap: Transfers between sites, controlled receipt lots and serials, and physical counts in Secondary remain outstanding.
 
 #### PART-007 — Inventory valuation and transaction history
 

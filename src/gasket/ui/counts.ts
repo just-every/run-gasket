@@ -19,7 +19,7 @@ export async function countsCard(env: Bindings, actor: Actor, parts: { id: strin
   const locations = [...new Set(parts.map(part => part.location).filter(Boolean))] as string[]
   const people = await assignable(env)
   const list = counts.length ? h`<ul class="gk-plain-list">${counts.map(count => h`<li><a href="/app/counts/${count.id}">CC-${count.number} ${count.title}</a><span class="gk-sub">${count.counter} · ${count.lines} part${count.lines === 1 ? '' : 's'} · ${count.status === 'open' ? 'to count' : count.waiting ? `${count.waiting} waiting for approval` : 'counted'}</span></li>`)}</ul>` : h`<p class="gk-muted">No cycle counts yet.</p>`
-  const plan = manage && parts.length ? form('count.plan', '/app/counts/{id}', h`${field('Title', 'title')}${select('Shelf location', 'location', locations.map(location => ({ value: location, label: location })), '', { required: false, blank: 'Only the parts ticked below' })}
+  const plan = manage && parts.length ? form('count.plan', '/app/counts/{id}', h`${field('Title', 'title')}${select('Main storeroom shelf location', 'location', locations.map(location => ({ value: location, label: location })), '', { required: false, blank: 'Only the parts ticked below' })}
     <fieldset class="gk-field"><legend>Parts</legend>${parts.map(part => h`<label class="gk-check"><input type="checkbox" name="part" value="${part.id}"> ${part.number} ${part.name}</label>`)}</fieldset>
     ${select('Counter', 'counter', people.map(person => ({ value: person.id, label: person.name })), '', { blank: 'Choose a person' })}`, 'Plan count', { secondary: true }) : ''
   return card('Cycle counts', h`${list}${plan}`, { id: 'counts' })
@@ -31,7 +31,7 @@ export async function countPage(env: Bindings, actor: Actor, id: string, url: UR
   const head = h`<div class="gk-head"><div><p class="gk-eyebrow">CC-${count.number}</p><h1>${count.title}</h1><p class="gk-lede">${count.location ?? 'Chosen parts'} · counted by ${count.counter.name}${count.submittedAt ? ` · submitted ${showInstant(count.submittedAt, actor.zone)}` : ''}</p></div>${tag(count.status === 'open' ? 'To count' : 'Counted')}</div>`
   let body
   if (count.blind) {
-    body = card('Count the shelf', form('count.submit', back, h`${hidden('count', count.id)}<p class="gk-muted">Count what is on the shelf. A shortage needs a reason (lost or damaged), an overage found.</p>
+    body = card('Count the shelf', form('count.submit', back, h`${hidden('count', count.id)}<p class="gk-muted">Count usable stock on the Main storeroom shelf. A shortage needs a reason (lost or damaged), an overage found.</p>
       ${count.lines.map(line => h`<div class="gk-grid">${hidden('line', line.id)}${field(`${line.part.number} ${line.part.name} (${line.part.unit})`, 'counted', { attrs: 'inputmode="decimal"', hint: line.part.location ?? '' })}${select('Reason for a difference', 'reason', Object.entries(REASON).map(([value, label]) => ({ value, label })), '', { required: false, blank: 'No difference' })}${hidden('note', '')}</div>`)}`, 'Submit count'), { id: 'sheet' })
   } else {
     const decide = (line: typeof count.lines[number]) => line.state === 'waiting' && can(actor, 'register.manage') && count.counter.id !== actor.id

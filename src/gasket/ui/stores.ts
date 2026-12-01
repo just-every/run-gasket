@@ -4,7 +4,7 @@ import { can, type Actor } from '../actor'
 import { usd } from '../bad-actors'
 import { newId } from '../core'
 import { showInstant } from '../dates'
-import { STOREROOMS, TRANSFER_CAPABILITY } from '../stock-transfers'
+import { STOREROOMS } from '../stock-transfers'
 import { storesReport } from '../stores'
 import { amount, card, checkbox, field, form, h, hidden, select, table, woNumber } from './html'
 import { page } from './shell'
@@ -23,13 +23,13 @@ function transfersCard(r: Awaited<ReturnType<typeof storesReport>>, actor: Actor
     </div>`, 'Request transfer') : ''
 
   const rows = r.transfers.rows.map(row => {
-    const action = (step: keyof typeof TRANSFER_ACTION, fields: unknown = '') => can(actor, TRANSFER_CAPABILITY[step])
+    const action = (step: keyof typeof TRANSFER_ACTION, fields: unknown = '') => row.allowedSteps.includes(step)
       ? form(`transfer.${step}`, returnTo, h`${hidden('transfer', row.id)}${fields}`, TRANSFER_ACTION[step], { secondary: true }) : ''
     const next = {
       requested: () => action('approve'),
       approved: () => action('dispatch'),
       in_transit: () => h`${action('receive', h`${hidden('identity', newId())}${field('Quantity received', 'quantity', { attrs: 'inputmode="decimal"' })}`)}
-        ${can(actor, TRANSFER_CAPABILITY.loss) ? h`<details><summary>Record missing stock</summary>${action('loss', h`
+        ${row.allowedSteps.includes('loss') ? h`<details><summary>Record missing stock</summary>${action('loss', h`
           ${hidden('identity', newId())}
           ${field('Quantity lost', 'quantity', { attrs: 'inputmode="decimal"' })}${field('Reason for loss', 'reason', { attrs: 'maxlength="300"' })}
           ${checkbox('I approve writing off this stock and its value', 'confirmed')}`)}</details>` : ''}`,

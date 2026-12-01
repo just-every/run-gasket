@@ -16,10 +16,12 @@ import { portion } from './receipt-stock'
 import { issueInsert, receiptValue, returnInsert, stockValue, varianceValue } from './valuation'
 
 export const ON_HAND = '(SELECT COALESCE(SUM(m.quantity_milli), 0) FROM gk_stock_moves m WHERE m.part_id = p.id)'
-const MAIN_ON_HAND = "(SELECT COALESCE(SUM(m.quantity_milli), 0) FROM gk_stock_moves m WHERE m.part_id = p.id AND m.storeroom = 'main')"
+export const MAIN_ON_HAND_OF = "(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ? AND storeroom = 'main')"
+export const MAIN_ON_HAND = MAIN_ON_HAND_OF.replace('?', 'p.id')
 // PART-007: stock value is the sum of movement values (valuation.ts).
 const STOCK_VALUE = '(SELECT COALESCE(SUM(m.value_cents), 0) FROM gk_stock_moves m WHERE m.part_id = p.id)'
-const mainOnHandOf = "(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ? AND storeroom = 'main')"
+const MAIN_STOCK_VALUE = "(SELECT COALESCE(SUM(value_cents), 0) FROM gk_stock_moves WHERE part_id = p.id AND storeroom = 'main')"
+const LATEST_MOVEMENT = '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_moves WHERE part_id = ?)'
 
 export async function createPart(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'register.manage')
@@ -35,7 +37,8 @@ export async function createPart(env: Bindings, actor: Actor, input: Input) {
 
 async function part(env: Bindings, id: string) {
   id = (await canonicalPart(env, id)).id
-  const row = await one(env, `SELECT p.*, ${ON_HAND} AS on_hand, ${MAIN_ON_HAND} AS main_on_hand, ${STOCK_VALUE} AS stock_value FROM gk_parts p WHERE p.id = ?`, id)
+  const row = await one(env, `SELECT p.*, ${ON_HAND} AS on_hand, ${MAIN_ON_HAND} AS main_on_hand, ${STOCK_VALUE} AS stock_value,
+    ${MAIN_STOCK_VALUE} AS main_stock_value, ${LATEST_MOVEMENT.replace('?', 'p.id')} AS seen FROM gk_parts p WHERE p.id = ?`, id)
   insist(row, 'part_not_found', 404)
   return row
 }
@@ -53,7 +56,7 @@ export async function receivePart(env: Bindings, actor: Actor, input: Input) {
 }
 
 /**
- * Records a physical count. The movement posts exactly counted minus on-hand,
+ * Records a Main storeroom count. The movement posts counted minus Main on-hand,
  * and the batch refuses if any movement landed after the count was read
  * (the `seen` sequence the person counted against).
  */
@@ -66,20 +69,28 @@ export async function countPart(env: Bindings, actor: Actor, input: Input, { pro
   const merged=await one(env,'SELECT 1 FROM gk_part_canonical WHERE canonical_id=?',found.id)
   insist(proposal || !input.has('seen') || revision!==null || !merged,'stale',409)
   const counted = toMilli(input.text('counted', { max: 20 }), 'counted', { allowZero: true })
-  const latest = (await one<{ seq: number | null }>(env, 'SELECT MAX(seq) AS seq FROM gk_stock_moves WHERE part_id = ?', found.id))!.seq ?? 0
+  requireMainCountScope(input, found.on_hand - found.main_on_hand)
+  const latest = found.seen
   const seen = input.has('seen') ? input.integer('seen', { min: 0, max: Number.MAX_SAFE_INTEGER })! : latest
   insist(seen === latest, 'stale', 409)
-  const variance = counted - found.on_hand
+  const variance = counted - found.main_on_hand
   const note = input.text('note', { optional: true, max: 300 }) || null
   const value = await varianceValue(env, found.id, variance)
   const id = newId()
   await commit(env, [
     guard(env,'stale','EXISTS(SELECT 1 FROM gk_parts WHERE id=? AND revision=?)',found.id,found.revision),
-    guard(env, 'stale', '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_moves WHERE part_id = ?) = ?', found.id, seen),
+    guard(env, 'stale', `${LATEST_MOVEMENT} = ?`, found.id, seen),
     stmt(env, "INSERT INTO gk_part_moves (id, part_id, kind, quantity_milli, value_cents, counted_milli, note, actor, at) VALUES (?, ?, 'count', ?, ?, ?, ?, ?, ?)", id, found.id, variance, value, counted, note, actor.id, now()),
     ...(also?.(id) ?? []),
-  ], { actor: actor.id, action: 'part.count', subject: found.id, detail: { counted: fromMilli(counted), recorded: fromMilli(found.on_hand), variance: fromMilli(variance), ...(proposal ? { proposal } : {}) } })
-  return { id, variance: fromMilli(variance), onHand: fromMilli(counted) }
+  ], { actor: actor.id, action: 'part.count', subject: found.id, detail: { storeroom: 'main', counted: fromMilli(counted), recorded: fromMilli(found.main_on_hand), variance: fromMilli(variance), ...(proposal ? { proposal } : {}) } })
+  return { id, variance: fromMilli(variance), onHand: fromMilli(found.on_hand + variance), mainOnHand: fromMilli(counted) }
+}
+
+// Older callers may omit the storeroom when the two balances are the same.
+export function requireMainCountScope(input: Input, secondaryOnHand: number) {
+  const room = input.text('storeroom', { optional: true, max: 20 })
+  insist(!room || room === 'main', 'invalid_count_storeroom')
+  insist(room || secondaryOnHand === 0, 'count_storeroom_required', 409)
 }
 
 /** Issue to the actor's own work order: never more than on hand less what is reserved for other work (PART-002). */
@@ -88,8 +99,9 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
   const quantity = toMilli(input.text('quantity', { max: 20 }))
   const source = input.text('receiptLine', { optional: true, max: 100 })
   const identity = input.text('identity', { optional: !source, max: 100 })
-  const seen = (await one(env, 'SELECT COALESCE(MAX(seq),0) AS n FROM gk_stock_moves WHERE part_id=?', found.id))!.n
-  const mainOnHand = (await one<{ n: number }>(env, `SELECT ${mainOnHandOf} AS n`, found.id))!.n
+  const mainOnHand = found.main_on_hand
+  const free = (await one<{ n: number }>(env, `SELECT ${MAIN_ON_HAND_OF} - ${RESERVED_FOR_OTHERS} AS n`, found.id, found.id, workOrder.id))!.n
+  insist(free >= quantity, 'insufficient_stock', 409, { onHand: fromMilli(mainOnHand), free: fromMilli(free) })
   const sources = await stockSources(env, actor, found.id)
   insist(!sources.some(row=>row.reconciliationRequired), 'source_reconciliation_required', 409)
   const selected = sources.find(row => row.id === source)
@@ -103,14 +115,12 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
   } else {
     insist(mainOnHand - sources.reduce((sum,row) => sum + Math.max(0,row.on_hand_milli),0) >= quantity, 'stock_source_required', 409)
   }
-  const free = (await one<{ n: number }>(env, `SELECT ${mainOnHandOf} - ${RESERVED_FOR_OTHERS} AS n`, found.id, found.id, workOrder.id))!.n
-  insist(free >= quantity, 'insufficient_stock', 409, { onHand: fromMilli(found.on_hand), free: fromMilli(free) })
   const id = newId()
   return { id, part: found, quantity, statements: [
-    guard(env, 'insufficient_stock', `${mainOnHandOf} - ${RESERVED_FOR_OTHERS} >= ?`, found.id, found.id, workOrder.id, quantity),
+    guard(env, 'insufficient_stock', `${MAIN_ON_HAND_OF} - ${RESERVED_FOR_OTHERS} >= ?`, found.id, found.id, workOrder.id, quantity),
     ...(source ? [guard(env, 'issue_replayed', 'NOT EXISTS(SELECT 1 FROM gk_controlled_moves WHERE identity=?)', identity),
       guard(env, 'source_stock_unavailable', `${SOURCE_BALANCE} >= ? AND NOT EXISTS(SELECT 1 FROM gk_receipt_trace_holds WHERE receipt_line_id=?)`, source, source, quantity, source)] :
-      [guard(env, 'stale', `${mainOnHandOf} = ? AND (SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?`, found.id, mainOnHand, found.id, seen)]),
+      [guard(env, 'stale', `${LATEST_MOVEMENT} = ?`, found.id, found.seen)]),
     issueInsert(env, id, found.id, quantity, workOrder.id, actor.id, selected ? `Bin ${selected.bin || 'unspecified'}; lot ${selected.lot || 'none'}; serial ${selected.serial || 'none'}; receipt source ${source}` : null),
     ...(source ? [stmt(env, 'INSERT INTO gk_controlled_moves(move_id,receipt_line_id,identity) VALUES (?,?,?)', id, source, identity)] : []),
   ] }
