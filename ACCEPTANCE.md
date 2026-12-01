@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 55 | 67 | 22 | 144 |
+| Core | 55 | 68 | 21 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 55 | 74 | 22 | 151 |
+| Full target | 55 | 75 | 21 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). REQ-008 is judged from the candidate commit `HEAD` (1 December 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1316,7 +1316,7 @@ Core · target · **done** · Cites BASE-OPS-003, BASE-OPS-004, BASE-MAIL-001
 
 #### BUY-007 — Contractor and external repair work
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Leads scope and authorize contractor work with quotes, service terms, qualification/insurance expiry, asset access window and expected costs. Contractors submit evidence, time/materials and invoices against scoped work; an independent supervisor accepts before costs are finalized.
 
@@ -1324,8 +1324,8 @@ Core · target · **missing**
 1. Send a pump rebuild to a contractor with an expiring qualification, receive quote and completion evidence, return incomplete work, then accept and match its invoice.
 2. Inspect scoped access and actual cost in asset history.
 
-**Evidence.** None.
-**Gap.** No external repair lifecycle, contractor qualification, service acceptance or invoice capture.
+**Evidence.** `migrations/core/0115_contractor_repairs.sql`, `src/gasket/contractor-repairs.ts`, `src/gasket/contractor-access.ts`, `tests/gasket/contractor-repairs.mjs` — contractorRepairJourney: a lead approves a supplier quote against expiring qualification and insurance and grants one-job access with distinct rejected and unconfirmed delivery outcomes. Chromium opens the emailed link and submits a repair. An independent supervisor returns incomplete or unmatched submissions, receives corrections after the internal order closes, and posts the matched invoice once to work actuals and asset history. An export and empty restore reconcile every retained repair, submission and invoice field and photo bytes. Temporary grants and session verifiers are excluded from the archive.
+**Gap.** Primary-site web workflow with one approved quote per repair, exact invoice total matching and one-time supplier email access. Full contractor identities, phone invitations and native access remain under ADMIN-004, ADMIN-014 and FIELD-001. Live-provider delivery and broader contractor qualification management remain unproved.
 
 #### BUY-008 — Purchasing visibility and vendor performance
 

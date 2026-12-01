@@ -1,7 +1,7 @@
 // FIELD-006: retained time sources, private rate policy and approved hours.
 import type { Bindings } from '../auth.server'
 import { can, type Actor } from './actor'
-import { all, commit, guard, insist, now, one, type Row } from './core'
+import { all, commit, guard, insist, now, one, stmt } from './core'
 import type { Input } from './input'
 import { duration, entryFlags, entryInsert, LABOR_CATEGORIES, laborCategory, laborInstant, laborMoney, laborWork, managesLabor } from './labor-records'
 
@@ -31,11 +31,26 @@ export async function recordContractorInvoice(env: Bindings, actor: Actor, input
   const work = await laborWork(env,actor,input.text('workOrder',{max:100}))
   const contractor=input.text('contractor',{max:160}), reference=input.text('reference',{max:100}), cents=laborMoney(input)
   insist(cents>0,'invalid_amount')
-  insist(!await one(env,'SELECT 1 FROM gk_contractor_invoices WHERE contractor=? AND reference=?',contractor,reference),'invoice_already_recorded',409)
-  const minutes=input.integer('minutes',{min:0,max:1_000_000})!,note=input.text('note',{max:500})
-  const id=crypto.randomUUID()
-  await commit(env,[guard(env,'invoice_already_recorded','NOT EXISTS(SELECT 1 FROM gk_contractor_invoices WHERE contractor=? AND reference=?)',contractor,reference),env.DB.prepare('INSERT INTO gk_contractor_invoices(id,work_order_id,contractor,reference,minutes,cents,note,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,work.id,contractor,reference,minutes,cents,note,actor.id,now())],{actor:actor.id,action:'labor.invoice',subject:work.id,detail:{invoice:id,contractor,reference}})
-  return {id}
+  const id = crypto.randomUUID()
+  const minutes = input.integer('minutes', { min: 0, max: 1_000_000 })!
+  const note = input.text('note', { max: 500 })
+  await commit(env, [
+    guard(env, 'external_repair_requires_acceptance', 'NOT EXISTS(SELECT 1 FROM gk_contractor_repairs WHERE work_order_id=?)', work.id),
+    ...contractorInvoiceStatements(env, actor, { id, work: work.id, contractor, reference, minutes, cents, note }),
+  ], { actor: actor.id, action: 'labor.invoice', subject: work.id, detail: { invoice: id, contractor, reference } })
+  return { id }
+}
+
+/** Posts one captured invoice to the work actuals ledger in the caller's transaction. */
+export function contractorInvoiceStatements(env: Bindings, actor: Actor, invoice: {
+  id: string; work: string; contractor: string; reference: string; minutes: number; cents: number; note: string
+}) {
+  const { id, work, contractor, reference, minutes, cents, note } = invoice
+  return [
+    guard(env, 'invoice_already_recorded', 'NOT EXISTS(SELECT 1 FROM gk_contractor_invoices WHERE contractor=? AND reference=?)', contractor, reference),
+    stmt(env, 'INSERT INTO gk_contractor_invoices(id,work_order_id,contractor,reference,minutes,cents,note,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?)',
+      id, work, contractor, reference, minutes, cents, note, actor.id, now()),
+  ]
 }
 
 export async function laborView(env: Bindings, actor: Actor, workOrder: string) {

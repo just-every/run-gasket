@@ -1,5 +1,8 @@
 import { billSource } from './supplier-bill-drafts'
 import { supplierBillPage, supplierBillsPage } from './ui/supplier-bill-drafts'
+import { checkContractorLink, contractorPath, contractorSession, enterContractorRepair, submitContractorRepair } from './contractor-access'
+import { maySeeRepairs, repairEvidenceFile } from './contractor-repairs'
+import { contractorEntryPage, contractorFailurePage, contractorPortal } from './ui/contractor-repairs'
 import { printPackPage, printPreviewPage, printSheetPage } from './ui/print-packs'
 import { paperOriginal, printPackPdf } from './print-packs'
 import { printError, printText } from './print-catalog'
@@ -120,6 +123,8 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
   const url = new URL(request.url)
   const scan=url.pathname.match(/^\/scan(?:\/([\w-]+))?$/)
   const publicRequest=url.pathname.match(/^\/request\/([\w-]+)(?:\/received\/([\w-]+))?$/)
+  const contractor = url.pathname.match(/^\/contractor-repairs\/([\w-]+)(?:\/(enter|evidence\/([\w-]+)))?$/)
+  if (contractor) return await contractorResponse(env, request, url, contractor[1], contractor[2], contractor[3])
   const api = url.pathname.startsWith('/api/gasket/')
   if (!scan && !publicRequest && !api && url.pathname !== '/app' && !url.pathname.startsWith('/app/')) return null
   const gateway = url.pathname.match(/^\/api\/gasket\/opcua\/([\w-]+)$/)
@@ -224,12 +229,42 @@ async function boundedInput(request:Request, limit: number) {
   return Input.from(new Request(request.url,{method:request.method,headers:request.headers,body:bytes}))
 }
 
-// Bound streamed bodies before multipart/JSON parsing, including chunked uploads.
-async function requestIntakeInput(request:Request) {
-  const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0
-  if(reader) while(true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8_000_000){await reader.cancel();throw new GasketError('request_too_large',413)}chunks.push(value)}
-  const bytes=new Uint8Array(size);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length}
-  return Input.from(new Request(request.url,{method:request.method,headers:request.headers,body:bytes}))
+async function contractorResponse(env: Bindings, request: Request, url: URL, repair: string, action?: string, evidence?: string) {
+  const enhanced = request.headers.get('accept')?.includes('application/json')
+  const base = contractorPath(repair)
+  const render = async (response: Response | Promise<Response>) => {
+    const original = await response, headers = new Headers(original.headers)
+    // Omit the invitation path and proof while preserving Origin on browser form posts.
+    headers.set('referrer-policy', 'strict-origin')
+    return new Response(request.method === 'HEAD' ? null : original.body, { status: original.status, headers })
+  }
+  try {
+    if (!['GET', 'HEAD', 'POST'].includes(request.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, POST' } })
+    if ((request.headers.get('x-gasket-site') ?? 'primary') !== 'primary') throw new GasketError('contractor_access_denied', 403)
+    const posting = request.method === 'POST'
+    if (posting && (request.headers.get('origin') !== env.AUTH_ORIGIN || evidence)) throw new GasketError('forbidden', 403)
+    if (action === 'enter') {
+      if (!posting) {
+        const proof = url.searchParams.get('proof') ?? ''
+        await checkContractorLink(env, repair, proof)
+        return await render(contractorEntryPage(env, repair, proof))
+      }
+      const input = await boundedInput(request, 8_000_000)
+      const cookie = await enterContractorRepair(env, repair, input.text('proof', { max: 64 }))
+      return new Response(null, { status: 303, headers: { location: base, 'set-cookie': cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } })
+    }
+    const session = await contractorSession(env, request, repair)
+    if (evidence) return await render(repairEvidenceFile(env, evidence, repair))
+    if (!posting) return await render(contractorPortal(env, session.job, url.searchParams.get('saved') === '1' && session.job.state === 'submitted'))
+    const result = await submitContractorRepair(env, session, await boundedInput(request, 8_000_000), request)
+    if (enhanced) return json(result)
+    return new Response(null, { status: 303, headers: { location: `${base}?saved=1`, 'cache-control': 'no-store' } })
+  } catch (error) {
+    const { code, status } = failure(error)
+    const message = describeError(code)
+    return enhanced ? json({ error: code, message }, status) : render(contractorFailurePage(env, status, message,
+      !action && status !== 403 ? h`<p><a href="${base}">Return to the repair</a></p>` : undefined))
+  }
 }
 
 async function apiResponse(env: Bindings, actor: Actor, request: Request, url: URL) {
@@ -251,7 +286,7 @@ async function apiResponse(env: Bindings, actor: Actor, request: Request, url: U
       response.headers.set('idempotency-replayed', String(kept.replayed))
       return response
     }
-    return json(await action(env, actor, await (path === 'request.reply' ? requestIntakeInput(request) : Input.from(request)), request))
+    return json(await action(env, actor, await (path === 'request.reply' ? boundedInput(request, 8_000_000) : Input.from(request)), request))
   }
   if (versioned) {
     const download = path.match(/^(documents|evidence|signature-marks)\/([\w-]+)\/file$/)
@@ -296,7 +331,7 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     const action: typeof actions[string] | undefined = preview ? (bindings, member, input) => preview.run(bindings, member, input) : name && Object.hasOwn(actions, name) ? actions[name] : undefined
     if (!action) throw new GasketError('not_found', 404)
     const enhanced = request.headers.get('accept') === ['application', 'json'].join('/')
-    const input = await (name === 'request.reply' ? requestIntakeInput(request) : Input.from(request))
+    const input = await (name === 'request.reply' ? boundedInput(request, 8_000_000) : Input.from(request))
     const returnTo = safeReturnTo(input.text('returnTo', { optional: true, max: 300 }) || '/app', '/app')
     const id = saveId(input.text('__gk_save', { optional: true, max: 100 }))
     const receipt = `/app/save-receipts/${id}`
@@ -308,10 +343,14 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
         const prior = await readSave(env, actor, id)
         if (prior.action !== name) throw new GasketError('save_already_attempted', 409)
       }
-      const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string } | Response | null
+      const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string; delivery?: string } | Response | null
       if (result instanceof Response) { await finishSave(env, id, 'saved'); return result }
       const destination = returnTo.replace('{id}', encodeURIComponent(result?.id ?? ''))
-      const notice = name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
+      const grantNotice = result?.delivery === 'sent' ? 'Contractor access emailed.' : result?.delivery === 'local'
+        ? 'Local contractor link ready.' : result?.delivery === 'pending'
+        ? 'Email delivery is unconfirmed. Create a replacement link to try again.'
+        : 'Email delivery failed. Create a replacement link to try again.'
+      const notice = name === 'contractor.grant' ? grantNotice : name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
       await finishSave(env, id, 'saved', destination)
       if (enhanced) return json({ saved: true, destination, notice, receipt })
       return redirect(destination, 'notice', notice)
@@ -414,6 +453,7 @@ const pages: Record<string, Page> = {
   nested: (env, actor, url) => nestedPage(env, actor, url),
   automation: (env, actor, url) => automationPage(env, actor, url),
   purchasing: (env, actor, url) => purchasingPage(env, actor, url),
+  contractorEvidence: guarded(maySeeRepairs, (env, _actor, _url, id) => repairEvidenceFile(env, id)),
   supplier: (env, actor, url, id) => supplierPage(env, actor, id, url),
   requisition: (env, actor, url, id) => requisitionPage(env, actor, id, url),
   work: (env, actor, url) => workPage(env, actor, url),

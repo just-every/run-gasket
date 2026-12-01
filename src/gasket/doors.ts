@@ -102,6 +102,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/programs$', 'nested'],
   ['^/app/purchase-orders$', 'purchaseOrders'], ['^/app/purchase-orders/([\\w-]+)$', 'purchaseOrder'], ['^/app/purchase-files/([\\w-]+)$', 'purchaseFile'],
   ['^/app/automation$', 'automation'],
+  ['^/app/contractor-evidence/([\\w-]+)$', 'contractorEvidence'],
   ['^/app/purchasing$', 'purchasing'], ['^/app/suppliers/([\\w-]+)$', 'supplier'], ['^/app/requisitions/([\\w-]+)$', 'requisition'],
   ['^/app$', 'work'], ['^/app/site$', 'site'], ['^/app/access$', 'access'],
   ['^/app/work/([\\w-]+)$', 'workOrder'], ['^/app/evidence/([\\w-]+)$', 'evidence'], ['^/app/signatures/([\\w-]+)$', 'signatureMark'], ['^/app/comment-photos/([\\w-]+)$', 'commentPhoto'], ['^/app/documents/([\\w-]+)$', 'documentFile'], ['^/app/work/([\\w-]+)/pack\\.zip$', 'jobPack'],

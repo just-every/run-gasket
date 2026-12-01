@@ -1,4 +1,6 @@
 import { saveBillDraft } from './supplier-bill-drafts'
+import { grantContractorAccess } from './contractor-access'
+import { approveRepairQuote, reviewRepair } from './contractor-repairs'
 import { issuePrintPack, previewPrintEntry, acceptPrintEntry } from './print-packs'
 import { startConversation, sendMessage, readConversation } from './messages'
 import { saveLanguage, saveIntakeTranslation } from './languages'
@@ -267,6 +269,9 @@ export const actions: Record<string, Handler> = {
   'labor.rate': (env,actor,input) => setLaborRate(env,actor,input),
   'labor.review': (env,actor,input) => reviewLabor(env,actor,input),
   'labor.invoice': (env,actor,input) => recordContractorInvoice(env,actor,input),
+  'contractor.quote': approveRepairQuote,
+  'contractor.grant': grantContractorAccess,
+  'contractor.review': reviewRepair,
   'work.cost_comparison': (env,actor,input) => recordCostComparison(env,actor,input),
   'work.cost_center': (env,actor,input) => setWorkCostCenter(env,actor,input),
   'work.cost': (env, actor, input) => recordWorkCost(env, actor, input),

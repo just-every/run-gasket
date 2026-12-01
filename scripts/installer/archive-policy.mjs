@@ -3,10 +3,11 @@
 // no message delivery or notification automation is activated by restore.
 // Controlled print snapshots, paper originals and durable receipts restore as retained data.
 // Fresh human sessions and current assignment remain mandatory for every paper door.
+// Contractor quotes, submissions and posted invoices restore. Temporary links and session verifiers do not.
 // Owners must rotate the webhook signing key and explicitly resume each rule.
 export default {
   includeTables: ['oa_operators', 'oa_bootstrap', 'oa_external_identities', 'oa_invitation_cancellations', 'oa_auth_settings', 'oa_auth_audit', 'oa_domain_rules', 'oa_logout_events', 'oc_owner_claims', 'oc_idp_grants'],
-  excludeTables: ['rer_dependency_keys', 'rer_dependency_pending', 'rer_dependency_codes', 'gk_offline_devices', 'gk_offline_downloads'],
+  excludeTables: ['rer_dependency_keys', 'rer_dependency_pending', 'rer_dependency_codes', 'gk_offline_devices', 'gk_offline_downloads', 'gk_contractor_repair_grants'],
   secretColumns: { gk_opcua_mappings: ['token_sha256'] },
   product: ['runeditrun', 'foundation'].join('/'),
   requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'SETUP_TOKEN', 'AUTH_ORIGIN', 'MAIL_PROVIDER'],

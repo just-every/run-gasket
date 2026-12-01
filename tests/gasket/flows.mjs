@@ -25,6 +25,7 @@ import { searchJourney, retentionJourney } from './search.mjs'
 import { workPdfJourney } from './work-pdf.mjs'
 import { costingJourney } from './work-costing.mjs'
 import { laborJourney } from './labor-costs.mjs'
+import { contractorRepairJourney } from './contractor-repairs.mjs'
 import { outcomeJourney } from './outcomes.mjs'
 import { vibrationWarningJourney } from './vibration-warnings.mjs'
 import { agentOutcomePolicyJourney } from './agent-outcome-policy.mjs'
@@ -82,6 +83,7 @@ const independent = new Map([
   [opcuaJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [stockTransferJourney, 'inventory-3'],
+  [contractorRepairJourney, 'inventory-3'],
   [conditionalWorkspaceJourney, 'workspace'],
   [fiixImportJourney, 'inventory-1'],
   [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
@@ -123,6 +125,7 @@ const unzip = buffer => {
 }
 
 try {
+  await check('Contractor pump rebuild and matched invoice', contractorRepairJourney)
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Fiix asset CSV move-in', fiixImportJourney)
   await check('PM-005 work-order email alerts', workEmailJourney)

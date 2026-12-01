@@ -1,3 +1,4 @@
+import { contractorQueueCard } from './contractor-repairs'
 // BUY-001 uses the app's existing forms, cards and responsive tables.
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
@@ -51,7 +52,7 @@ export async function purchasingPage(env: Bindings, actor: Actor, url: URL) {
       : ready ? form('requisition.request', '/app/requisitions/{id}', requestFields, 'Submit requisition')
       : h`<p>The owner needs to add an active supplier and cost center before you can request a purchase.</p>`, { id: 'request-purchase' }) : ''
   const centers = card('Cost centers', h`${data.costCenters.length ? table(['Code', 'Name', 'Status'], data.costCenters.map(row => [row.code, row.name, row.active ? 'Active' : 'Inactive']), 'Cost centers', { wrap: [1] }) : h`<p>No cost centers yet.</p>`}${manage ? form('costcenter.save', '/app/purchasing', h`${field('Code', 'code')}${field('Name', 'name')}${checkbox('Active', 'active', true)}<p class="gk-hint">Use an existing code to update its name or active status. Earlier requests keep their link.</p>`, 'Save cost center', { secondary: true }) : ''}`)
-  return page(env, 'Purchasing', actor, h`<div class="gk-head"><div><h1>Purchasing</h1><p><a href="/app/purchase-orders">Quotes and purchase orders</a>${manage ? h` · <a href="/app/supplier-bills">Supplier bills</a>` : ''}</p><p class="gk-lede">Suppliers and maintenance needs awaiting purchasing approval.</p></div></div>${queue}<div class="gk-columns"><div class="gk-col-main">${suppliers}${manage ? card('Add a supplier', supplierForm()) : ''}${centers}</div><div class="gk-col-side">${request}</div></div>`, { url })
+  return page(env, 'Purchasing', actor, h`<div class="gk-head"><div><h1>Purchasing</h1><p><a href="/app/purchase-orders">Quotes and purchase orders</a>${manage ? h` · <a href="/app/supplier-bills">Supplier bills</a>` : ''}</p><p class="gk-lede">Suppliers and maintenance needs awaiting purchasing approval.</p></div></div>${await contractorQueueCard(env, actor)}${queue}<div class="gk-columns"><div class="gk-col-main">${suppliers}${manage ? card('Add a supplier', supplierForm()) : ''}${centers}</div><div class="gk-col-side">${request}</div></div>`, { url })
 }
 
 export async function supplierPage(env: Bindings, actor: Actor, id: string, url: URL) {
