@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 55 | 68 | 21 | 144 |
+| Core | 56 | 67 | 21 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 55 | 75 | 21 | 151 |
+| Full target | 56 | 74 | 21 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). REQ-008 is judged from the candidate commit `HEAD` (1 December 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1127,21 +1127,21 @@ Core · target · **partial**
 1. Receive the same bearing into two sites and three bins, reserve one quantity and scan a bin.
 2. Compare available/on-hand/on-order totals and attempt an unauthorized cross-site read.
 
-**Evidence.** `src/gasket/parts.ts`; `src/gasket/reservations.ts`; `src/gasket/catalogs.ts`; `tests/gasket/flows.mjs`; `tests/gasket/part-catalog.mjs`; `src/gasket/stock-sources.ts`; `src/gasket/ui/labels.ts`; `tests/gasket/receiving.mjs` (receivingJourney: same-part receipt sources across three bins, bin lookup, public-scan isolation and other-site refusal); `tests/gasket/receiving-browser.mjs` (controlledBrowser at 1440 and 390)
-**Gap.** Current-site receipt-source quantities are visible for the same part across named bins, with authenticated bin-name lookup and a private stock-source link from published bin labels. Signed-out scans expose no stock and an unknown site is refused. Gap: Complete bin balances require reservation allocation, per-bin valuation, on-order allocation and count reconciliation, including historical unattributed movements. Additional-site scope remains ADMIN-002 and in-transit quantities remain PART-006; PART-001 remains partial.
+**Evidence.** `src/gasket/parts.ts`; `src/gasket/reservations.ts`; `src/gasket/catalogs.ts`; `tests/gasket/flows.mjs`; `tests/gasket/part-catalog.mjs`; `src/gasket/stock-sources.ts`; `src/gasket/ui/labels.ts`; `tests/gasket/receiving.mjs` (receipt sources and reservation availability across named bins, bin lookup, public-scan isolation and other-site refusal); `tests/gasket/receiving-browser.mjs` (controlledBrowser at 1440 and 390)
+**Gap.** Current-site on-hand and available quantities are visible for the same part across named receipt sources, with authenticated bin-name lookup and a private stock-source link from published bin labels. Signed-out scans expose no stock and an unknown site is refused. Complete bin balances still require per-bin valuation, on-order allocation and count reconciliation, including historical unattributed movements. Additional-site scope remains ADMIN-002 and in-transit quantities remain PART-006.
 
 #### PART-002 — Parts reservations, kits and approved substitution
 
-Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
+Core · target · **done** · Cites BASE-ROLE-001, BASE-INPUT-001
 
 **Requirement.** Planners reserve parts or repair kits to work before dispatch, allocating across bins and approved substitutes. Reservations expire/release on cancellation; competing work cannot reserve the same last unit. Physical issue remains a separate movement. The maintenance rules and calculations are specified in [Maintenance semantics](docs/maintenance-semantics.md#part-002).
 
 **Acceptance.**
-1. Reserve a repair kit to two competing work orders, substitute an approved part and cancel one order.
-2. Inspect exact available stock, released reservation and unchanged physical on-hand until issue.
+1. Reserve a repair kit across two named bins. Read its pick list as the assigned technician and check that competing work cannot claim the same stock.
+2. Substitute an approved part and cancel a reservation. Inspect released and available quantities and verify that physical on-hand changes only through a separate stock movement.
 
-**Evidence.** `tests/gasket/flows.mjs` — "PART-002 parts reservations, kits and approved substitution"
-**Gap.** A public-door journey allocating reservations across multiple stock bins is missing. The cited journeys show same-site reservations, substitution, competing stock refusal and release.
+**Evidence.** `tests/gasket/flows.mjs` — "PART-002 parts reservations, kits and approved substitution"; `tests/gasket/receiving.mjs` — binReservationsJourney: planner reserves a kit from two named bins in the work form, the assigned technician sees exact picks, competing reservations and issues are refused, and canceling restores bin availability while on-hand stays unchanged.
+**Gap.** None.
 
 #### PART-003 — Controlled issues, returns and traceability
 
