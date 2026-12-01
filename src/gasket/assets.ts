@@ -12,6 +12,7 @@ import { thread } from './comments'
 import { hierarchyOf, placement } from './hierarchy'
 import type { Input } from './input'
 import { DEFAULT_FEED_WINDOW_HOURS, FEED_WINDOW_HOURS, meterView } from './meters'
+import { opcuaView } from './opcua'
 import { DECLARED_STATE, stateConflicts, stateHistory } from './states'
 import { disposalStatements, lifecycleOf } from './lifecycle'
 import { documentsOf } from './documents'
@@ -139,7 +140,8 @@ export async function assetDetail(env: Bindings, actor: Actor, id: string) {
   const asset = await one(env, `SELECT a.*, ${CRITICALITY_LABEL}, ${ASSET_STATUS} AS status FROM gk_assets a WHERE a.id = ?`, id)
   insist(asset, 'asset_not_found', 404)
   const meters = await Promise.all((await all(env, 'SELECT m.id, m.name, m.unit, m.kind, m.feed_window_hours, m.revision FROM gk_meters m WHERE m.asset_id = ? ORDER BY m.name', id))
-    .map(async meter => ({ ...meter, ...await meterView(env, actor, meter.id) })))
+    .map(async meter => ({ ...meter, ...await meterView(env, actor, meter.id),
+      ...(meter.kind === 'gauge' ? { opcua: await opcuaView(env, actor, meter.id, !!asset.retired_at) } : {}) })))
   const versions = await all(env, 'SELECT revision, value_json, changed_by, changed_at FROM gk_asset_versions WHERE asset_id = ? ORDER BY revision DESC', id)
   const sightings = await all(env, 'SELECT outcome, seen_location, note, recorded_by, recorded_at FROM gk_sightings WHERE asset_id = ? ORDER BY recorded_at DESC', id)
   const schedules = await all(env, 'SELECT id, title, every_days, every_units, meter_id, next_due_date, next_due_meter, active FROM gk_schedules WHERE asset_id = ? ORDER BY title', id)

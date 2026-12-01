@@ -93,6 +93,7 @@ import { badActorsCsv } from './bad-actors'
 import { templatesPage } from './ui/templates'
 import { accessPage, auditPage, morePage, sitePage, languagePage } from './ui/settings'
 import { workOrderPage, workPage } from './ui/work'
+import { receiveOpcua } from './opcua'
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
 
@@ -112,6 +113,19 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
   const publicRequest=url.pathname.match(/^\/request\/([\w-]+)(?:\/received\/([\w-]+))?$/)
   const api = url.pathname.startsWith('/api/gasket/')
   if (!scan && !publicRequest && !api && url.pathname !== '/app' && !url.pathname.startsWith('/app/')) return null
+  const gateway = url.pathname.match(/^\/api\/gasket\/opcua\/([\w-]+)$/)
+  if (gateway) {
+    if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } })
+    try {
+      return json(await receiveOpcua(env, gateway[1], request.headers.get('authorization'), () => {
+        if (!request.headers.get('content-type')?.startsWith('application/json')) throw new GasketError('unsupported_content_type', 415)
+        return boundedInput(request, 4096)
+      }))
+    } catch (error) {
+      const { code, status } = failure(error)
+      return json({ error: code }, status)
+    }
+  }
   if (request.method === 'POST' && request.headers.get('origin') !== env.AUTH_ORIGIN) return api ? json({ error: 'invalid_origin' }, 403) : new Response('Forbidden', { status: 403 })
   if (!['GET', 'HEAD', 'POST'].includes(request.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, POST' } })
   let actor: Actor | null = null
@@ -131,7 +145,7 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
       const [,id,key]=publicRequest
       if(request.method==='POST') {
         if(key) throw new GasketError('not_found',404)
-        const input = await requestIntakeInput(request)
+        const input = await boundedInput(request, 8_000_000)
         try {
           const result=await submitRequest(env,actor,id,input,request)
           if(request.headers.get('accept')?.includes(['application', 'json'].join('/'))) return json(result)
@@ -194,9 +208,9 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
 }
 
 // Bound streamed bodies before multipart/JSON parsing, including chunked uploads.
-async function requestIntakeInput(request:Request) {
+async function boundedInput(request:Request, limit: number) {
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0
-  if(reader) while(true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8_000_000){await reader.cancel();throw new GasketError('request_too_large',413)}chunks.push(value)}
+  if(reader) while(true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new GasketError('request_too_large',413)}chunks.push(value)}
   const bytes=new Uint8Array(size);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length}
   return Input.from(new Request(request.url,{method:request.method,headers:request.headers,body:bytes}))
 }

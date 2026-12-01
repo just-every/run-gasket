@@ -1,4 +1,5 @@
 import { printPacksJourney } from './print-packs.mjs'
+import { opcuaJourney } from './opcua.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
@@ -61,7 +62,7 @@ const independent = new Map([
   [requiredMigrationJourney,'inventory-1'],
   [safetyJourney,'inventory-3'],
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
-  [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
+  [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'], [opcuaJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
   [outcomeJourney, 'reports'], [agentOutcomePolicyJourney, 'workspace'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
@@ -2553,6 +2554,7 @@ try {
   await check('PM-008 scheduler controls and retained execution evidence', automationJourney)
   await check('PM-008 interrupted PM recovery', pmInterruptionJourney)
   await check('INT-002 signed events and durable connector delivery', connectorJourney)
+  await check('INT-010 trusted OPC UA temperature feed and buffered replay', opcuaJourney)
 
   await check('BUY-001 vendor records and maintenance requisitions', async () => {
     await purchasingJourney(h, cookie, { ...ids, asset: ids.compressor, work: ids.pm })

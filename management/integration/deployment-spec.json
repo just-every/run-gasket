@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_opcua_gateway.sql",
+      "sha256": "c7a603b127140f2ac834da973827aed42d3d985ea9459d80040a1ad7ac8353d1",
+      "sql": "CREATE TABLE gk_opcua_mappings (\n  id TEXT PRIMARY KEY,\n  meter_id TEXT NOT NULL UNIQUE REFERENCES gk_meters(id),\n  node_id TEXT NOT NULL,\n  certificate_sha256 TEXT NOT NULL,\n  token_sha256 TEXT NOT NULL,\n  stale_after_seconds INTEGER NOT NULL CHECK (stale_after_seconds BETWEEN 5 AND 86400),\n  configured_by TEXT NOT NULL REFERENCES gk_members(id),\n  last_observed_at INTEGER,\n  last_source_at INTEGER,\n  last_value TEXT,\n  last_quality TEXT CHECK (last_quality IN ('good', 'suspect', 'stale')),\n  disconnected INTEGER NOT NULL DEFAULT 0 CHECK (disconnected IN (0, 1))\n);\n\nALTER TABLE gk_readings ADD COLUMN source_at INTEGER;\nALTER TABLE gk_readings ADD COLUMN source_status INTEGER;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

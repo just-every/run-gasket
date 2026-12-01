@@ -8,6 +8,7 @@ Gasket is free, open source maintenance management (CMMS) for US maintenance tea
 - [ACCEPTANCE.md](ACCEPTANCE.md): the test that proves each clause.
 - [API.md](API.md): the JSON API people's screens and agents share.
 - [IMPORT.md](IMPORT.md): moving in from MaintainX.
+- [OPC UA temperature gateway](docs/opcua-gateway.md): connect a read-only temperature tag to an asset meter and PM threshold.
 - Source code: [just-every/run-gasket](https://github.com/just-every/run-gasket).
 - Website: [run-gasket.com](https://run-gasket.com).
 

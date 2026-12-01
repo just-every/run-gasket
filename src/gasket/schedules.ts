@@ -132,9 +132,11 @@ export async function generateDue(env: Bindings, actor: Actor) {
 }
 
 /** PM-002: every reading a door keeps evaluates the schedules on its meter at once, whoever sent it. */
-export async function evaluateMeter(env: Bindings, actor: Actor, meterId: string) {
+export async function evaluateMeter(env: Bindings, actor: Actor, meterId: string, sourceReading?: string) {
   const schedules = await all(env, `${DUE_SCHEDULES} AND s.meter_id = ?`, meterId)
-  const result = await runJob(env, 'pm', 'reading', { day: actor.today, meter: meterId, state: await meterState(env, meterId), schedules }, () => issueDue(env, actor, schedules, 'workorder.trigger'))
+  if (sourceReading && !schedules.length) return []
+  const evidence = sourceReading ? { sourceReading } : { state: await meterState(env, meterId) }
+  const result = await runJob(env, 'pm', 'reading', { day: actor.today, meter: meterId, ...evidence, schedules }, () => issueDue(env, actor, schedules, 'workorder.trigger'))
   return result.output?.created ?? []
 }
 

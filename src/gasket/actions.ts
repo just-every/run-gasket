@@ -5,6 +5,7 @@ import { saveResourceGrant } from './resource-authority'
 import { issuePrivateManualLink } from './private-file-links'
 import { eraseRecord } from './record-erasure'
 import { createSite, updateSite, setSiteMembership } from './site-access'
+import { configureOpcua, removeOpcua } from './opcua'
 import { eraseQualification } from './qualification-erasure'
 import { saveReportSchedule } from './report-schedules'
 import { createServiceCredential, revokeServiceCredential } from './service-auth'
@@ -170,6 +171,8 @@ export const actions: Record<string, Handler> = {
   'meter.feed': async (env, actor, input) => { const kept = await feedReading(env, actor, input); return { ...kept, created: await evaluateMeter(env, actor, kept.meter) } },
   'meter.adjust': (env, actor, input) => adjustMeter(env, actor, input),
   'meter.window': (env, actor, input) => setFeedWindow(env, actor, input),
+  'opcua.map': configureOpcua,
+  'opcua.remove': removeOpcua,
   'code.set': (env, actor, input) => setCode(env, actor, input),
   'code.move': (env, actor, input) => moveCode(env, actor, input),
   'code.retire': (env, actor, input) => retireCode(env, actor, input),
