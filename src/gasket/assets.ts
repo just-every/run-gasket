@@ -1,4 +1,4 @@
-import { customStatements, customValues } from './custom-fields'
+import { customFieldFilter, customFieldMatch, customStatements, customValues } from './custom-fields'
 // Clause 2: the asset register. Edits write the previous identity to
 // gk_asset_versions; retiring keeps every record. Sightings reconcile the
 // register against what is physically on the floor.
@@ -125,12 +125,12 @@ export async function recordSighting(env: Bindings, actor: Actor, input: Input) 
 }
 
 export async function assetList(env: Bindings, _actor: Actor, url?: URL) {
-  const filter = url?.searchParams.get('field'), value = url?.searchParams.get('value')
-  const selected = filter && value ? new Set((await all(env, "SELECT v.entity_id FROM gk_custom_values v JOIN gk_custom_fields f ON f.id=v.field_id WHERE v.entity_type='asset' AND v.field_id=? AND f.retired=0 AND (CAST(json_extract(v.value,'$') AS TEXT)=? OR (json_type(v.value)='array' AND EXISTS(SELECT 1 FROM json_each(v.value) j WHERE CAST(j.value AS TEXT)=?)))", filter, value, value)).map(v=>v.entity_id)) : null
-  const rows = (await all(env, `SELECT a.id, a.tag, a.name, a.serial, a.model, a.location, a.custodian, a.category, a.criticality, ${CRITICALITY_LABEL}, a.origin, ${ASSET_STATUS} AS status, a.level, a.parent_id, (SELECT p.tag FROM gk_assets p WHERE p.id = a.parent_id) AS parent_tag,
+  const { field, value } = customFieldFilter(url?.searchParams)
+  const filter = field && value ? customFieldMatch("'asset'", 'a.id', 'a.category', field, value) : null
+  const rows = await all(env, `SELECT a.id, a.tag, a.name, a.serial, a.model, a.location, a.custodian, a.category, a.criticality, ${CRITICALITY_LABEL}, a.origin, ${ASSET_STATUS} AS status, a.level, a.parent_id, (SELECT p.tag FROM gk_assets p WHERE p.id = a.parent_id) AS parent_tag,
     (SELECT s.outcome || '|' || s.recorded_at FROM gk_sightings s WHERE s.asset_id = a.id ORDER BY s.recorded_at DESC LIMIT 1) AS last_sighting,
     (SELECT MIN(w.due_date) FROM gk_work_orders w WHERE w.asset_id = a.id AND w.status NOT IN ('closed', 'cancelled')) AS next_due
-    FROM gk_assets a ORDER BY a.retired_at IS NOT NULL, a.tag`)).filter(row=>!selected || selected.has(row.id))
+    FROM gk_assets a ${filter ? 'WHERE ' + filter.sql : ''} ORDER BY a.retired_at IS NOT NULL, a.tag`, ...(filter?.bindings ?? []))
   // Where a declared state disagrees with open downtime or a feed counter, the register says so.
   const declared = new Set((await all(env, 'SELECT DISTINCT asset_id FROM gk_asset_states')).map(row => row.asset_id))
   return await Promise.all(rows.map(async row => ({ ...row, conflicts: declared.has(row.id) ? (await stateConflicts(env, { id: row.id, retired_at: row.status === 'retired' ? 1 : null }, await stateHistory(env, row.id))).length : 0 })))

@@ -1,35 +1,51 @@
-# Foundation setup adapter
+# Adapt and install Gasket
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
+## Adapt Gasket to a business
 
-```text
-/app/import
-```
+Launch as the owner with [`rer dev`](README.md#run-it-locally). Work in a fresh
+local checkout when trying an example. The sample values and click path for a
+40-person landscaping company are in
+[Fernleaf Field Services](examples/fernleaf-field-services/).
 
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
+| Change | Where to make it | What to check |
+| --- | --- | --- |
+| Installed name and accent | Edit `src/branding.json` before `rer dev`, or supply `APP_NAME` and `PRIMARY_COLOR` to explicit first-time `rer setup`. Use a six-digit hex colour. | Check the Lobby at `/`, `/signin`, the signed-in workspace and any request form. The app uses the existing mark in `public/brand/mark.svg`. |
+| Customer request wording | Under the sidebar’s **Request portals** (`/app/request-portals`), name the portal for the task a customer is there to do. Each portal can have its own question labels under **Site request fields**. | Check the heading, location label and any extra questions using the published request link. A public form requires explicit consent and a published target. |
+| Asset information | Under the sidebar’s **Custom fields** (`/app/settings/fields`), define an asset field and choose its type and scope. Values are saved on ordinary asset creation or editing. | In **Assets**, use **Filter custom fields** and select the field. Leave **Value** blank to display a column for every asset, or enter an exact value to filter it. For multiple choices, enter one option. For a yes-or-no field, enter **Yes** or **No**. **Download register CSV** carries the filter and includes field columns. |
+| Overdue reminders and escalation | Under the sidebar’s **Notices** (`/app/notices#rule`), approve a **Chase rule** revision as an owner or maintenance lead. | Check the saved revision and wording on Notices. The rule uses calendar days at the site's time zone and creates in-app notices during scheduled processing. |
 
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+Set the site label and time zone under the sidebar’s **Site** (`/app/site`).
+The site label is stored with operational settings, separately from the
+installation name. The installed app address is `RER_READY`. The `RER_SITE`
+address is the separate Gasket product website, whose homepage content lives
+under `src/site/`.
 
-First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
-Inside the checkout, the bare `rer setup` does the same. The public
-command's flags, effects, state handling and exits are defined in
-`SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
-onboarding package supplies the shared lifecycle used by the command adapter.
-It is not a separate first-party setup command.
+For JSON automation, use the signed-in JSON doors in [API.md](API.md).
+`customfield.save` returns the field ID used by `asset.create` and
+`GET /api/gasket/search?kind=asset`. Provide the latter with `field` and
+`value` query parameters for exact matches. `chase.rule` approves a
+revision and `GET /api/gasket/chase-rule` reads the effective policy.
+Use the app screens or authenticated API for these changes so validation,
+access control and history apply.
+
+## Owner setup and data move-in
+
+Follow [Run it locally](RUN-LOCALLY.md) to install with the owner's mailbox.
+Inside the checkout, `rer setup` runs the declared Gasket setup lifecycle.
+[Seed command contract](SEED-COMMAND-CONTRACT.md) describes the flags, effects
+and exit codes.
+
+For a spreadsheet or supported CMMS export, open `/app/import` as the
+destination owner, preview the plan, then approve the exact plan and reconcile
+the result. See [Move in from MaintainX](IMPORT.md) for supported exports and
+[Gasket register downloads](IMPORT.md#gasket-register-downloads) for CSV
+transfer limits.
+Installation archives use `rer import` and the [local recovery
+procedure](RUN-LOCALLY.md#back-up-and-restore-this-installation).
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+These files define Gasket’s setup.
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -39,9 +55,10 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
+The manifest declares the application name and colour, owner email,
+managed secrets, mail and optional identity-provider inputs. The local CLI
+requires the owner email and accepts it at the prompt or through
+`--owner-email`. Managed secrets
 are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.
 Keep setup defaults factual and do not infer owner identity or credentials.
@@ -73,8 +90,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The declared portability policy verifies archives and restores them
+atomically into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.

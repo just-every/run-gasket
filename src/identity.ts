@@ -7,7 +7,7 @@ import site from '../deploy-site.json'
 export const identity: EditionIdentity = {
   product: branding.name,
   deployment: branding.name,
-  purpose: '{deployment} keeps this plant\'s equipment in service: the asset register, preventive schedules, work orders, inspections, parts and downtime history.',
+  purpose: '{deployment} keeps this site\'s equipment in service: the asset register, preventive schedules, work orders, inspections, parts and downtime history.',
   tagline: 'Gasket turns operator requests, PM schedules and sensor readings into work with parts and people. 100% free, open source alternative to MaintainX, UpKeep and Fiix.',
   signInPath: '/signin',
   // The run site `rer deploy --site` publishes (deploy-site.json).

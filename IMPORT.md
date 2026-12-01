@@ -23,7 +23,7 @@ From **Reporting → Export Data**, export as **CSV (Excel)** with all columns:
 | `Name`, `Location`, `Serial Number`, `Types` (first) | Name, location, serial, category | A row without a name or location is rejected. |
 | `Teams Assigned to` (first team) | Custodian | Listed as a gap: change it to the responsible person. |
 | `Criticality` | Criticality level | The active level whose key, label or import name (under Codes) equals it, ignoring case; blank is Normal; anything else is rejected. |
-| `Parent`, `Description`, `Manufacturer`/`Model`/`Year` | Notes | Gasket has no hierarchy; the parent is kept as a note and listed for attention. |
+| `Parent`, `Description`, `Manufacturer`/`Model`/`Year` | Notes | The parent is kept as a note and listed for attention so a lead can recreate the relationship in Gasket. |
 | `Status` Offline | — | Listed for attention: record downtime in Gasket if it is still down. |
 | Part `Part Numbers` (first, else `MX-` + `ID`), `Name`, `Location` | Part | Unit is `each` (MaintainX has no unit column). |
 | `Quantity`, `Minimum Quantity` | Opening stock movement, minimum | Up to three decimal places; anything else is rejected. |
@@ -46,7 +46,7 @@ The journal lists every move-in. **Undo** removes everything that move-in create
 
 ## Not carried
 
-Asset hierarchy, teams, vendors, depreciation, attachments, custom fields, procedures, PM schedules, open work orders, procedure answers, time entries and IoT meter summaries. Write checklists and schedules in Gasket, count the shelves after moving in, and keep MaintainX read-only until a lead has run one full preventive cycle in Gasket.
+Asset hierarchy, teams, vendors, depreciation, attachments, procedures, PM schedules, open work orders, procedure answers, time entries and IoT meter summaries. For assets, the preview maps custom columns to existing Gasket fields by unique exact label or by explicit selection. Unmapped custom columns are kept only in the retained source file. Write checklists and schedules in Gasket, count the shelves after moving in, and keep MaintainX read-only until a lead has run one full preventive cycle in Gasket.
 
 ## Fiix asset register
 
@@ -95,3 +95,19 @@ The preview lists unresolved links and rejected rows before you apply. Use **Sou
 The preview rejects unresolved or invalid parents, unresolved file IDs, unsupported work statuses, and PMs with meter triggers, multiple weekdays, end dates or inactive periods. A fixed month or year schedule can use one day of the month. Imported schedules use Gasket’s site calendar and lead time. Source alert times, lead time, and other columns without a native mapping stay in the journal. API extraction, attachment binaries, and the other UpKeep record classes are outside this file import.
 
 UpKeep publishes the source field names for these exports. [Assets](https://help.onupkeep.com/en/articles/4723801-how-to-import-or-update-assets) · [Work order export](https://help.onupkeep.com/en/articles/9736598-how-to-export-work-orders) · [Work history fields](https://help.onupkeep.com/en/articles/1746947-how-to-import-or-update-work-orders-and-work-order-history) · [PM schedules](https://help.onupkeep.com/en/articles/10128490-how-to-import-or-update-preventive-maintenance)
+
+## Gasket register downloads
+
+**Download register CSV** provides a current report with the selected rows,
+ID, tag, name, category and custom field values. The spreadsheet importer
+requires a **Source ID** column and an asset location, a part unit or an
+authenticated location portal, depending on the template. It creates new
+native IDs. To move current values into a template, define the active custom
+fields in the destination and map their columns in the preview. Unit or archive
+suffixes are part of the report headers. Clear em dashes used for missing
+values and review any leading apostrophes added for spreadsheet safety.
+
+CSV omits field definitions, value history and the other maintenance records
+and attachments that belong to an installation. Archived values stay in the
+report and the installation archive. Use [local backup and restore](RUN-LOCALLY.md#back-up-and-restore-this-installation)
+to preserve domain record IDs, definitions, history and attachments together.

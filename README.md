@@ -18,103 +18,58 @@ MIT licensed. Built on [Run Edit Run](https://runeditrun.com) Base.
 
 ## Run it locally
 
-Two lines, the same as [run-gasket.com/run](https://run-gasket.com/run). Install `rer` (it brings its own Node when you have no Node 22 or later and changes no shell settings; if its last line puts `rer` on your PATH, run that line first):
+From an existing Gasket checkout, install the RER launcher if it is missing.
+With Node 22 or later, install the launcher through npm.
 
 ```sh
-curl -fsSL https://runeditrun.com/install.sh | sh
+npx -y @runeditrun/rer cli install
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Then start Gasket: `rer` clones it, installs everything, makes you the owner and prints a link that opens Gasket signed in.
+Without Node, use `curl -fsSL https://runeditrun.com/install.sh | sh` and
+make the same PATH update. Start Gasket from the checkout root.
 
 ```sh
-rer dev just-every/run-gasket
-```
-
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-gasket` does both steps in one line. To start it again later, run `cd run-gasket && rer dev`.
-This edition is runnable after composition. From the composed edition's
-checkout root, `rer dev` alone launches it for review: it installs pinned
-dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run the
-verbs yourself:
-
-```sh
-rer install
-rer setup --owner-email you@example.com
 rer dev
 ```
 
-Commands that run project work select the exact Node version declared by the
-project. They use an exact matching installed runtime or a checksum-verified
-copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
-supported platforms, the runner retrieves the official Node release and checks
-its SHA-256 against `SHASUMS256.txt`. It does not change global Node installations.
-Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
-or acquisition fails, the command reports a repair invocation in this form:
-`npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
-Help, check, describe, doctor and stop do not select or acquire Node.
+This checkout is ready to run. `rer dev` installs locked dependencies, prepares
+a local owner on first launch, and starts the app. Open the private `RER_OPEN`
+link on the computer running the app. If `/setup` opens, confirm the owner
+account and choose **Finish setup**. `RER_READY` identifies the app and `RER_SITE` identifies the
+separate Gasket product site. Local development sends no external email.
 
-After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
-Open that URL on this computer: the app opens signed in as the owner and
-finishes first-run setup at `/setup`. Treat the line as a credential.
-`dev --as PERSONA` starts as a persona or signed out; legacy `dev --login`
-uses the same automatic sign-in. Until first-run
-completion is stored durably, app routes send the signed-in owner to `/setup`;
-signed-out visitors sign in and return there. Once complete, `/setup` opens the
-app or settings. Local mail is suppressed; no external email is sent.
+To clone and start Gasket in one step from outside a checkout, use
+`rer dev just-every/run-gasket`. To reopen an existing instance, run `rer dev`
+from its checkout root. Stop it with `rer dev --stop` before running checks.
 
-The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
-integers from 1 through 65535 and must be free; a busy requested port fails
-instead of silently moving. Only `127.0.0.1`, `localhost` and `::1` are allowed.
-Dev applies the selected host and port to both the listener and runtime bindings;
-readiness is bounded and failure stops the owned processes.
+The project pins Node 22.20.0 and pnpm 10.12.4. If automatic downloads fail,
+the [runtime download fallback](RUN-LOCALLY.md#when-runtime-downloads-fail)
+shows how to retry with the same versions. If setup fails just after the owner
+is claimed in a Linux container, see the [process cleanup workaround](RUN-LOCALLY.md#when-local-setup-cannot-stop-its-temporary-processes).
+[Run it locally](RUN-LOCALLY.md) also covers owners, ports, sign-in, storage and
+backups.
 
-Missing non-interactive setup answers exit 3 and name the manifest fields.
-Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
-private inputs and never go in command arguments. A setup rerun with the saved
-owner and origin preserves existing owner/data and exact private settings.
-Conflicting saved identity or origin reports an actionable recovery path.
-Review reset's exact removal inventory before confirmation; export domain data
-first if it should be restored, and import only into an empty destination.
+## Verify changes
 
-Queue waits report immediately with a reason and numeric one-based position,
-then refresh about every 15 seconds while waiting. Package mode has no queue status command; a waiting command reports its live position.
+Run `rer verify` for the full local suite. For the foundation checks, run
+`GASKET_VERIFY_SHARD=foundation rer verify`. See
+[Verify workflow](VERIFY-WORKFLOW.md) for the suite and how to run focused
+product tests.
 
-Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. No external email is sent. `dev` serves
-live editing with HMR and stays in the foreground on its first invocation; a
-compatible repeated invocation reuses the server and exits. Stop `dev` with
-`rer dev --stop` or Ctrl-C, and stop `preview` with
-`rer preview --stop` before build or verification.
+## Adapt it to a business
 
-```sh
-rer verify
-rer reset --yes
-rer export --output exports/installation.rer
-rer import --input exports/installation.rer --yes
-rer deploy
-rer describe
-```
+Start with [Gasket's adaptation guide](ONBOARDING.md#adapt-gasket-to-a-business)
+for the installed brand, custom register fields, customer request wording and
+workflow settings. [Fernleaf Field Services](examples/fernleaf-field-services/)
+is a complete local example for a Portland landscaping company.
 
-`verify` ends by loading each public page of the production build in Chromium to
-prove its sections hydrate as separate units (`src/base/hydration/README.md`); run
-`pnpm exec playwright install chromium` once on a new machine.
+## Gasket and its foundation
 
-Reset is destructive local cleanup. Import requires an empty destination and
-explicit confirmation. Use `rer describe` to inspect the
-checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
-pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
-remote-transfer support.
-
-## Foundation scope
-
-This is a technical foundation, not a finished product. It includes Hono,
-TanStack Start, Vite, React, Cloudflare, D1 and real owner/operator
-authentication, with no precreated owner, product domain or background jobs.
-The edition owns its complete product experience and may change its source,
-schema, UI, framework, infrastructure and integration method.
+Gasket is the maintenance edition of Run Edit Run Base. It includes the
+maintenance workspace and its API, owner/operator authentication, D1 storage,
+and a scheduled Worker. [The product contract](CONTRACT.md) describes feature
+coverage and outstanding work.
 
 Private HTTP routes and Start functions must authorize native sessions inside
 every server function, including direct transport calls. Route guards alone are
@@ -127,7 +82,7 @@ The edition has two homepages. An installed instance's `/` is the Lobby, served
 by `src/server.ts` from `src/base/lobby.ts` with `GET /setup/state`: Sign in, or
 Finish setup until the owner confirms first-run setup. `src/identity.ts` holds
 its edition identity (the name from `src/branding.json`, its purpose, tagline,
-sign-in route and run site origin). The run site (`src/site/pages.ts`, every Run
+sign-in route and run site origin). The run site (`src/site/pages.tsx`, every Run
 page string in `src/site/run.json`, the domain in `deploy-site.json`) is a small
 homepage whose action is Run <name>, `/run` and a not-found page:
 `rer build --site` writes it to `dist/site`, `rer dev` serves it as `RER_SITE`,

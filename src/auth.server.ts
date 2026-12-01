@@ -8,9 +8,9 @@ import { themeFrame } from './base/theme-frame'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { localDevelopment, operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
+import { installationThemePath } from './installation-theme'
 
-// The edition's declared theme (public/rer-theme.css), as Base frames link it.
-const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
+const theme = { href: installationThemePath, productName: branding.name, accentColor: branding.primaryColor }
 
 export interface Bindings {
  DB: D1Database
