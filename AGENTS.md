@@ -5,7 +5,7 @@ Lander-Regenerate: node scripts/edition-authoring/cli.mjs lock
 
 ## Launch for review
 
-For a review launch of an existing checkout, use this command from its root:
+Launch an existing checkout for review from its root.
 
 ```sh
 rer dev
@@ -67,8 +67,9 @@ the server and exit. Stop before build or verification.
 owner-account deploy applies declared D1 migrations and checks health. Local
 validation does not establish provider acceptance or remote health.
 
-Read `ONBOARDING.md` before changing the edition-owned answer manifest, branding
-or installer adapter. Keep `rer-setup.json` as the single setup manifest and
+Read [the Gasket adaptation guide](ONBOARDING.md#adapt-gasket-to-a-business)
+for the maintained branding, field and workflow settings. Read the rest of
+`ONBOARDING.md` before changing the setup manifest or installer adapter. Keep `rer-setup.json` as the single setup manifest and
 preserve the shared RER command path. The owner may change any source, core
 schema, UI, framework or infrastructure. Preserve owner requirements and
 applied migration history; choose any integration method and verify the result.

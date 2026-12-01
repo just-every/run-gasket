@@ -1,17 +1,9 @@
 # Run it locally
 
-To bring existing data into a seed, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
+To bring existing records into Gasket, open `/app/import` as the owner,
+review the dry run, then approve the exact plan. See [IMPORT.md](IMPORT.md)
+for formats and reconciliation. Use [back up and restore](#back-up-and-restore-this-installation)
+for installation archives.
 
 Start the published Gasket seed from outside a checkout with
 `npx -y @runeditrun/rer dev just-every/run-gasket`. It clones the seed into
@@ -44,7 +36,7 @@ exact `@runeditrun/rer` devDependency. In both modes the checkout's
 
 On a machine with working npm registry access, use npm to acquire the same
 pinned versions. This covers an environment where the launcher's package fetch
-or the official Node release download is blocked:
+or the official Node release download is blocked.
 
 ```sh
 npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
@@ -56,6 +48,39 @@ In that shell, use the same `npm exec --yes --package=node@22.20.0 -- rer`
 prefix for other RER commands that run project work. Run them from the
 checkout root. If only the pnpm download failed and the pinned Node already
 works, `rer dev` is enough after the PATH update.
+
+## When local setup cannot stop its temporary processes
+
+Some Linux containers start a process such as `tail` as PID 1, which can
+leave exited Vite or Worker descendants unreaped. The pinned launcher can then
+fail after claiming the owner with `Your application is running locally failed
+(Error)`. In an affected container, use Python 3.9 or later to keep the launcher
+under a child subreaper and resume the same checkout.
+
+```sh
+python3 scripts/with-linux-subreaper.py rer dev --foreground
+```
+
+If Node required the npm fallback above, use
+`python3 scripts/with-linux-subreaper.py npm exec --yes --package=node@22.20.0 -- rer dev --foreground`.
+Use another terminal to run `rer dev --stop` when finished. The temporary
+setup process and the foreground dev server share the subreaper.
+
+When using GNU `timeout` with the npm runtime fallback, signal the wrapper
+and let it forward cancellation to the project CLI. Run this after installing
+dependencies.
+
+```sh
+npm exec --yes --package=node@22.20.0 -- timeout --foreground -k 45s 10m \
+  python3 scripts/with-linux-subreaper.py node node_modules/@runeditrun/rer/bin/rer.mjs verify
+```
+
+A timeout that signals the whole process group can leave a cancelled verify
+PID holding the local operation lock in an init-less container. If RER still
+reports the cancelled PID, check it with `ps -p PID -o stat=`. Once that PID
+is a zombie (`Z`) and the checkout has no running local operation, move
+`.wrangler/local-operation/active.json` aside within that private directory
+and retry.
 
 ## Launch with one command
 

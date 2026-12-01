@@ -18,7 +18,7 @@ MIT licensed. Built on [Run Edit Run](https://runeditrun.com) Base.
 ## Run it locally
 
 From an existing Gasket checkout, install the RER launcher if it is missing.
-With Node 22 or later, run:
+With Node 22 or later, install the launcher through npm.
 
 ```sh
 npx -y @runeditrun/rer cli install
@@ -26,7 +26,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ```
 
 Without Node, use `curl -fsSL https://runeditrun.com/install.sh | sh` and
-make the same PATH update. Then run this from the checkout root:
+make the same PATH update. Start Gasket from the checkout root.
 
 ```sh
 rer dev
@@ -34,8 +34,8 @@ rer dev
 
 This checkout is ready to run. `rer dev` installs locked dependencies, prepares
 a local owner on first launch, and starts the app. Open the private `RER_OPEN`
-link on the computer running the app, then finish first-run setup at `/setup`
-if prompted. `RER_READY` identifies the app and `RER_SITE` identifies the
+link on the computer running the app. If `/setup` opens, confirm the owner
+account and choose **Finish setup**. `RER_READY` identifies the app and `RER_SITE` identifies the
 separate Gasket product site. Local development sends no external email.
 
 To clone and start Gasket in one step from outside a checkout, use
@@ -44,8 +44,10 @@ from its checkout root. Stop it with `rer dev --stop` before running checks.
 
 The project pins Node 22.20.0 and pnpm 10.12.4. If automatic downloads fail,
 the [runtime download fallback](RUN-LOCALLY.md#when-runtime-downloads-fail)
-shows how to retry with the same versions. See [Run it locally](RUN-LOCALLY.md)
-for owners, ports, sign-in, storage and backups.
+shows how to retry with the same versions. If setup fails just after the owner
+is claimed in a Linux container, see the [process cleanup workaround](RUN-LOCALLY.md#when-local-setup-cannot-stop-its-temporary-processes).
+[Run it locally](RUN-LOCALLY.md) also covers owners, ports, sign-in, storage and
+backups.
 
 ## Verify changes
 
@@ -53,6 +55,13 @@ Run `rer verify` for the full local suite. For the foundation checks, run
 `GASKET_VERIFY_SHARD=foundation rer verify`. See
 [Verify workflow](VERIFY-WORKFLOW.md) for the suite and how to run focused
 product tests.
+
+## Adapt it to a business
+
+Start with [Gasket's adaptation guide](ONBOARDING.md#adapt-gasket-to-a-business)
+for the installed brand, custom register fields, customer request wording and
+workflow settings. [Fernleaf Field Services](examples/fernleaf-field-services/)
+is a complete local example for a Portland landscaping company.
 
 ## Gasket and its foundation
 
@@ -72,7 +81,7 @@ The edition has two homepages. An installed instance's `/` is the Lobby, served
 by `src/server.ts` from `src/base/lobby.ts` with `GET /setup/state`: Sign in, or
 Finish setup until the owner confirms first-run setup. `src/identity.ts` holds
 its edition identity (the name from `src/branding.json`, its purpose, tagline,
-sign-in route and run site origin). The run site (`src/site/pages.ts`, every Run
+sign-in route and run site origin). The run site (`src/site/pages.tsx`, every Run
 page string in `src/site/run.json`, the domain in `deploy-site.json`) is a small
 homepage whose action is Run <name>, `/run` and a not-found page:
 `rer build --site` writes it to `dist/site`, `rer dev` serves it as `RER_SITE`,

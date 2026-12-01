@@ -28,7 +28,10 @@ export async function customFieldsJourney() {
     await h.submit('customvalue.set',owner,{entityType:'asset',entityId:asset,[`cf.${refrigerant}`]:'R-410A'},`/app/assets/${asset}`)
     await h.api('customvalue.set',owner,{...update,customValues:{[refrigerant]:null}},400)
     await h.api('customvalue.set',owner,{entityType:'part',entityId:part,customValues:{[voltage]:800}},400)
-    const kinds=[['text','Service note','Check seal'],['multiple','Compatible gases',['R-32','R-410A']],['date','Commissioned','2026-10-20'],['boolean','Isolation fitted',false],['link','Manual','https://example.test/manual']]
+    const serviceNote = 'Check seal + belt & blade'
+    const serviceField = (await define({ name: 'Service note' })).id
+    await h.api('customvalue.set', owner, { entityType: 'asset', entityId: asset, customValues: { [serviceField]: serviceNote } })
+    const kinds=[['multiple','Compatible gases',['R-32','R-410A']],['date','Commissioned','2026-10-20'],['boolean','Isolation fitted',false],['link','Manual','https://example.test/manual']]
     for(const [type,name,value] of kinds) {
       const id=(await define({name,type,options:type==='multiple'?'R-32,R-410A':undefined})).id
       await h.api('customvalue.set',owner,{entityType:'asset',entityId:asset,customValues:{[id]:value}})
@@ -43,6 +46,18 @@ export async function customFieldsJourney() {
     assert.deepEqual((await h.api(`assets?field=${refrigerant}&value=R-410A`,tech)).map(r=>r.id),[asset])
     const csv=await (await h.raw(`/app/assets.csv?field=${refrigerant}&value=R-410A`,{cookie:owner})).text()
     assert.ok(csv.includes('Refrigerant type')&&csv.includes('R-410A')&&csv.includes('HVAC-22')&&!csv.includes('CV-12'))
+    const selectedColumn = await (await h.raw(`/app/assets?field=${serviceField}`, { cookie: owner })).text()
+    assert.match(selectedColumn, /<th scope="col">Service note<\/th>/)
+    const allRows = selectedColumn.match(/<tbody>([\s\S]*?)<\/tbody>/)[1]
+    assert.ok(allRows.includes('Check seal + belt &amp; blade') && allRows.includes('CV-12'))
+    assert.match(selectedColumn, /href="\/app\/assets\.csv"/)
+    const filter = new URLSearchParams({ field: serviceField, value: serviceNote })
+    const filtered = await (await h.raw(`/app/assets?${filter}`, { cookie: owner })).text()
+    const filteredRows = filtered.match(/<tbody>([\s\S]*?)<\/tbody>/)[1]
+    assert.ok(filteredRows.includes('HVAC-22') && !filteredRows.includes('CV-12'))
+    const download = filtered.match(/href="(\/app\/assets\.csv\?[^"]+)"/)[1].replace('&amp;', '&')
+    const filteredCsv = await (await h.raw(download, { cookie: owner })).text()
+    assert.ok(filteredCsv.includes(serviceNote) && filteredCsv.includes('HVAC-22') && !filteredCsv.includes('CV-12'))
     assert.ok((await (await h.raw('/app/parts.csv',{cookie:owner})).text()).includes('480'))
     assert.equal((await h.raw('/app/assets.csv',{cookie:tech})).status,403)
     const portal=(await h.api('request.portal',owner,{name:'Line 2 faults',fields:[]})).id
