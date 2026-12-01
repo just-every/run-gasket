@@ -14,7 +14,7 @@ import { showNumber } from '../quantity'
 import { closures } from '../calendar'
 import { scheduleList } from '../schedules'
 import { assignable, leadDays } from '../site'
-import { amount, area, backLink, card, field, form, h, hidden, raw, select, table, tag } from './html'
+import { amount, area, backLink, card, field, form, h, hidden, raw, select, table, tag, woNumber } from './html'
 import { schedulerView } from '../scheduler'
 import { changesCard, exceptionsCard, pending, policyFields, policyText, schedulerCard } from './calendar'
 import { calibrationList } from '../calibration'
@@ -81,6 +81,13 @@ export async function checklistPage(env: Bindings, actor: Actor, id: string, url
   const ruleCard = card('Failed-step rule', h`${rule ? h`<p>${ruleText(rule)}.</p><p class="gk-sub">Rule ${rule.number} · ${rule.approved_by ?? '—'} · ${showInstant(rule.approved_at, actor.zone)}</p>` : h`<p class="gk-muted">No rule: failed steps need a finding recorded by hand.</p>`}
     ${can(actor, 'register.manage') ? form('rule.set', `/app/checklists/${checklist.id}`, h`${hidden('checklist', checklist.id)}<fieldset><legend>Raise a correction on</legend><label class="gk-check"><input type="checkbox" name="outcome" value="fail"${!rule || rule.outcomes.includes('fail') ? raw(' checked') : ''}> Fail</label><label class="gk-check"><input type="checkbox" name="outcome" value="attention"${rule?.outcomes.includes('attention') ? raw(' checked') : ''}> Needs attention</label></fieldset>
       ${select('Severity', 'severity', [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }], rule?.severity ?? 'medium')}${field('Due within (days)', 'dueDays', { type: 'number', value: String(rule?.due_days ?? 3), attrs: 'min="0" max="365"' })}`, 'Approve rule', { secondary: true }) : ''}`, { id: 'rule' })
-  const revisions = checklist.revisions.map(revision => card(`Revision ${revision.number}`, h`<ol class="gk-plain-list">${revision.items.map(item => h`<li>${item.text}<span class="gk-sub">${stepSummary(item, revision.items)}${item.key ? ` · key ${item.key}` : ''}</span></li>`)}</ol><p class="gk-sub">${revision.note ?? ''} · ${revision.publishedBy ?? ''} · ${showInstant(revision.publishedAt, actor.zone)}</p>`, { extra: revision === latest ? tag('Current') : '' }))
+  const revisions = checklist.revisions.map(revision => {
+    const sources = revision.sources
+    const citations = sources ? h`<h3>Sources reviewed for this revision</h3><ul>
+      <li><a href="/app/documents/${sources.manual.id}">${sources.manual.title} · revision ${sources.manual.revision}</a></li>
+      <li><a href="/app/work/${sources.repair.id}">${woNumber(sources.repair.number)}</a> · cited version ${sources.repair.version}</li>
+    </ul>${can(actor, 'register.manage') ? h`<p><a href="/app/checklist-drafts/${sources.draft}">Open source excerpts and review</a></p>` : ''}` : ''
+    return card(`Revision ${revision.number}`, h`<ol class="gk-plain-list">${revision.items.map(item => h`<li>${item.text}<span class="gk-sub">${stepSummary(item, revision.items)}${item.key ? ` · key ${item.key}` : ''}</span></li>`)}</ol><p class="gk-sub">${revision.note ?? ''} · ${revision.publishedBy ?? ''} · ${showInstant(revision.publishedAt, actor.zone)}</p>${citations}`, { extra: revision === latest ? tag('Current') : '' })
+  })
   return page(env, checklist.name, actor, h`${backLink('/app/schedules', 'Schedules')}<h1>${checklist.name}</h1><p class="gk-lede">Work orders keep the revision they were created with.</p><div class="gk-columns"><div class="gk-col-main">${revisions}</div><div class="gk-col-side">${safetyTemplateCard(actor,checklist.id)}${ruleCard}${revise}</div></div>`, { url })
 }

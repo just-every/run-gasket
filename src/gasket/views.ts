@@ -44,6 +44,7 @@ import { assetDetail, assetList } from './assets'
 import { audit } from './audit'
 import { board } from './board'
 import { checklistDetail, checklistList } from './checklists'
+import { checklistDraft } from './checklist-drafts'
 import { closures } from './calendar'
 import { thread } from './comments'
 import { chaseRule, notices } from './chasing'
@@ -146,6 +147,7 @@ export const views: Record<string, View> = {
   stores: (env, actor, _id, url) => storesReport(env, actor, url),
   checklists: (env, actor) => checklistList(env, actor),
   checklist: (env, actor, id) => checklistDetail(env, actor, id),
+  checklistDraft: (env, actor, id) => checklistDraft(env, actor, id),
   schedules: (env, actor) => scheduleList(env, actor),
   workPage: (env, actor, _id, url) => workPageRows(env, actor, url),
   work: (env, actor, _id, url) => workList(env, actor, url),

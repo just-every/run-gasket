@@ -2,6 +2,7 @@
 // lists, so the access proof can crawl every one of them.
 // API patterns are relative to /api/gasket/; page patterns are absolute.
 export const API_DOORS: [string, string][] = [
+  ['^checklist-drafts/([\\w-]+)$', 'checklistDraft'],
   ['^print-packs/([\\w-]+)$','printPack'], ['^print-previews/([\\w-]+)$','printPreview'], ['^work/([\\w-]+)/print-packs$','workPrintPacks'],
   ['^conversations$', 'conversations'], ['^conversations/([\\w-]+)$', 'conversation'], ['^message-people$', 'messagePeople'],
   ['^languages$', 'languages'],
@@ -53,6 +54,7 @@ export const API_DOORS: [string, string][] = [
 
 export const PAGE_DOORS: [string, string][] = [
   ['^/app/work/offline$', 'offlineWork'],
+  ['^/app/assets/([\\w-]+)/checklist-drafts$', 'checklistDrafts'], ['^/app/checklist-drafts/([\\w-]+)$', 'checklistDraft'],
   ['^/app/print-packs/([\\w-]+)/print$','printSheet'],
   ['^/app/print-packs/([\\w-]+)$','printPack'], ['^/app/print-packs/([\\w-]+)/pack\\.pdf$','printPackPdf'],
   ['^/app/print-previews/([\\w-]+)$','printPreview'], ['^/app/print-previews/([\\w-]+)/original$','paperOriginal'],

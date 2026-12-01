@@ -882,6 +882,12 @@
       "name": "0137_request_email.sql",
       "sha256": "3c746014c6515ac3f1ff7031ad886f8ac1cd311ca927dfea5232239162537a18",
       "sql": "-- One outcome per relay message within this installation. Rejections retain a\n-- reference and reason without collecting sender addresses, subjects or bodies.\nCREATE TABLE gk_request_email_deliveries (\n  delivery_key TEXT PRIMARY KEY NOT NULL,\n  reference TEXT NOT NULL UNIQUE,\n  request_id TEXT UNIQUE REFERENCES gk_requests(id),\n  rejection TEXT,\n  received_at INTEGER NOT NULL,\n  CHECK ((request_id IS NULL) <> (rejection IS NULL))\n);\nCREATE INDEX gk_request_email_rejections ON gk_request_email_deliveries(received_at DESC, reference)\n  WHERE rejection IS NOT NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0138_checklist_drafts.sql",
+      "sha256": "05a237be8ca8ab106b77cfe8c50b1e05d05db9eb2f25f9008bf9d27ec1356277",
+      "sql": "CREATE TABLE gk_checklist_drafts (\n  id TEXT PRIMARY KEY,\n  asset_id TEXT NOT NULL REFERENCES gk_assets(id),\n  name TEXT NOT NULL,\n  manual_revision_id TEXT NOT NULL REFERENCES gk_document_revisions(id),\n  repair_id TEXT NOT NULL REFERENCES gk_work_orders(id),\n  repair_version INTEGER NOT NULL,\n  evidence_json TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  published_revision_id TEXT UNIQUE REFERENCES gk_checklist_revisions(id),\n  resolution TEXT\n);\nCREATE INDEX gk_checklist_drafts_asset ON gk_checklist_drafts(asset_id, created_at);\nCREATE INDEX gk_checklist_drafts_repair ON gk_checklist_drafts(repair_id);\n\nCREATE TRIGGER gk_checklist_sources_guard BEFORE INSERT ON gk_guard\nWHEN NEW.ok IS NOT 1 AND NEW.code='checklist_sources_changed'\nBEGIN SELECT RAISE(ABORT,'gasket_guard_checklist_sources_changed'); END;\n\nCREATE TRIGGER gk_checklist_published_guard BEFORE INSERT ON gk_guard\nWHEN NEW.ok IS NOT 1 AND NEW.code='checklist_draft_published'\nBEGIN SELECT RAISE(ABORT,'gasket_guard_checklist_draft_published'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

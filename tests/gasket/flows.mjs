@@ -7,6 +7,7 @@ import { workEmailJourney } from './work-email.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
+import { checklistDraftsJourney } from './checklist-drafts.mjs'
 import { siteAccessJourney } from './site-access.mjs'
 import { reportSchedulesJourney } from './report-schedules.mjs'
 import { dashboardsJourney } from './dashboards-browser.mjs'
@@ -89,6 +90,7 @@ const independent = new Map([
   [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [offlineWorkJourney, 'workspace'],
   [vibrationWarningJourney, 'workspace'],
+  [checklistDraftsJourney, 'workspace'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
 const shard = process.env.GASKET_FLOWS_SHARD ?? 'all'
@@ -135,6 +137,7 @@ try {
   await check('Intake language preferences and localized capture', languageJourney)
   await check('REPORT-007 saved maintenance dashboards', dashboardsJourney)
   await check('Private manual links retain session and revision boundaries', privateFileLinksJourney)
+  await check('AGENT-007 Source-linked checklist drafts and fresh review', checklistDraftsJourney)
   await check('Versioned API paging and durable write retries', apiJourney)
   await check('Isolation evidence and portable compliance pack',safetyJourney)
   await check('Qualification expiry and resource booking constraints',qualificationPlanningJourney)

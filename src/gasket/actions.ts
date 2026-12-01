@@ -65,6 +65,7 @@ import { addAgreement, setLifecycle } from './lifecycle'
 import { addContact, addDocument, linkDocument, reviseDocument, setExpiry } from './documents'
 import { addMeter, createAsset, recordSighting, retireAsset, updateAsset } from './assets'
 import { createChecklist, reviseChecklist } from './checklists'
+import { createChecklistDraft, publishChecklistDraft } from './checklist-drafts'
 import { bulk, merge, reopen } from './control'
 import { addClosure, removeClosure } from './calendar'
 import { raiseBlocker, resolveBlocker, respond, setChaseRule } from './chasing'
@@ -223,6 +224,8 @@ export const actions: Record<string, Handler> = {
   'reservation.release': (env, actor, input) => release(env, actor, input),
   'checklist.create': (env, actor, input) => createChecklist(env, actor, input),
   'checklist.revise': (env, actor, input) => reviseChecklist(env, actor, input),
+  'checklist.draft': createChecklistDraft,
+  'checklist.publishDraft': publishChecklistDraft,
   'rule.set': (env, actor, input) => setRule(env, actor, input),
   'workorder.acknowledge': (env, actor, input) => acknowledge(env, actor, input),
   'workorder.decline': (env, actor, input) => decline(env, actor, input),

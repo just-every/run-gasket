@@ -94,6 +94,7 @@ import { storesPage } from './ui/stores'
 import { storesMovementsCsv } from './stores'
 import { proposalsPage } from './ui/proposals'
 import { checklistPage, schedulesPage } from './ui/schedules'
+import { checklistDraftPage, checklistDraftsPage } from './ui/checklist-drafts'
 import { codesPage } from './ui/codes'
 import { noticesPage } from './ui/chasing'
 import { teamsPage } from './ui/crew'
@@ -396,6 +397,8 @@ const guarded = (allowed: (actor: Actor) => boolean, render: Page): Page => asyn
 
 const pages: Record<string, Page> = {
   devices: (env, actor, url) => devicesPage(env, actor, url),
+  checklistDrafts: (env, actor, url, id) => checklistDraftsPage(env, actor, id, url),
+  checklistDraft: (env, actor, url, id) => checklistDraftPage(env, actor, id, url),
   printSheet:printSheetPage, printPack:printPackPage, printPreview:printPreviewPage, printPackPdf:(env,actor,_url,id)=>printPackPdf(env,actor,id), paperOriginal:(env,actor,_url,id)=>paperOriginal(env,actor,id),
   messages: messagesPage, conversation: conversationPage,
   workCsv: async (env, actor, url) => new Response(await workCsv(env, actor, url), { headers: { 'content-type': ['text', 'csv'].join('/') + '; charset=utf-8', 'content-disposition': 'attachment; filename=work.csv', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }),
