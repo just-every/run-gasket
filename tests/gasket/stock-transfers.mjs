@@ -53,6 +53,12 @@ export async function stockTransferJourney() {
     await submit('approve', recipient, { transfer })
     assert.deepEqual(await balances(), ['11', '0', '11', 5776], 'Approval does not move stock')
     await h.api('transfer.dispatch', recipient, { transfer }, 403)
+    const asset = (await h.api('asset.create', sender, { tag: 'PUMP-1', name: 'Seal test pump', location: 'Foundry' })).id
+    const work = (await h.api('workorder.create', sender, { asset, title: 'Check pump seal', due: '2026-10-26' })).id
+    const { reservations: [reservation] } = await h.api('workorder.reserve', sender, { workOrder: work, part, quantity: '2' })
+    assert.equal((await h.api('transfer.dispatch', sender, { transfer }, 409)).error, 'transfer_stock_reserved')
+    assert.deepEqual(await balances(), ['11', '0', '11', 5776])
+    await h.api('reservation.release', sender, { reservation, reason: 'Work no longer needs this seal' })
     assert.match(await page(sender), /action="\/app\/do\/transfer.dispatch"/)
     await submit('dispatch', sender, { transfer })
     await h.api('transfer.dispatch', sender, { transfer }, 409)
@@ -83,10 +89,10 @@ export async function stockTransferJourney() {
     assert.equal((await h.api('part.count', sender, { part, counted: '1', storeroom: 'main' })).variance, '0')
     const lead = (await h.api('members', owner)).find(member => member.role === 'lead')
     const count = (await h.api('count.plan', sender, { title: 'Main shelf', part: [part], counter: lead.id })).id
-    const line = (await h.api(`count/${count}`, sender)).lines[0].id
+    const line = (await h.api(`counts/${count}`, sender)).lines[0].id
     const counted = await h.api('count.submit', sender, { count, line: [line], counted: ['1'] })
     assert.equal(counted.lines[line], 'matched')
-    const countDetail = (await h.api(`count/${count}`, sender)).lines[0]
+    const countDetail = (await h.api(`counts/${count}`, sender)).lines[0]
     assert.deepEqual([countDetail.expected, countDetail.onHand, countDetail.variance], ['1', '1', '0'])
     assert.deepEqual(await balances(), ['1', '8', '9', 4726], 'Counts use the Main shelf even with stock in transit and Secondary')
 
@@ -157,7 +163,7 @@ export async function stockTransferJourney() {
     }
 
     await h.stop()
-    const archive = join(h.installation.root, 'transfers.rer')
+    const archive = join(h.installation.root, 'exports', 'transfers.rer')
     await h.installation.rer('export', '--output', archive)
     const target = await installation()
     try {
@@ -176,7 +182,7 @@ export async function stockTransferJourney() {
         await restored.close()
       }
 
-      const restoredArchive = join(target.root, 'restored-transfers.rer')
+      const restoredArchive = join(target.root, 'exports', 'restored-transfers.rer')
       await target.rer('export', '--output', restoredArchive)
       const transferRows = async path => (await readFile(path, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
         .flatMap(record => record.items ?? []).filter(item => item.kind === 'row' &&

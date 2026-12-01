@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/maintenance-semantics.md": {
-      "sha256": "3566aabb637a1b636090cbe47d3149539dd5fa46e37beaa720160b5c687a5c8f",
+      "sha256": "904ae3f9a2c9cf17dd648b46ada34ca0ef326dc0d15f9edb6d9139833ab77429",
       "executable": false
     },
     "docs/migration-sources.md": {
@@ -1856,7 +1856,7 @@
       "executable": false
     },
     "src/gasket/part-merge.ts": {
-      "sha256": "c6d10ee4e62f2cbe686696b18b12713b2659de25d2ebbbc42558f04d318b738e",
+      "sha256": "c208199a1c71c3177d3bedfd8a02020c1729459c89eb54a97d4ea8570d56e0b0",
       "executable": false
     },
     "src/gasket/part-photos.ts": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/gasket/parts.ts": {
-      "sha256": "e48f6a33e3c1af97ea7d7b2a4ad8d910fbb722571e561beb47256a1b16c7d9f2",
+      "sha256": "532e7547dda251c36690fadb926e0a0aeda86116b94ae1823f82afa8a6ab33fc",
       "executable": false
     },
     "src/gasket/performance.ts": {
@@ -2132,7 +2132,7 @@
       "executable": false
     },
     "src/gasket/stock-transfers.ts": {
-      "sha256": "9cca78d3473e0cf168f1e07e04a82114080926dfea6a185e99e2bb3114ba5852",
+      "sha256": "94f51b554ded49ad7645f4c64ab0d4a70a8ba9b84a2eef80f189c187f766a3c9",
       "executable": false
     },
     "src/gasket/stores.ts": {
@@ -2256,7 +2256,7 @@
       "executable": false
     },
     "src/gasket/ui/html.ts": {
-      "sha256": "19733f71d72371a29bdfa82dc94f67c24578c5be9d168b59fe2f33637ebe62d4",
+      "sha256": "7ea8f0398d77cd99c2a51b2154e089e98a34dc6b03eba33e1c7f86183da0a0cc",
       "executable": false
     },
     "src/gasket/ui/icons.ts": {
@@ -5080,7 +5080,7 @@
       "executable": false
     },
     "tests/gasket/stock-transfers.mjs": {
-      "sha256": "d78ddfab9f3a700d5f3ee0fa33a2be1ee41ce8b5157dfdab64164d21ecd9b36f",
+      "sha256": "aaf4f498846e9a57ae3be1d584635e590b64f7372540f9183f52e8c92e5541d1",
       "executable": false
     },
     "tests/gasket/vendor-follow-up-browser.mjs": {

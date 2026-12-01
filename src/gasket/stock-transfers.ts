@@ -22,7 +22,7 @@ const NEXT_STEPS: Record<TransferStatus, Step[]> = {
 }
 
 type Transfer = {
-  id: string; part_id: string; sender_room: Room; receiver_room: Room; quantity_milli: number;
+  id: string; part_id: string; part_revision: number; sender_room: Room; receiver_room: Room; quantity_milli: number;
   requested_by: string; requested_at: number; requester: string; number: string; name: string; unit: string;
 }
 type TransferEvent = {
@@ -30,7 +30,7 @@ type TransferEvent = {
   reason: string | null; actor: string; actor_name: string; at: number;
 }
 
-const TRANSFERS = `SELECT t.id, p.id AS part_id, t.sender_room, t.receiver_room, t.quantity_milli,
+const TRANSFERS = `SELECT t.id, p.id AS part_id, p.revision AS part_revision, t.sender_room, t.receiver_room, t.quantity_milli,
   t.requested_by, t.requested_at, r.name AS requester, p.number, p.name, p.unit,
   (SELECT json_group_array(json_object('seq', seq, 'kind', kind, 'quantity_milli', quantity_milli, 'value_cents', value_cents,
     'identity', identity, 'reason', reason, 'actor', actor, 'actor_name', actor_name, 'at', at))
@@ -105,7 +105,7 @@ export async function advanceTransfer(env: Bindings, actor: Actor, input: Input,
   const last = transfer.events.at(-1)?.seq ?? 0
   const statements = [
     transferAuthority(env, actor, capability),
-    guard(env, 'transfer_changed', '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_transfer_events WHERE transfer_id = ?) = ?', id, last),
+    guard(env, 'stale', '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_transfer_events WHERE transfer_id = ?) = ?', id, last),
     guard(env, 'stale', 'NOT EXISTS(SELECT 1 FROM gk_part_canonical WHERE part_id = ?)', row.part_id),
   ]
   const at = now()
@@ -115,19 +115,23 @@ export async function advanceTransfer(env: Bindings, actor: Actor, input: Input,
   } else if (step === 'dispatch') {
     insist(transfer.status === 'approved', 'transfer_not_approved', 409)
     moved = row.quantity_milli
-    const stock = (await one<{ quantity: number; value: number; seq: number }>(env, `SELECT
+    const stock = (await one<{ quantity: number; value: number; seq: number; reserved: number }>(env, `SELECT
       COALESCE(SUM(CASE WHEN storeroom = ? THEN quantity_milli END), 0) AS quantity,
-      COALESCE(SUM(CASE WHEN storeroom = ? THEN value_cents END), 0) AS value, COALESCE(MAX(seq), 0) AS seq
-      FROM gk_stock_moves WHERE part_id = ?`, row.sender_room, row.sender_room, row.part_id))!
+      COALESCE(SUM(CASE WHEN storeroom = ? THEN value_cents END), 0) AS value,
+      COALESCE(MAX(seq), 0) AS seq, ${RESERVED_OF} AS reserved
+      FROM gk_stock_moves WHERE part_id = ?`, row.sender_room, row.sender_room, row.part_id, row.part_id))!
     insist(stock.quantity >= moved, 'transfer_stock_unavailable', 409)
     if (row.sender_room === 'main') {
+      insist(stock.quantity - stock.reserved >= moved, 'transfer_stock_reserved', 409)
       const sources = await stockSources(env, actor, row.part_id)
       insist(!sources.some(source => source.reconciliationRequired), 'source_reconciliation_required', 409)
       insist(stock.quantity - sources.reduce((sum, source) => sum + Math.max(0, source.on_hand_milli), 0) >= moved, 'transfer_stock_source_required', 409)
-      statements.push(guard(env, 'transfer_stock_reserved', `? - ${RESERVED_OF} >= ?`, stock.quantity, row.part_id, moved))
+      statements.push(guard(env, 'stale', `? - ${RESERVED_OF} >= ?`, stock.quantity, row.part_id, moved))
     }
     insist(stock.value >= 0, 'transfer_stock_value_unreconciled', 409)
     value = portion(stock.value, moved, stock.quantity)
+    // A merge can change the sending balance while keeping the latest movement sequence.
+    statements.push(guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_parts WHERE id = ? AND revision = ?)', row.part_id, row.part_revision))
     statements.push(guard(env, 'stale', '(SELECT COALESCE(MAX(seq), 0) FROM gk_stock_moves WHERE part_id = ?) = ?', row.part_id, stock.seq))
     moveId = newId()
     statements.push(transferMove(env, moveId, row, actor, 'transfer_out', -moved, -value, row.sender_room, at))

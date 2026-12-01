@@ -35,7 +35,6 @@ const ERRORS: Record<string, string> = {
   transfer_stock_value_unreconciled: 'the sending storeroom has a negative value that needs reconciliation.',
   transfer_independent_actor_required: 'the sender and the person approving, receiving or writing off the transfer must be different people.',
   transfer_quantity_unavailable: 'the quantity exceeds the balance in transit.',
-  transfer_changed: 'the transfer changed. Reload to see the current balance.',
   transfer_identity_conflict: 'this confirmation was already used for a different quantity or action.',
   transfer_loss_confirmation_required: 'confirm that you approve the loss and its value.',
   invalid_transfer_storerooms: 'choose two different storerooms.',
