@@ -41,6 +41,10 @@ export async function fiixImportJourney() {
     const preview = await company.api('fiix.preview', lead, input)
     assert.equal(preview.accepted.length, 11)
     assert.equal(preview.rejected.length, 5)
+    assert.match(preview.sourceSha256, /^[a-f0-9]{64}$/)
+    for (const [field, rows] of [['Site', 11], ['Vendors', 2], ['Location', 2], ['Asset Status', 11]]) {
+      assert.ok(preview.attention.some(item => item.field === field && item.rows === rows), field)
+    }
     for (const reason of ['Duplicate Fiix code from row 3', 'Code is required', 'Name is required', 'already used in Gasket', 'Column count differs']) {
       assert.ok(preview.rejected.some(row => row.reason.includes(reason)), reason)
     }
@@ -56,6 +60,8 @@ export async function fiixImportJourney() {
     assert.equal(browserPreview.status, 200)
     const html = await browserPreview.text()
     assert.match(html, /11 to create · 0 already imported · 5 rejected/)
+    assert.match(html, /Fields to review/)
+    assert.match(html, /Vendors/)
     assert.match(html, /Convoyeur &quot;Nord&quot;, ligne A/)
     assert.match(html, /action="\/app\/do\/fiix.apply"/)
     const browserFields = Object.fromEntries([...html.matchAll(/name="(assets_b64|assets_name|defaultLocation|fingerprint)" value="([^"]*)"/g)].map(([, key, value]) => [key, value]))

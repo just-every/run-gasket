@@ -44,7 +44,9 @@ async function fiixFile(input: Input) {
   return { filename: input.text('assets_name', { max: 200 }), bytes }
 }
 
-export const FIIX_SCOPE = 'Fiix codes become asset tags. Description, make, model, source status and purchasing dates are kept in notes when present. The original CSV stays in the private journal. This import covers the asset register. Work, schedules, stock, attachments and hierarchy require separate migration.'
+export const FIIX_SCOPE = 'Fiix codes become asset tags. Description, make, model, source status and purchasing dates are kept in notes when present. The original CSV stays in the private journal. Work, schedules, stock and attachments require separate migration.'
+
+export type FiixAttention = { field: string; rows: number; reason: string }
 
 async function build(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'import.run')
@@ -71,11 +73,24 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   const records: SourceRecord[] = [], mappings = new Map<string, ReturnType<ImportMapping['map']>>()
   const rejected: { location: string; reason: string }[] = []
   const accepted: { row: number; tag: string; name: string; location: string; unchanged: boolean }[] = []
+  const attention = new Map<string, FiixAttention>()
+  function flag(field: string, reason: string) {
+    const key = JSON.stringify([field, reason])
+    const item = attention.get(key) ?? { field, rows: 0, reason }
+    item.rows++
+    attention.set(key, item)
+  }
+  const columnByName = new Map(names.map((name, index) => [name, header[index]]))
 
   for (const [index, cells] of rows.entries()) {
     if (cells.every(cell => !cell.trim())) continue
     const row = index + 2
-    const get = (name: string) => read.get(cells, name)
+    const mapped = new Set<string>()
+    const get = (name: string) => {
+      const value = read.get(cells, name)
+      if (value) mapped.add(columnByName.get(name.toLowerCase().replace(/[^a-z0-9]/g, ''))!)
+      return value
+    }
     const tag = get('Code') || get('Asset Code'), code = tag.toLowerCase()
     const name = get('Name') || get('Asset Name')
     const location = get('Location') || get('Location Code') || fallback
@@ -104,6 +119,16 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       insist(!claim || (claim.source_hash === payloadHash && claim.effects_hash === sha256(canonicalJson([effect]))), 'This Fiix code was already imported with different values. Update the asset in Gasket.')
       mappings.set(sourceId, { effects: [effect] })
       accepted.push({ row, tag, name, location, unchanged: Boolean(claim) })
+      for (const { column, fieldId } of custom.preview.columns) if (Object.hasOwn(customValues, fieldId)) mapped.add(column)
+      for (const column of header) {
+        if (!mapped.has(column) && payload[column].trim()) flag(column, 'Kept in the original CSV only. No Gasket field or relationship will be created.')
+      }
+      if (location === fallback && !read.get(cells, 'Location') && !read.get(cells, 'Location Code')) {
+        flag('Location', 'Blank in Fiix. Gasket will use the default location entered above.')
+      }
+      if (read.get(cells, 'Asset Status')) {
+        flag('Asset Status', 'Kept in notes. Verify equipment state in Gasket before scheduling work.')
+      }
     } catch (error) {
       if (!(error instanceof GasketError)) throw error
       // A rejected row must never claim the identity of a corrected asset.
@@ -121,7 +146,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   }, context)
   // A review can be handed between authorized Gasket operators, within this installation.
   const fingerprint = sha256(canonicalJson([firstRun.completed_by, plan.fingerprint]))
-  return { context, plan, preview: { fingerprint, accepted, rejected, carry: { assets_b64: base64, assets_name: filename, defaultLocation: fallback } } }
+  return { context, plan, preview: { fingerprint, sourceSha256: hash, accepted, rejected, attention: [...attention.values()], carry: { assets_b64: base64, assets_name: filename, defaultLocation: fallback } } }
 }
 
 export async function previewFiix(env: Bindings, actor: Actor, input: Input) {
@@ -140,7 +165,7 @@ export async function applyFiix(env: Bindings, actor: Actor, input: Input) {
   await commit(env, [
     guard(env, 'forbidden', proof.sql, ...proof.params),
     stmt(env, 'INSERT OR IGNORE INTO gk_import_quality(job_id,reviewed_json,recorded_at) VALUES (?,?,?)', job.id,
-      JSON.stringify({ filename: preview.carry.assets_name, fingerprint: reviewed, rejected: preview.rejected, gaps: [FIIX_SCOPE] }), now()),
+      JSON.stringify({ filename: preview.carry.assets_name, fingerprint: reviewed, sourceSha256: preview.sourceSha256, rejected: preview.rejected, attention: preview.attention, gaps: [FIIX_SCOPE] }), now()),
     stmt(env, `INSERT INTO gk_audit(at,actor,role,action,subject,detail) SELECT ?,?,
       (SELECT CASE WHEN o.role='owner' THEN 'owner' ELSE m.role END FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?),
       'import.apply',?,? WHERE changes()=1`, now(), actor.id, actor.id, job.id, JSON.stringify({ kit: namespace, fingerprint: reviewed, counts: plan.counts })),

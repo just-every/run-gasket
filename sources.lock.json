@@ -1780,7 +1780,7 @@
       "executable": false
     },
     "src/gasket/movein/fiix-assets.ts": {
-      "sha256": "f9896113e1d1210d91256fde1db415ba359e1b5c437e2e0a260b0614a6fda76a",
+      "sha256": "20016df79db265142b618ee9d0d9845e39e7467e44c72f0c18f02b4c9e89808d",
       "executable": false
     },
     "src/gasket/movein/generic-extra-native.ts": {
@@ -2248,7 +2248,7 @@
       "executable": false
     },
     "src/gasket/ui/fiix-movein.ts": {
-      "sha256": "e393d3e68b9caa2ffba1f6b70514bc3e6b5c8d05587d45702b74a1a2a5dd6101",
+      "sha256": "240f08e1060bbbe14ef7b670f57a9ee977dfd2e65d3adc227d5956dfb4ffc71d",
       "executable": false
     },
     "src/gasket/ui/generic-movein.ts": {
@@ -4864,7 +4864,7 @@
       "executable": false
     },
     "tests/gasket/fiix-import.mjs": {
-      "sha256": "8c991c15439b7316be3f3eb26191006ea5a668e31b29a63a16d80abb0e16f611",
+      "sha256": "99691de02c59e94f6f093600c98b612317ec8d41a76eb5c9964f012233f54dbf",
       "executable": false
     },
     "tests/gasket/fixtures.mjs": {

@@ -1,11 +1,14 @@
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
 import type { Input } from '../input'
-import { FIIX_SCOPE, fiixJobs, previewFiix } from '../movein/fiix-assets'
+import { FIIX_SCOPE, fiixJobs, previewFiix, type FiixAttention } from '../movein/fiix-assets'
 import { backLink, card, field, fileField, form, h, hidden, table } from './html'
 import { page } from './shell'
 
 const path = '/app/move-in/fiix'
+
+const attentionTable = (items: FiixAttention[]) => table(['Source field', 'Rows', 'What happens to the data'],
+  items.map(item => [item.field, item.rows, item.reason]), 'Fiix field mapping notes', { wrap: [0, 2] })
 
 export async function fiixPage(env: Bindings, actor: Actor, url: URL) {
   const { jobs } = await fiixJobs(env, actor)
@@ -28,6 +31,7 @@ export async function fiixPreviewPage(env: Bindings, actor: Actor, input: Input,
   const accepted = preview.accepted.slice(0, 50)
   return page(env, 'Fiix asset preview', actor, h`${backLink(path, 'Move in from Fiix')}<h1>Fiix asset preview</h1>
     <p class="gk-lede">${preview.accepted.length - unchanged} to create · ${unchanged} already imported · ${preview.rejected.length} rejected. No assets have been written.</p>
+    ${preview.attention.length ? card('Fields to review', attentionTable(preview.attention)) : ''}
     ${preview.rejected.length ? card('Rejected rows', table(['Source', 'Reason'], preview.rejected.map(row => [row.location, row.reason]), 'Rejected Fiix rows', { wrap: [0, 1] })) : ''}
     ${accepted.length ? card('Accepted rows', h`${table(['Row', 'Tag', 'Name', 'Location', 'Result'], accepted.map(row => [row.row, row.tag, row.name, row.location, row.unchanged ? 'Already imported' : 'Create']), 'Accepted Fiix rows', { wrap: [2, 3] })}${preview.accepted.length > accepted.length ? h`<p>Showing the first ${accepted.length} accepted rows.</p>` : ''}`) : ''}
     <p>${FIIX_SCOPE}</p>
