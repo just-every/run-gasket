@@ -9,7 +9,10 @@ export async function dashboardsJourney() {
   const h = await harness({ clockInstant: Date.parse(`${to}T12:00:00Z`) })
   try {
     const owner = await h.owner()
+    const fields = { name: 'June maintenance review', from, to }
+    assert.equal((await h.api('dashboard.save', owner, fields, 409)).error, 'site_not_set_up')
     await h.api('site.configure', owner, { name: 'Bakery', timezone: 'UTC' })
+    const plannedSite = (await h.api('site.create', owner, { name: 'Planned bakery', timezone: 'UTC' })).id
     const invite = async (name, role) => {
       const email = `${name.toLowerCase()}@example.test`
       const { id } = await h.api('access.give', owner, { email, name, role })
@@ -17,6 +20,7 @@ export async function dashboardsJourney() {
     }
     const lead = await invite('Lee', 'lead')
     const technician = await invite('Max', 'maintainer')
+    const supervisor = await invite('Sofia', 'supervisor')
     const write = (action, data) => h.api(action, lead.cookie, data)
     const asset = async (tag, name, level, parent) => (await write('asset.create', {
       tag, name, level, location: 'Bakery', ...(parent ? { parent } : {}),
@@ -77,7 +81,7 @@ export async function dashboardsJourney() {
       await page.getByLabel('From', { exact: true }).fill(from)
       await page.getByLabel('To', { exact: true }).fill(to)
       await page.getByRole('button', { name: 'Show date range' }).click()
-      const name = 'June maintenance review'
+      const { name } = fields
       await page.getByLabel('Dashboard name').fill(name)
       await page.getByRole('button', { name: 'Save dashboard' }).click()
       await page.waitForURL(new RegExp(`${PATH}/[a-f0-9-]+\\?notice=`))
@@ -92,6 +96,11 @@ export async function dashboardsJourney() {
       const pm = page.locator('#dashboard-pm')
       await expect(pm).toContainText('50.0% on time · 1 of 2 preventive occurrences')
       await expect(pm.locator('progress')).toHaveCount(2)
+      for (const label of ['On time', 'Other counted outcomes']) {
+        const bar = pm.getByRole('listitem').filter({ hasText: label }).locator('progress')
+        await expect(bar).toHaveAttribute('max', '2')
+        await expect(bar).toHaveAttribute('value', '1')
+      }
       const downtime = page.locator('#dashboard-downtime')
       await expect(downtime).toContainText('160 min · 3 failure stops')
       for (const [label, minutes] of [['MIXER Dough mixer', 90], ['OVEN Tunnel oven', 40], ['BURNER Oven burner', 30]]) {
@@ -115,14 +124,26 @@ export async function dashboardsJourney() {
       await expect(page).toHaveURL(`${h.origin}/app/work/${burnerWork}`)
       await expect(task.getByText('Repair the burner', { exact: true })).toBeVisible()
 
+      await stop(mixerWork, `${to}T11:15`, `${to}T11:30`)
+      await page.goto(h.origin + savedPath)
+      await expect(downtime).toContainText('175 min · 4 failure stops')
+
       await useCookie(owner)
       assert.equal((await page.goto(h.origin + savedPath)).status(), 404, 'saved dashboards belong to their author')
+      await page.goto(h.origin + PATH)
+      await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0)
+      const selectedSite = { cookie: owner, headers: { 'x-gasket-site': plannedSite } }
+      for (const path of [PATH, savedPath]) {
+        assert.equal((await h.raw(path, selectedSite)).status, 409)
+      }
+      assert.equal((await h.raw('/api/gasket/dashboard.save', { ...selectedSite, body: fields })).status, 409)
+      assert.equal((await h.raw(`${savedPath}?site=Planned+bakery`, { cookie: lead.cookie })).status, 404)
       await useCookie(technician.cookie)
       for (const path of [PATH, savedPath]) {
         assert.equal((await page.goto(h.origin + path)).status(), 403)
         await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0)
       }
-      await h.api('dashboard.save', technician.cookie, { name, from, to }, 403)
+      await h.api('dashboard.save', technician.cookie, fields, 403)
       await h.api('dashboard.save', lead.cookie, { name, from: to, to: from }, 400)
       await h.api('access.role', owner, { member: lead.id, role: 'maintainer' })
       await useCookie(lead.cookie)
@@ -131,6 +152,21 @@ export async function dashboardsJourney() {
     } finally {
       await browser.close()
     }
+
+    const personal = await h.submit('dashboard.save', supervisor.cookie, { ...fields, name: 'Sofia’s personal dashboard' }, `${PATH}/{id}`)
+    assert.equal(personal.searchParams.get('notice'), 'Saved.')
+    const personalId = personal.pathname.split('/').at(-1)
+    await h.api('access.end', owner, { member: supervisor.id })
+    const preview = await h.api(`record-erasure-preview?kind=user&id=${supervisor.id}`, owner)
+    assert.equal(preview.eligible, true, JSON.stringify(preview.blockers))
+    assert.equal(preview.dependencies.gk_maintenance_dashboards, 1)
+    assert.equal(preview.dependencies.gk_form_saves, 1)
+    const { result } = await h.api('record.erase', owner, { kind: 'user', id: supervisor.id, token: preview.token, confirm: true })
+    assert.equal(result.removed.gk_maintenance_dashboards, 1)
+    assert.equal(result.removed.gk_form_saves, 1)
+    const retained = (await h.api('audit?action=dashboard.save', owner)).rows.find(row => row.subject === personalId)
+    assert.equal(retained.actor_name, 'Erased user')
+    assert.equal(retained.detail, '{}')
   } finally {
     await h.close()
   }

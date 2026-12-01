@@ -1435,8 +1435,8 @@ Core · target · **partial**
 1. Build a cost-per-operating-hour dashboard for two sites, save/share it and remove one site grant.
 2. Inspect recomputed permitted totals, a missing-hours warning and portable measure definitions.
 
-**Evidence.** `tests/gasket/dashboards-browser.mjs` — dashboardsJourney saves and reopens a personal primary-site dashboard, reconciles PM and downtime charts to fixture work, follows both work-order drill-downs and verifies report access on save and reopen.
-**Gap.** Configurable measures, dimensions and custom fields, dashboard sharing, normalized cross-site comparisons, missing-hours coverage and portable filters, formulas and report versions remain open.
+**Evidence.** `tests/gasket/dashboards-browser.mjs` — dashboardsJourney saves and reopens a personal primary-site dashboard, reconciles both charts and drill-downs to fixture work, verifies live recomputation and refuses unauthorized roles and site selections. Owner-confirmed erasure removes an eligible person's dashboard and save receipt. `tests/gasket/recovery.mjs` — recoveryJourney preserves every saved dashboard field and personal access through installation export and import.
+**Gap.** Configurable measures, dimensions and custom fields, dashboard sharing, normalized cross-site comparisons, missing-hours coverage and standalone export of filters, formulas and report versions remain open.
 
 #### REPORT-008 — Maintenance budgets and repair replacement planning
 

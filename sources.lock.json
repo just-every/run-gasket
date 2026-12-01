@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3f1a31a98f90075f97031154e5bc5b9cdbe4f3873ecf35943a1e22848957e3e6",
+      "sha256": "4eccfcf526f1e084167fd8e5892cbf0da2ea4d81aa8c96b60b4936e20564ac0b",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d7feae1566d9be22f1eeeac9f01fd4ed273cbaac143bc149f2029052e91a597c",
+      "sha256": "b00a38c9312e7d29b33041e279f84361a2bf6b2f16b7c2ec2357806f8d02b6a3",
       "executable": false
     },
     "DEMO.md": {
@@ -1660,7 +1660,7 @@
       "executable": false
     },
     "src/gasket/dashboards.ts": {
-      "sha256": "ef7e2f3af800f50417c1bfdd6bb3f1c5761df60e105ad9bd7dbf5216262352b5",
+      "sha256": "b242454cebfd14f1b769576a4f13a03160c45d2342a2d4dc30dabc946e381aac",
       "executable": false
     },
     "src/gasket/dates.ts": {
@@ -1964,7 +1964,7 @@
       "executable": false
     },
     "src/gasket/record-erasure.ts": {
-      "sha256": "a824c706368b89075937f1219509a481c509f64304ee42aa90d7ff804a5db6e2",
+      "sha256": "f2461bd2be934826a1ffeb5867bd9592db02eec3e24876fc05b5ee8231105e93",
       "executable": false
     },
     "src/gasket/recovery.ts": {
@@ -2240,7 +2240,7 @@
       "executable": false
     },
     "src/gasket/ui/dashboards.ts": {
-      "sha256": "e055687f059b58032ca819dfe73a95f95a70462d9c57cb2d829cf3da3ca2a75e",
+      "sha256": "5b2358a1e4e4e8de498ed6fc0e5fb92ed77eea222621530c975b734cb54e17be",
       "executable": false
     },
     "src/gasket/ui/documents.ts": {
@@ -4868,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/dashboards-browser.mjs": {
-      "sha256": "0d2fd90d166cae12b6cd2d2060d305cb2ce300254be414ed87e32382c15bdbfb",
+      "sha256": "f6867f723b4a740ff4c0d409336ded16954a58623fa69c4d3cfb429a3e79e4bb",
       "executable": false
     },
     "tests/gasket/fixtures.mjs": {
@@ -5000,7 +5000,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "50608229c02f03cbedf68f68dae213e2d3abee22350fbade948cdaa45198cf3f",
+      "sha256": "c06fbc9720982507fc3aeb94a5751a013baffa038a53b3530717c52f31e049bd",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {

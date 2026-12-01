@@ -1,10 +1,11 @@
 import type { Bindings } from '../auth.server'
-import { requireCapability, type Actor } from './actor'
+import { capabilitySql, requireCapability, type Actor } from './actor'
 import { badActors } from './bad-actors'
-import { all, commit, insist, newId, now, one, stmt } from './core'
+import { all, commit, guard, insist, newId, now, one, stmt } from './core'
 import { addDays, daysBetween, isDate, localNow } from './dates'
 import type { Input } from './input'
 import { performance } from './performance'
+import { site } from './site'
 
 type SavedDashboard = { id: string; name: string; from: string; to: string }
 const DASHBOARDS = `SELECT id, name, from_day AS "from", to_day AS "to"
@@ -18,13 +19,17 @@ function dashboardRange(actor: Actor, from: string, to: string) {
 
 export async function saveDashboard(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'board.read')
+  insist(await site(env), 'site_not_set_up', 409)
   input.only(['name', 'from', 'to', 'returnTo'])
   const name = input.text('name', { max: 100 })
   const { from, to } = dashboardRange(actor, input.text('from', { max: 10 }), input.text('to', { max: 10 }))
   const id = newId()
-  await commit(env, [stmt(env, `INSERT INTO gk_maintenance_dashboards (id, site_id, owner_id, name, from_day, to_day, created_at)
-    VALUES (?, 'primary', ?, ?, ?, ?, ?)`, id, actor.id, name, from, to, now())],
-  { actor: actor.id, action: 'dashboard.save', subject: id, detail: { from, to } })
+  const admission = capabilitySql(actor.sessionId, 'board.read')
+  await commit(env, [
+    guard(env, 'stale', admission.sql, ...admission.params),
+    stmt(env, `INSERT INTO gk_maintenance_dashboards (id, site_id, owner_id, name, from_day, to_day, created_at)
+      VALUES (?, 'primary', ?, ?, ?, ?, ?)`, id, actor.id, name, from, to, now()),
+  ], { actor: actor.id, action: 'dashboard.save', subject: id, detail: { from, to } })
   return { id }
 }
 
@@ -45,5 +50,5 @@ export async function maintenanceDashboard(env: Bindings, actor: Actor, url: URL
     badActors(env, actor, reportUrl),
     saved ? [] : all<SavedDashboard>(env, `${DASHBOARDS} ORDER BY created_at DESC, id`, actor.id),
   ])
-  return { saved, dashboards, site: pm.site, from: pm.from, to: pm.to, compliance: pm.compliance, downtime }
+  return { saved, dashboards, site: pm.site, from: pm.from, to: pm.to, compliance: pm.compliance, downtime, computedAt: now() }
 }

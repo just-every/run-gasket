@@ -19,7 +19,13 @@ const workChildren: Record<string, string> = {
   gk_planning_bookings: 'work_order_id=?', gk_planning_slots: 'work_order_id=?',
   gk_work_requirements: 'work_order_id=?', gk_time_entries: 'work_order_id=?',
 }
+// Private dashboards and their save receipts have no independent retention duty.
+const dashboardChildren: Record<string, string> = {
+  gk_maintenance_dashboards: 'owner_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
+  gk_form_saves: "action='dashboard.save' AND member_id IN (SELECT id FROM gk_members WHERE operator_id=?)",
+}
 const userChildren: Record<string, string> = {
+  ...dashboardChildren,
   gk_site_memberships: 'member_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
   oa_provider_session_pins: 'session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',
   oa_provider_sessions: 'session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',
@@ -78,20 +84,25 @@ export async function recordErasurePreview(env: Bindings, actor: Actor, kind: st
   const ignored = new Set([...Object.keys(children), 'gk_audit','gk_record_erasure_results', kind === 'work' ? 'gk_work_orders' : 'gk_members', ...(kind === 'work' ? ['gk_connector_events'] : ['oa_operators','oa_auth_audit','oa_invitation_cancellations'])])
   const needles = kind === 'work' ? [id] : [id,record.operator_id,record.email,record.name].filter(Boolean)
   for (const { name: table } of await all(env, "SELECT name FROM sqlite_master WHERE type='table' AND (name GLOB 'gk_*' OR name GLOB 'oa_*' OR name GLOB 'oc_*' OR name GLOB 'ik_*' OR name GLOB 'rer_*') ORDER BY name")) {
-    if (ignored.has(table) || table === 'gk_guard') continue
+    const erasableRows = kind === 'user' && Object.hasOwn(dashboardChildren, table) ? dashboardChildren[table] : null
+    if ((ignored.has(table) && !erasableRows) || table === 'gk_guard') continue
     const columns = await all(env, `PRAGMA table_info(${quote(table)})`)
     const expressions = columns.filter(c => /TEXT|BLOB/i.test(c.type)).map(c => `COALESCE(CAST(${quote(c.name)} AS TEXT),'')`)
     if (!expressions.length) continue
     const text = joinText(expressions)
-    const holdTable=['gk_retention_holds','gk_retention_scope_holds'].includes(table)
-    const n = await count(`${quote(table)} WHERE ${holdTable?'NOT(kind=? AND record_id=?) AND ':''}(${needles.map(() => `instr(lower(${text}),lower(?))>0`).join(' OR ')})`, [...(holdTable?[kind,id]:[]),...needles])
-    if (n) { dependencies[table] = n; blockers.push(`Retained dependency: ${table}`) }
+    const holdTable = ['gk_retention_holds', 'gk_retention_scope_holds'].includes(table)
+    const references = needles.map(() => `instr(lower(${text}),lower(?))>0`).join(' OR ')
+    const otherHolds = holdTable ? 'NOT(kind=? AND record_id=?) AND ' : ''
+    const retainedRows = erasableRows ? `NOT (${erasableRows}) AND ` : ''
+    const n = await count(`${quote(table)} WHERE ${otherHolds}${retainedRows}(${references})`,
+      [...(holdTable ? [kind, id] : []), ...(erasableRows ? [key] : []), ...needles])
+    if (n) { dependencies[table] = (dependencies[table] ?? 0) + n; blockers.push(`Retained dependency: ${table}`) }
   }
   if (kind === 'work') {
     const related = await count('gk_work_orders WHERE id<>? AND (follow_up_of=? OR merged_into=?)', [id,id,id])
     if (related) blockers.push('Related work')
   }
-  const otherAudit=await count('gk_audit WHERE subject<>? AND (actor=? OR instr(detail,?)>0)',[id,id,id])
+  const otherAudit=await count("gk_audit WHERE subject<>? AND (actor=? OR instr(detail,?)>0) AND NOT (?='user' AND action='dashboard.save' AND actor=?)",[id,id,id,kind,id])
   if(otherAudit) blockers.push('Retained audit for another record')
   if(kind==='user') {
     const unclassifiedAudit=await count("gk_audit WHERE actor<>? AND subject<>? AND instr(detail,?)=0 AND (instr(lower(detail),lower(?))>0 OR instr(lower(detail),lower(?))>0)",[id,id,id,record.email,record.name])
@@ -122,7 +133,7 @@ export async function eraseRecord(env: Bindings, actor: Actor, input: Input) {
     ...await redactionStatements(env.DB),...await invalidateTransfersStatements(env.DB),
     stmt(env,"INSERT INTO gk_guard(code,ok) VALUES('record_erasure',1)"),
     ...Object.entries(children).map(([table,where])=>stmt(env,`DELETE FROM ${quote(table)} WHERE ${where}`,key)),
-    stmt(env,"UPDATE gk_audit SET detail='{}' WHERE subject=?",id),
+    stmt(env,"UPDATE gk_audit SET detail='{}' WHERE subject=? OR (?='user' AND action='dashboard.save' AND actor=?)",id,kind,id),
     ...(kind==='work'?[stmt(env,'DELETE FROM gk_work_orders WHERE id=?',id)]:[
       stmt(env,"UPDATE oa_auth_audit SET value='{}' WHERE actor_id=? OR instr(value,?)>0 OR instr(lower(value),lower(?))>0 OR instr(lower(value),lower(?))>0",record.operator_id,record.operator_id,record.email,record.name),
       stmt(env,"UPDATE gk_retention_scope_holds SET reason='Erased identity' WHERE kind='user' AND record_id=? AND held=0",id),

@@ -1,7 +1,7 @@
 import type { Bindings } from '../../auth.server'
 import type { Actor } from '../actor'
 import { maintenanceDashboard } from '../dashboards'
-import { showDate } from '../dates'
+import { showDate, showInstant } from '../dates'
 import { currentMetricDefinitions } from '../metric-definitions'
 import { card, field, form, h, hidden } from './html'
 import { page } from './shell'
@@ -56,9 +56,10 @@ export async function dashboardsPage(env: Bindings, actor: Actor, url: URL, id: 
       ${card('Date range', h`${filters}${save}`)}${saved}
     </div>`}
     <div class="gk-columns gk-columns-even">${pm}${stops}</div>
-    ${card('Measure definitions', h`<p class="gk-sub">Totals are recalculated from current records each time you open the dashboard.</p>
+    ${card('Measure definitions', h`<p class="gk-sub">Computed ${showInstant(d.computedAt, actor.zone)} (${actor.zone}).</p>
     <dl class="gk-pairs">${MEASURES.map(row => h`
       <div><dt>${row.name} · v${row.version}</dt><dd>${row.formula}
-        <span class="gk-sub">${row.eventTime}</span><span class="gk-sub">${row.exclusions}</span></dd></div>`)}</dl>`)}
+        <span class="gk-sub">${row.eventTime}</span><span class="gk-sub">${row.exclusions}</span>
+        <span class="gk-sub">${row.freshness}</span></dd></div>`)}</dl>`)}
   `, { url })
 }
