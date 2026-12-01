@@ -266,6 +266,7 @@ export async function agentOutcomePolicyJourney() {
     assert.equal((await call(guarded.args, leadToken)).status, 401, 'ended sponsor cannot reuse the original credential or receipt')
     await adopt(autonomousPolicy())
     await h.api('service.create', cookie.owner, { name: 'Refused authority expansion', scopes: ['proposal.decide'], expiresAt: clock() + 3600000, consent: true }, 400)
+    const currentDay = (await h.api('me', cookie.owner)).today
     await h.api('workorder.create', cookie.agent, { asset: assets[0], title: 'Refused direct mutation', due: currentDay }, 403)
     await person('/agents/api/pause', { paused: true })
     assert.equal(code(await call(guarded.args)), 'agents_paused')
