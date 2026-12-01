@@ -5,6 +5,7 @@
 // with every record kept. A cancelled preventive occurrence stays due until its
 // skip is approved (PM-003, exceptions.ts). Nothing here records, completes or approves maintenance.
 import type { Bindings } from '../auth.server'
+import { enqueueRescheduledEmail, enqueueWorkEmail } from './work-email'
 import { requireCapability, type Actor } from './actor'
 import { GasketError, all, commit, guard, insist, newId, now, one, stmt } from './core'
 import { assigneeFits, handoffStatements } from './crew'
@@ -92,7 +93,8 @@ export async function bulk(env: Bindings, actor: Actor, input: Input) {
     if (action === 'assign' && order.team_id && !await one(env, 'SELECT 1 FROM gk_team_members WHERE team_id = ? AND member_id = ?', order.team_id, assignee)) { row.outcome = 'assignee_not_in_team'; continue }
     if (preview) continue
     const change = action === 'assign' ? handoffStatements(env, actor, order, assignee, { team: order.team_id, trade: order.trade, shift: order.shift }, null)
-      : action === 'reschedule' ? [stmt(env, 'UPDATE gk_work_orders SET due_date = ?, version = version + 1 WHERE id = ?', due, id)]
+      : action === 'reschedule' ? [enqueueRescheduledEmail(env, id, due!),
+        stmt(env, 'UPDATE gk_work_orders SET due_date = ?, version = version + 1 WHERE id = ?', due, id)]
       : [stmt(env, "UPDATE gk_work_orders SET status = 'cancelled', version = version + 1, closed_at = ?, closed_by = ? WHERE id = ?", now(), actor.id, id), releaseWithWork(env, actor, id, `Work order cancelled: ${reason}`)]
     const checks = action === 'cancel' ? [
       guard(env, 'parts_still_issued', '(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE work_order_id = ?) = 0', id),
@@ -121,6 +123,7 @@ export async function reopen(env: Bindings, actor: Actor, input: Input) {
   await commit(env, [
     guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_work_orders WHERE id = ? AND version = ? AND status = ?)', order.id, order.version, order.status),
     stmt(env, 'UPDATE gk_work_orders SET status = ?, version = version + 1, closed_at = NULL, closed_by = NULL WHERE id = ?', to, order.id),
+    ...(to === 'returned' ? [enqueueWorkEmail(env, 'returned', order.id)] : []),
   ], { actor: actor.id, action: 'workorder.reopen', subject: order.id, detail: { from: order.status, to, reason } })
   return { id: order.id, status: to }
 }

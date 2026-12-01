@@ -2,6 +2,7 @@ import { offlineWorkJourney } from './offline-work.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { fiixImportJourney } from './fiix-import.mjs'
 import { messagesJourney } from './messages.mjs'
+import { workEmailJourney } from './work-email.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
@@ -62,7 +63,7 @@ import { now, zone } from './clock.mjs'
 // application interruption checks. Reports exercises outcomes on the unwrapped Worker.
 const requiredMigrationJourney=()=>genericMigrationJourney({requiredRows:2_000})
 const independent = new Map([
-  [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
+  [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workEmailJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
   [requiredMigrationJourney,'inventory-1'],
@@ -116,6 +117,7 @@ try {
   await check('FIELD-002 offline work checklist and conflict retention', offlineWorkJourney)
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Fiix asset CSV move-in', fiixImportJourney)
+  await check('PM-005 work-order email alerts', workEmailJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)

@@ -10,6 +10,7 @@ import { assertIntervalBounds } from './intervals'
 // as missed. Editing a schedule previews its issued work (which keeps its due
 // date and checklist revision) and its next dates before and after the change.
 import type { Bindings } from '../auth.server'
+import { enqueueDeferredScheduleEmail } from './work-email'
 import { requireCapability, type Actor } from './actor'
 import { closures, nextAllowed, policyFields, policyOf, stepCalendar, upcoming } from './calendar'
 import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
@@ -81,6 +82,7 @@ export async function decideException(env: Bindings, actor: Actor, input: Input)
     } else {
       // The issued work, if any, moves with it and keeps its checklist revision.
       statements.push(stmt(env, 'UPDATE gk_schedules SET next_due_date = ?, revision = revision + 1 WHERE id = ?', exception.until, schedule!.id),
+        enqueueDeferredScheduleEmail(env, schedule!.id, exception.until),
         stmt(env, "UPDATE gk_work_orders SET due_date = ?, version = version + 1 WHERE schedule_id = ? AND status NOT IN ('closed', 'cancelled')", exception.until, schedule!.id))
     }
   }

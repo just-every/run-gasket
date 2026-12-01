@@ -15,6 +15,7 @@ import { CURRENT_REVISION } from './checklists'
 import { leadDays } from './site'
 import { toolList, toolNames, toolStatements } from './tools'
 import { workOrder } from './work'
+import { enqueueWorkEmail } from './work-email'
 
 export async function createRoute(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'register.manage')
@@ -47,7 +48,7 @@ function runStatements(env: Bindings, actor: Pick<Actor, 'id'>, route: Row, stop
   const run = newId(), orders = stops.map(() => newId())
   const statements = [stmt(env, 'INSERT INTO gk_route_runs (id, route_id, due_date, occurrence, issued_by, issued_at) VALUES (?, ?, ?, ?, ?, ?)', run, route.id, due, occurrence, actor.id, now()),
     ...stops.flatMap((stop, index) => [stmt(env, `INSERT INTO gk_work_orders (id, number, asset_id, kind, title, checklist_revision_id, due_date, assignee_id, route_run_id, route_position, status, created_by, created_at) VALUES (?, ${NEXT_NUMBER}, ?, 'preventive', ?, ${CURRENT_REVISION}, ?, ?, ?, ?, 'open', ?, ?)`,
-      orders[index], stop.asset_id, `${route.name}: stop ${index + 1} of ${stops.length}`, stop.checklist_id, due, assignee, run, stop.position, actor.id, now()), ...toolStatements(env, orders[index], route.tools)])]
+      orders[index], stop.asset_id, `${route.name}: stop ${index + 1} of ${stops.length}`, stop.checklist_id, due, assignee, run, stop.position, actor.id, now()), ...(assignee ? [enqueueWorkEmail(env, 'generated', orders[index])] : []), ...toolStatements(env, orders[index], route.tools)])]
   const audits = [{ actor: actor.id, action: 'route.issue', subject: route.id, detail: { run, due, assignee, stops: stops.length, ...(occurrence ? { occurrence } : {}) } }, ...orders.map(id => ({ actor: actor.id, action: 'workorder.create', subject: id, detail: { route: route.id, run } }))]
   return { run, orders, statements, audits }
 }

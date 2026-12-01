@@ -56,4 +56,8 @@ Next: [Doing the work](doing-the-work.md).
 
 ## Reminders, blockers and escalation
 
-Gasket reminds the assignee a day before work is due and again once it is overdue, under **More → Notices** and on the work order. The assignee answers **I am on it** or **Report a blocker**: parts, access, skill or production, with who owns it, the next action and when it is promised. If nobody answers, or the work stays overdue, the leads are told, and after longer the supervisors; a blocker that misses its promised date is chased too. A lead sets these days under **Chase rule**. Handing overdue work to someone else is a lead's decision and keeps its overdue age. Email and push are not sent yet: the notices are in Gasket.
+Gasket reminds the assignee a day before work is due and again once it is overdue, under **More → Notices** and on the work order. The assignee answers **I am on it** or **Report a blocker**: parts, access, skill or production, with who owns it, the next action and when it is promised. If nobody answers, or the work stays overdue, the leads are told, and after longer the supervisors; a blocker that misses its promised date is chased too. A lead sets these days under **Chase rule**. Handing overdue work to someone else is a lead's decision and keeps its overdue age.
+
+## Work-order email
+
+With an email provider configured, assignees receive a link when Gasket generates, assigns, reassigns, reschedules or returns their work. Eligible independent reviewers receive a link when work is ready for review. Open **More → Notices** to choose which events email you, set quiet hours in the site's time zone, and see delivery status. The email link takes you to the work order after you sign in. A provider's acceptance and your work acknowledgment are recorded separately.

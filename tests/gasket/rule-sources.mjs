@@ -5,6 +5,8 @@ export async function ruleSourcesJourney() {
   try {
     await h.api('site.configure',owner,{name:'Great Lakes Assembly',timezone:'UTC'})
     const me=(await h.api('me',owner)).id
+    await h.api('access.give',owner,{name:'Independent supervisor',email:'supervisor@example.test',role:'supervisor'})
+    const supervisor=await h.signIn('supervisor@example.test')
     const asset=(await h.api('asset.create',owner,{tag:'PRESS-2',name:'Line 2 press',location:'Line 2',category:'Press'})).id
     const rule=async(trigger,actions,conditions=[{field:'asset',op:'eq',value:asset}])=>{
       const saved=await h.api('rules.save',owner,{name:`Respond to ${trigger}`,trigger,priority:10,conditions,actions,reason:'Current site maintenance response'})
@@ -27,7 +29,9 @@ export async function ruleSourcesJourney() {
     const meter=(await h.api('meter.create',owner,{asset,name:'Cycles',unit:'cycles',kind:'counter'})).id
     await h.api('meter.feed',owner,{meter,source:'synthetic-gasket-7',value:'100',unit:'cycles',takenOn:'2026-10-21T11:30'})
     await h.api('workorder.readings',owner,{workOrder:work,meter:[meter],value:['110'],takenOn:'2026-10-21T11:45'})
-    await h.scheduled(Date.parse('2026-10-21T12:15:00Z'))
+    await h.scheduled('*/15 * * * *',Date.parse('2026-10-21T12:15:00Z'))
+    const deliveries=async(cookie,order)=>(await h.api('work-email',cookie)).deliveries.filter(row=>row.work===order)
+    assert.deepEqual((await deliveries(owner,work)).map(row=>[row.event,row.state]).sort(),[['assigned','accepted'],['rescheduled','accepted']])
     view=await h.api('rules',owner)
     for(const [trigger,definition] of definitions) {
       const completed=view.runs.filter(r=>r.rule_id===definition.id&&r.outcome==='completed')
@@ -50,6 +54,9 @@ export async function ruleSourcesJourney() {
     const approval=await rule('work.created',[{type:'request_approval'}],[{field:'asset',op:'eq',value:approvalAsset}])
     const submitted=(await h.api('workorder.create',owner,{asset:approvalAsset,title:'Completed extractor check',due:'2026-10-21',assignee:me})).id
     assert.equal((await h.api(`work/${submitted}`,owner)).status,'submitted','requesting approval never approves work')
+    await h.scheduled('*/15 * * * *',Date.parse('2026-10-21T12:30:00Z'))
+    assert.deepEqual((await deliveries(supervisor,submitted)).map(row=>[row.event,row.state]),[['review_ready','accepted']])
+    assert.ok(!(await deliveries(owner,submitted)).some(row=>row.event==='review_ready'),'the assignee cannot review their own work')
     await h.api('rules.control',owner,{rule:approval.id,revision:approval.revision,paused:true,reason:'Keep later scope scenario open'})
     const tech=(await h.api('access.give',owner,{name:'Maya Chen',email:'scope@example.test',role:'maintainer'})).id
     const scopeRule=await rule('work.created',[{type:'priority',value:'high'},{type:'assign',person:tech}],[{field:'asset',op:'eq',value:approvalAsset}])

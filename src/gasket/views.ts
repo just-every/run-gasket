@@ -48,6 +48,7 @@ import { checklistDetail, checklistList } from './checklists'
 import { closures } from './calendar'
 import { thread } from './comments'
 import { chaseRule, notices } from './chasing'
+import { workEmailView } from './work-email'
 import { teamList } from './crew'
 import { performance } from './performance'
 import { reliability } from './reliability'
@@ -164,6 +165,7 @@ export const views: Record<string, View> = {
   closures: env => closures(env),
   scheduler: (env, actor) => schedulerView(env, actor),
   notices: (env, actor) => notices(env, actor),
+  workEmail: (env, actor) => workEmailView(env, actor),
   chaseRule: env => chaseRule(env),
   teams: env => teamList(env),
   performance: (env, actor, _id, url) => performance(env, actor, url),

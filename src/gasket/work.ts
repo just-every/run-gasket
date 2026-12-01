@@ -2,6 +2,7 @@ import { pageRows, WORK_EXPORT_LIMIT, type PageSource } from './pagination'
 import { cell } from './audit'
 import { agentContext } from './agent-door/context'
 import { laborView } from './labor'
+import { enqueueWorkEmail } from './work-email'
 import { requestSources } from './request-sources'
 // Clauses 6–8: work orders, assignment and the assigned person's record of the
 // work: checklist results, evidence, readings, parts, downtime and findings.
@@ -106,7 +107,7 @@ export async function createCorrective(env: Bindings, actor: Actor, input: Input
   if (assignee) await assigneeFits(env, assignee, crew.team)
   const estimateMinutes = estimate(input) ?? (template?.estimate_minutes as number | null) ?? null
   const id = newId()
-  await commit(env, [stmt(env, `INSERT INTO gk_work_orders (id, number, asset_id, location, kind, title, description, due_date, assignee_id, team_id, trade, shift, estimate_minutes, priority, template_id, template_revision, required_fields, requires_evidence, checklist_revision_id, work_started_on, work_ended_on, created_via, status, created_by, created_at) VALUES (?, ${NEXT_NUMBER}, ?, ?, 'corrective', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`, id, asset?.id ?? null, location, title, description, due, assignee, crew.team, crew.trade, crew.shift, estimateMinutes, priority, template?.id ?? null, template?.revision ?? null, template?.required_fields ?? null, template?.requires_evidence ?? 0, checklistRevision, startedOn, endedOn, sourceDoor ?? null, actor.id, now()), ...(also?.(id) ?? [])],
+  await commit(env, [stmt(env, `INSERT INTO gk_work_orders (id, number, asset_id, location, kind, title, description, due_date, assignee_id, team_id, trade, shift, estimate_minutes, priority, template_id, template_revision, required_fields, requires_evidence, checklist_revision_id, work_started_on, work_ended_on, created_via, status, created_by, created_at) VALUES (?, ${NEXT_NUMBER}, ?, ?, 'corrective', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`, id, asset?.id ?? null, location, title, description, due, assignee, crew.team, crew.trade, crew.shift, estimateMinutes, priority, template?.id ?? null, template?.revision ?? null, template?.required_fields ?? null, template?.requires_evidence ?? 0, checklistRevision, startedOn, endedOn, sourceDoor ?? null, actor.id, now()), ...(assignee ? [enqueueWorkEmail(env, 'assigned', id)] : []), ...(also?.(id) ?? [])],
     { actor: actor.id, action: 'workorder.create', subject: id, detail: { ...(asset ? { asset: asset.id } : { location }), title, due, assignee, priority, ...(template ? { template: template.id, templateRevision: template.revision } : {}), ...(checklistRevision ? { checklistRevision } : {}), ...(startedOn ? { startedOn, endedOn } : {}), ...(estimateMinutes ? { estimateMinutes } : {}), ...(crew.team || crew.trade || crew.shift ? crew : {}), ...(proposal ? { proposal } : {}), ...(sourceDoor ? { door: sourceDoor } : {}) } })
   return { id }
 }

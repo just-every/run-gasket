@@ -1,4 +1,5 @@
 import { runReportSchedules } from './report-schedules'
+import { dispatchWorkEmails } from './work-email'
 import { overdueRuleEvents } from './rule-events'
 import { runRequestEscalations } from './request-response'
 import { runConnectors } from './connector-jobs'
@@ -59,6 +60,7 @@ export async function runScheduler(env: Bindings, at: number, cron = SCHEDULER.c
       await executeRule(env, 'vendor', day, 'cron', { instant: at })
       await executeRule(env, 'connectors', day, 'cron', { instant: at })
       await overdueRuleEvents(env,at)
+      await dispatchWorkEmails(env, current.timezone)
       await runReportSchedules(env)
       const created = pm.output?.created.length ?? 0
       const runs = routes.output && 'runs' in routes.output ? routes.output.runs : []
