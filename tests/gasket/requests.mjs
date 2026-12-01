@@ -1,6 +1,6 @@
 // Operator intake through the built Worker's HTTP doors; no direct DB writes.
 import assert from 'node:assert/strict'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
@@ -28,6 +28,94 @@ export async function requestFixture(options) {
   }
   return {h,cookie,asset,fields,portal,target,payload,post}
 }
+
+export async function requestEmailJourney() {
+  const emailPortal = randomUUID(), address = 'faults@example.test', secret = randomBytes(32).toString('base64url')
+  const {h,cookie,asset} = await requestFixture({bindings:{
+    GASKET_INBOUND_ADDRESS:address, GASKET_INBOUND_PORTAL:emailPortal, GASKET_INBOUND_SECRET:secret,
+  }})
+  const sender = 'tech@example.test', description = 'Seal leaking by the pump coupling'
+  const wire = ({from=sender, tag='PUMP-22', photo=png, id=randomUUID()}={}) => [
+    `From: Operator <${from}>`, `To: ${address}`, `Subject: Asset: ${tag}`, `Message-ID: <${id}@example.test>`,
+    'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary="gasket-fault"', '',
+    '--gasket-fault', 'Content-Type: text/plain; charset=utf-8', '', description,
+    '--gasket-fault', 'Content-Type: image/png', 'Content-Disposition: attachment; filename="leak.png"',
+    'Content-Transfer-Encoding: base64', '', photo.toString('base64'), '--gasket-fault--', '',
+  ].join('\r\n')
+  async function deliver(message, {verified=sender, authenticated=true}={}) {
+    const result = await h.raw('/hooks/gasket/request-email', {method:'POST',form:message,headers:{
+      ...(authenticated ? {authorization:`Bearer ${secret}`} : {}), 'content-type':'message/rfc822',
+      'x-gasket-envelope-to':address, 'x-gasket-verified-sender':verified,
+    }})
+    return {status:result.status, body:await result.json()}
+  }
+  try {
+    await h.api('request.portal',cookie.owner,{portal:emailPortal,name:'Faults by email'})
+    await h.api('request.target',cookie.owner,{portal:emailPortal,kind:'asset',asset,name:'Assembly pump by email',publishConsent:true})
+    const portalPage = await (await h.raw(`/request/${emailPortal}`,{cookie:cookie.tech})).text()
+    assert.ok(portalPage.includes(`href="mailto:${address}"`))
+    assert.match(portalPage,/Asset: YOUR-TAG/)
+
+    const messageId = randomUUID(), message = wire({id:messageId})
+    assert.deepEqual(await deliver(message,{authenticated:false}),{status:401,body:{error:'relay_unauthorized'}})
+    const delivered = await Promise.all([deliver(message),deliver(message)])
+    assert.deepEqual(delivered.map(r=>r.status).sort(),[200,201])
+    assert.deepEqual(delivered[0].body,delivered[1].body)
+    assert.deepEqual(await deliver(message),{status:200,body:delivered[0].body})
+
+    const queue = await h.api('requests',cookie.lead)
+    assert.equal(queue.length,1,'concurrent replay creates one request')
+    const [entry] = queue
+    assert.equal(entry.number,delivered[0].body.number)
+    assert.equal(entry.asset_id,asset)
+    assert.equal(entry.description,description)
+    assert.equal(entry.urgency,'normal')
+    const detail = await h.api(`requests/${entry.id}`,cookie.tech)
+    assert.equal(detail.contact,sender)
+    assert.equal(detail.reported_by_email,1)
+    assert.equal(detail.timeline.length,1)
+    assert.equal(detail.files.length,1)
+    const path = `/app/request-files/${detail.files[0].id}`
+    assert.equal(detail.files[0].filename,'leak.png')
+    const file = await h.raw(path,{cookie:cookie.lead})
+    assert.equal(file.status,200)
+    assert.equal(file.headers.get('content-type'),'image/png')
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()),png)
+    assert.equal((await h.raw(path,{cookie:cookie.other})).status,403)
+    const page = await (await h.raw(`/app/requests/${entry.id}`,{cookie:cookie.lead})).text()
+    assert.match(page,/Reported by email · Verified sender/)
+    assert.ok(page.includes(`href="${path}"`))
+
+    const outsider = 'outsider@example.test'
+    const unauthorized = await deliver(wire({from:outsider}),{verified:outsider})
+    assert.equal(unauthorized.status,403)
+    assert.equal(unauthorized.body.error,'sender_not_authorized')
+    const spoofed = await deliver(wire({from:outsider,id:messageId}))
+    assert.equal(spoofed.status,403,'a mismatched MIME From cannot replay an accepted Message-ID')
+    const wrongAsset = wire({tag:'UNKNOWN-22'})
+    const unmapped = await deliver(wrongAsset)
+    assert.equal(unmapped.status,422)
+    assert.equal(unmapped.body.error,'asset_not_mapped')
+    assert.deepEqual(await deliver(wrongAsset),unmapped,'a rejection is also replay-safe')
+    const invalid = await deliver(wire({photo:Buffer.from('not a photo')}))
+    assert.equal(invalid.status,422)
+    assert.equal(invalid.body.error,'invalid_photo')
+    assert.equal((await h.api('requests',cookie.lead)).length,1)
+
+    const rejections = await (await h.raw('/app/requests',{cookie:cookie.lead})).text()
+    assert.match(rejections,/Rejected fault emails/)
+    assert.match(rejections,/Use a relay-verified address/)
+    assert.match(rejections,/Use the exact tag of an active asset/)
+    for(const refusal of [unauthorized,spoofed,unmapped,invalid]) {
+      assert.ok(refusal.body.reference)
+      assert.equal(rejections.split(refusal.body.reference).length,2,'one visible row per rejected delivery')
+    }
+    assert.ok(!rejections.includes(outsider) && !rejections.includes('UNKNOWN-22'))
+    assert.equal((await h.raw('/app/requests',{cookie:cookie.tech})).status,403)
+    console.log('REQ-006 relayed MIME, verified sender, exact asset mapping, concurrent replay, photo link and visible private rejections passed')
+  } finally {await h.close()}
+}
+
 export async function requestPortalJourney() {
   const f=await requestFixture(),{h,cookie,asset,fields,portal,target,payload,post}=f
   try {
@@ -139,7 +227,7 @@ async function requestScreens(f,requestId) {
   finally {await context.close();await browser.close()}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  const journeys={portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
+  const journeys={portal:requestPortalJourney,email:requestEmailJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
   const task=process.env.REQUEST_JOURNEY || 'all'
   assert.ok(task==='all' || Object.hasOwn(journeys,task),`Unknown request journey: ${task}`)
   for(const journey of task==='all'?Object.values(journeys):[journeys[task]])await journey()

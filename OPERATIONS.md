@@ -69,6 +69,50 @@ resource ownership, migrations, receipt and health checks are defined there.
 Local validation does not prove hosted acceptance, provider delivery or remote
 health.
 
+## Fault reports by email
+
+In **Settings → Request portals**, create an authenticated portal with no
+required custom fields. Publish an asset target for each asset operators may
+report by email. Set the following optional Worker bindings through the
+self-owned deployment's private inputs:
+
+| Binding | Value |
+| --- | --- |
+| `GASKET_INBOUND_ADDRESS` | The mailbox handled by your relay, such as `faults@example.com`. |
+| `GASKET_INBOUND_PORTAL` | The ID after `/request/` in that portal's **Open portal** link. |
+| `GASKET_INBOUND_SECRET` | An installation-specific, randomly generated secret of at least 32 characters, shared privately with your relay. |
+
+Configure your self-hosted mail relay to accept the fault mailbox only through
+authenticated submission where it can verify the sender's exact mailbox. Bind
+the sender address to the account authenticated by the relay. For each accepted
+message, make this HTTPS request from the relay, with the original MIME bytes as
+the body:
+
+```http
+POST /hooks/gasket/request-email
+Content-Type: message/rfc822
+Authorization: Bearer <shared relay secret>
+X-Gasket-Envelope-To: faults@example.com
+X-Gasket-Verified-Sender: <mailbox verified by the relay>
+```
+
+Set the two `X-Gasket` headers from the relay's authenticated sender and actual
+envelope recipient. Gasket checks the verified sender against both the MIME
+`From` and the installation's active human members. Keep the bearer credential
+and authorization header out of delivery logs. The relay can send the body from
+a spool file with an HTTP client's binary mode, such as `curl --data-binary
+@message.eml`, using its private HTTP configuration for the headers.
+
+Operators send a new message from their work address with a subject such as
+`Asset: PUMP-22`, a plain-text description, and optional JPEG or PNG photos.
+Use the exact asset tag. The relay must preserve the original `Message-ID` when
+retrying. A `201` with a request number confirms intake and a `200` returns the
+same number for a replay. Retry temporary `5xx` failures with the same message.
+For a permanent rejection, relay the reason and reference to the sender; after
+correcting it, the operator sends a new message. Owners and leads can see recent
+rejections under **Requests → Rejected fault emails**. The application accepts
+up to five photos, with 1.5 MB per photo, 3 MB combined and 4.5 MB on the wire.
+
 ## Model runs
 
 Agent runs (More, Agent runs) stay off until the installation has `AI_ENABLED` set to `true` and an `AI_API_KEY`. `AI_BASE_URL` names any OpenAI-compatible chat endpoint (default OpenAI's `/v1`; HTTPS only) and `AI_DEADLINE_MS` the wait before a run is recorded as uncertain (default 45000). `deploy.json` declares them for a self-owned deployment: the key is an optional secret, never a variable, and no door, export, audit entry or error returns it. A managed hosting deployment does not declare these settings yet, so runs are unavailable there. Each run is one provider call that may be billed: the grant's dollar budget is a ceiling on reserves and reported usage priced at the owner's per-million-token rates, not a reconciliation against the provider's own bill, so compare the export's cost column with the provider's usage page.

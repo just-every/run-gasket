@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 58 | 37 | 135 |
-| All | 54 | 60 | 37 | 151 |
+| Target and push further | 40 | 59 | 36 | 135 |
+| All | 54 | 61 | 36 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1910,7 +1910,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `REQ-003` | Triage, duplicate linking and corrective conversion | target | done | `tests/gasket/requests.mjs` — "requestTriageJourney" |  |
 | `REQ-004` | Requester status and two-way updates | target | missing |  | No requester status page, conversation or lifecycle notifications. |
 | `REQ-005` | Response targets and escalation | target | done | `tests/gasket/requests.mjs` — "requestResponseJourney" |  |
-| `REQ-006` | Email and Google Forms intake | target | missing |  | No maintenance inbound email or Google Forms connector. |
+| `REQ-006` | Email and Google Forms intake | target | partial | `tests/gasket/requests.mjs` — `requestEmailJourney`: relayed MIME photo, Message-ID replay, authenticated sender and mapped asset, linked request/photo and visible triage rejections. `OPERATIONS.md` — Fault reports by email relay setup. | Email reply linking, acknowledgment mail and the Google Forms connector remain missing. |
 | `REQ-007` | Request reporting and operator adoption | target | done | `tests/gasket/requests.mjs` — "requestReportJourney" |  |
 | `REQ-008` | Escalation to assigned staff and groups | target | missing |  | No escalation to assigned staff or groups; requires ADMIN-004 requester groups and ADMIN-002 site scope. REQ-005 denies other recipients by default within existing triage access. |
 | `PLAN-001` | Priority, lifecycle and reusable work templates | target | done | `tests/gasket/flows.mjs` — "PLAN-001 work priority and reusable templates" |  |
