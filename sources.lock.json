@@ -4916,7 +4916,7 @@
       "executable": false
     },
     "tests/gasket/monthly-maintenance.mjs": {
-      "sha256": "883a1e61da899f1d13266a3d0575b2b28318ad43c0f45c2e7de4aca3406a51b3",
+      "sha256": "0f53d8b89168bdccb0f6e9ed706cad0d0e1481d7919496fff2e0b1a7250f1565",
       "executable": false
     },
     "tests/gasket/nested.mjs": {

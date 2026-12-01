@@ -74,6 +74,7 @@ export async function monthlyMaintenanceJourney() {
     assert.equal((await h.submit('report.schedule', owner, body, monthlyForm)).searchParams.get('notice'), 'Saved.')
     const readSchedules = (cookie = owner) => h.api('report-schedules', cookie)
     const [schedule] = (await readSchedules()).schedules
+    const readSchedule = async cookie => (await readSchedules(cookie)).schedules.find(row => row.id === schedule.id)
     assert.equal(schedule.report, body.report)
     assert.match(await page(`${settings}?edit=${schedule.id}`), /Monthly on day 1 00:15/)
     for (const ext of ['pdf', 'csv']) {
@@ -197,12 +198,12 @@ export async function monthlyMaintenanceJourney() {
     assert.doesNotMatch(attachment('dataset.csv').toString(), /987654|cents_per_hour/)
     const delivered = await readSchedules()
     assert.deepEqual(delivered.deliveries.map(row => [row.occasion, row.state, row.fingerprint]), [['2028-02', 'accepted', csv.fingerprint]])
-    assert.equal(delivered.schedules[0].next_day, '2028-04-01')
+    assert.equal((await readSchedule()).next_day, '2028-04-01')
 
     await h.api('report.schedule', owner, { ...body, schedule: schedule.id, revision: 1, firstDay: '2028-03-02' })
     await h.scheduled(cron, Date.parse('2028-03-02T05:15:00Z'))
     assert.equal(messages().length, 1, 'changing the day cannot replay the same reporting month')
-    assert.equal((await readSchedules()).schedules[0].next_day, '2028-04-02')
+    assert.equal((await readSchedule()).next_day, '2028-04-02')
     const delayedTick = Date.parse('2028-05-02T04:15:00Z')
     assert.equal((await h.setClockInstant(delayedTick)).status, 204)
     const signed = await h.signIn(h.vars.OWNER_EMAIL)
@@ -210,7 +211,7 @@ export async function monthlyMaintenanceJourney() {
     assert.equal(messages().length, 2, 'a delayed tick dispatches only the oldest due month')
     const delayed = dataset(Buffer.from(messages()[1].attachments.find(item => item.filename === 'dataset.csv').content, 'base64').toString())
     assert.deepEqual(delayed.metadata.period, { from: '2028-03-01', to: '2028-03-31' })
-    assert.equal((await readSchedules(signed)).schedules[0].next_day, '2028-05-02')
+    assert.equal((await readSchedule(signed)).next_day, '2028-05-02')
     await checkArchive(h, await readSchedules(signed), delayedTick)
     console.log('REPORT-006 monthly pack: local month-end, PDF/CSV source reconciliation, site authorization, retry, catch-up and inactive restore passed')
   } finally {
