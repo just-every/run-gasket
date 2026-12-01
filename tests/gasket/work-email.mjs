@@ -11,7 +11,7 @@ export async function workEmailJourney() {
   let h
   try {
     await disk.migrate()
-    h = await harness({ installation: disk, clockInstant: midnight })
+    h = await harness({ installation: disk, clockInstant: midnight, pmGate: true })
     const owner = await h.owner()
     await h.api('site.configure', owner, { name: 'Harbour Workshop', timezone: 'America/New_York' })
     const add = async (name, role) => {
@@ -25,7 +25,7 @@ export async function workEmailJourney() {
     const lead = await add('planner', 'lead')
     const ownerId = (await h.api('me', owner)).id
     const tick = async (minutes = 0, scheduledMinutes = minutes) => {
-      await h.setClockInstant(midnight + minutes * minute)
+      assert.equal((await h.setClockInstant(midnight + minutes * minute)).status, 204)
       return h.scheduled('*/15 * * * *', midnight + scheduledMinutes * minute)
     }
     const work = (id, cookie = owner) => h.api(`work/${id}`, cookie)
@@ -61,9 +61,10 @@ export async function workEmailJourney() {
     assert.match(await page(tech.cookie), /Held for quiet hours/)
     assert.match(await page(tech.cookie), /Disabled in your preferences/)
     assert.equal((await ledger(next.cookie)).deliveries.length, 0)
-    await tick(345)
+    await tick(345.1, 345)
     assert.equal(mailFor(generated).length, 0)
     await tick(360, 345) // A late cron event uses the current local time.
+    assert.equal(mailFor(generated).length, 1, 'a late prior run does not delay the first tick after quiet hours')
     await tick(360)
     assert.equal(mailFor(disabled).length, 0)
     assert.equal(mailFor(generated).length, 1)
@@ -137,7 +138,7 @@ export async function workEmailJourney() {
     assert.equal(mailFor(order).length, 5)
     const { vars } = h
     await h.close()
-    h = await harness({ installation: disk, vars, clockInstant: midnight + 435 * minute })
+    h = await harness({ installation: disk, vars, clockInstant: midnight + 435 * minute, pmGate: true })
     await tick(435)
     assert.equal((await keyedCreate()).id, order)
     await tick(450)

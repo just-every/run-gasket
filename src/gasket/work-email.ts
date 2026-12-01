@@ -84,6 +84,7 @@ interface Delivery {
 }
 
 const WAITING = "state IN ('queued', 'deferred')"
+const CRON_INTERVAL = 15 * 60_000
 
 async function destination(env: Bindings, delivery: Delivery) {
   const eligibility = delivery.event === 'review_ready'
@@ -118,12 +119,13 @@ async function dispatchWorkEmail(env: Bindings, delivery: Delivery, zone: string
   const quiet = !disabled && isQuiet(settings, localNow(zone, at).slice(11))
   const state = disabled ? 'suppressed' : quiet ? 'deferred' : 'unconfirmed'
   const reason = disabled ? 'event_disabled' : quiet ? 'quiet_hours' : 'submission_unconfirmed'
+  const availableAt = quiet ? (Math.floor(at / CRON_INTERVAL) + 1) * CRON_INTERVAL : at
   // Claim before contacting the provider. A restart leaves a visible unconfirmed outcome
   // and never repeats a submission that may already have reached the provider.
   const claimed = await stmt(env, `UPDATE gk_work_email_deliveries SET state = ?, reason = ?, available_at = ?, finished_at = ?
     WHERE id = ? AND ${WAITING} AND available_at <= ?
     AND COALESCE((SELECT revision FROM gk_work_email_preferences WHERE member_id = recipient_id), 0) = ?`,
-  state, reason, quiet ? at + 15 * 60_000 : at, disabled ? at : null, delivery.id, at, revision).run()
+  state, reason, availableAt, disabled ? at : null, delivery.id, at, revision).run()
   if (!claimed.meta.changes || state !== 'unconfirmed') return
 
   const target = await destination(env, delivery)

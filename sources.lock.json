@@ -284,7 +284,7 @@
       "executable": false
     },
     "docs/preventive-work.md": {
-      "sha256": "1f934fd19b6297b51d98a73c791736415fcbf55d59d7412e27ddf184cbfc8b4a",
+      "sha256": "88fb1dc7bc8120c1e28d35e3d1f9f75233eff2e7ce63b4967d48c98c5738f031",
       "executable": false
     },
     "docs/qualification-custody.md": {
@@ -2204,7 +2204,7 @@
       "executable": false
     },
     "src/gasket/ui/chasing.ts": {
-      "sha256": "018dc598a4d16061a87bf50b9c772013970e3279c2c146eb5c2eb14c7641d89f",
+      "sha256": "559fa35a3b30cb778444863fff9a6d83003fbdc6daac42b56f2c2470be979658",
       "executable": false
     },
     "src/gasket/ui/codes.ts": {
@@ -2444,7 +2444,7 @@
       "executable": false
     },
     "src/gasket/work-email.ts": {
-      "sha256": "3715fc319e2e816222f4e9109ea537c058ead6b2cc462e940caef3d65bf51cc1",
+      "sha256": "5b7ad80add333f4db9d5d8bb57d17df26a4dc5850f63b39e8348711154eefa49",
       "executable": false
     },
     "src/gasket/work-fields.ts": {
@@ -5104,7 +5104,7 @@
       "executable": false
     },
     "tests/gasket/work-email.mjs": {
-      "sha256": "6152543237b1869e726b38674ca4e0f2b12156abfff1810cf5d6544795de3254",
+      "sha256": "fe559d256bb563d657adc416592f91bdcb72f1746c5ceaf1e5c4f4da7f854248",
       "executable": false
     },
     "tests/gasket/work-pagination.mjs": {
