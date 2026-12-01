@@ -3,6 +3,66 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { harness, file } from './harness.mjs'
 
+async function delegatedPurchaseDrafts(h, cookie, ids, draft) {
+  const buyer = cookie.max, member = ids.max
+  const access = 'access.purchaseDraft'
+  const grant = { member, allowed: true, revision: 0 }
+  const page = async (path, signed) => {
+    const response = await h.raw(path, { cookie: signed })
+    assert.equal(response.status, 200, path)
+    return response.text()
+  }
+  const draftForm = 'action="/app/do/purchase.save"'
+  assert.ok((await page('/app/access', cookie.owner)).includes(`action="/app/do/${access}"`))
+  assert.ok(!(await page('/app/purchase-orders', buyer)).includes(draftForm))
+  await h.api(access, undefined, grant, 401)
+  await h.api(access, buyer, grant, 403)
+  await h.api(access, cookie.owner, { ...grant, member: ids.agent }, 403)
+  const granted = await h.submit(access, cookie.owner, grant, '/app/access')
+  assert.equal(granted.searchParams.has('error'), false)
+  const list = await page('/app/purchase-orders', buyer)
+  assert.ok(list.includes(draftForm))
+  assert.ok(!list.includes('action="/app/do/quote.save"'))
+  await h.api('quote.save', buyer, { ...draft, reference: 'Restricted' }, 403)
+  await h.api('purchase.save', cookie.lead, draft, 403)
+  const otherSite = await h.raw('/api/gasket/purchase.save', { cookie: buyer, body: draft, headers: { 'x-gasket-site': 'other-company' } })
+  assert.equal(otherSite.status, 404)
+
+  const created = await h.submit('purchase.save', buyer, draft, '/app/purchase-orders/{id}')
+  assert.equal(created.searchParams.has('error'), false)
+  const order = created.pathname.split('/').pop()
+  assert.ok((await page(created.pathname, buyer)).includes(draftForm))
+  const read = () => h.api(`purchase-orders/${order}`, cookie.sam)
+  assert.equal((await read()).created_by, member)
+  const revised = await h.api('purchase.save', buyer, { ...draft, order, revision: 1, reason: 'Revised bearing quantities', quantity: ['12', '1.5'] })
+  assert.equal(revised.revision, 2)
+  await h.api('purchase.approve', buyer, { order, revision: 2 }, 403)
+  await h.api('purchase.approve', cookie.sam, { order, revision: 1 }, 409)
+  await h.api('purchase.approve', cookie.sam, { order, revision: 2, note: 'Reviewed the revised quantities' })
+  const approved = await read()
+  assert.deepEqual(approved.revisions.map(row => row.created_by), [member, member])
+  assert.deepEqual(approved.revisions.map(row => row.snapshot.lines[0].quantity), ['10', '12'])
+  assert.equal(approved.revisions[0].approval, null)
+  assert.equal(approved.current.approval.revision_id, revised.revisionId)
+  assert.equal(approved.current.approval.approved_by, ids.sam)
+  await h.api('purchase.send', buyer, { order, revision: 2 }, 403)
+
+  await h.api(access, cookie.owner, { member, allowed: false, revision: 1 })
+  await h.api('purchase.save', buyer, draft, 403)
+  const refused = await h.submit('purchase.save', buyer, { ...draft, order, revision: 2 }, created.pathname)
+  assert.equal(refused.searchParams.get('error'), 'forbidden')
+  assert.ok(!(await page(created.pathname, buyer)).includes(draftForm))
+  assert.equal((await read()).current_revision, 2)
+  await h.api(access, cookie.owner, grant, 409)
+
+  // Even a supervisor cannot approve a revision they wrote on someone else's order.
+  await h.api(access, cookie.owner, { ...grant, member: ids.sam })
+  await h.api('purchase.save', cookie.sam, { ...draft, order, revision: 2 })
+  const selfApproval = await h.api('purchase.approve', cookie.sam, { order, revision: 3 }, 403)
+  assert.equal(selfApproval.error, 'independent_approval_required')
+  await h.api(access, cookie.owner, { member: ids.sam, allowed: false, revision: 1 })
+}
+
 export async function purchaseOrdersJourney(h, cookie, ids, onReady) {
   const supplier = { name: 'Lakefront Bearing Supply', contact: 'Dina Orders', email: 'orders@lakefront.example.test', phone: '+1 216 555 0164', street: '4100 Lakeside Avenue', city: 'Cleveland', state: 'OH', zip: '44114', taxTreatment: 'sales_tax', taxNote: 'Recorded quote tax', paymentTerms: 'Net 30', leadDays: 6, active: true }
   const vendor = (await h.api('supplier.save', cookie.owner, supplier)).id
@@ -23,6 +83,7 @@ export async function purchaseOrdersJourney(h, cookie, ids, onReady) {
 
   const draft = { ...facts, quote: [firstQuote, secondQuote], selectedQuote: firstQuote, comparisonNote: 'Lakefront has lower total and the required delivery date', reason: 'Repair the motor at the planned stop' }
   for (const role of ['lead', 'max', 'sam', 'agent']) await h.api('purchase.save', cookie[role], draft, 403)
+  await delegatedPurchaseDrafts(h, cookie, ids, draft)
   await h.api('purchase.save', cookie.owner, { ...draft, quantity: ['1.0001', '1'] }, 400)
   await h.api('purchase.save', cookie.owner, { ...draft, unitPrice: ['18.755', '95'] }, 400)
   await h.api('purchase.save', cookie.owner, { ...draft, deliveryOn: '2026-02-30' }, 400)
