@@ -20,6 +20,7 @@ const workChildren: Record<string, string> = {
   gk_planning_bookings: 'work_order_id=?', gk_planning_slots: 'work_order_id=?',
   gk_work_shutdowns: 'work_order_id=?',
   gk_work_requirements: 'work_order_id=?', gk_time_entries: 'work_order_id=?',
+  gk_offline_downloads: 'work_order_id=?',
 }
 // Private dashboards and their save receipts have no independent retention duty.
 const dashboardChildren: Record<string, string> = {
@@ -31,6 +32,7 @@ const userChildren: Record<string, string> = {
   gk_work_email_deliveries: 'recipient_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
   ...dashboardChildren,
   gk_site_memberships: 'member_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
+  gk_offline_devices: 'member_id IN (SELECT id FROM gk_members WHERE operator_id=?)',
   oa_provider_session_pins: 'session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',
   oa_provider_sessions: 'session_id IN (SELECT id FROM oa_sessions WHERE operator_id=?)',
   oa_sessions: 'operator_id=?', oa_step_up_challenges: 'operator_id=?', oa_credentials: 'operator_id=?',

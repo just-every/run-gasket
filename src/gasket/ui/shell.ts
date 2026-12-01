@@ -36,6 +36,7 @@ export const NAV: Destination[] = [
   { href: '/app/reliability', label: 'Reliability', detail: 'Live vibration warnings, failure history and reliability measures.', icon: ICON.board, show: actor => can(actor, 'board.read') },
 ]
 export const SETTINGS: Destination[] = [
+  { href:'/app/settings/devices', label:'Devices', detail:'Enroll this browser and revoke lost devices.', icon:ICON.site, show:actor=>can(actor,'work.do') },
   { href:'/app/settings/language', label:'Display language', detail:'Your intake language and the organization default.', icon:ICON.site, show:actor=>actor.role!=='agent' },
   { href:'/app/settings/erasure', label:'Record erasure', detail:'Dependency preview and owner-confirmed erasure.', icon:ICON.site, show:actor=>actor.role==='owner' },
   { href:'/app/settings/reports', label:'Scheduled reports', detail:'Weekly report packs and delivery results.', icon:ICON.clock, show:actor=>can(actor,'history.export') },

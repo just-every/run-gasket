@@ -846,6 +846,18 @@
       "name": "0131_request_escalation_routes.sql",
       "sha256": "09c4210f3e5d2f847b39db5e5678dcb4f86b82de4823fcd82e7b45694e3c13bb",
       "sql": "ALTER TABLE gk_requests ADD COLUMN escalation_assignee_id TEXT REFERENCES gk_members(id);\nALTER TABLE gk_requests ADD COLUMN escalation_team_id TEXT REFERENCES gk_teams(id);\n\n-- The first implementation wrote explicit escalation routes over standing-rule\n-- assignments. Recover both from their retained audit entries on upgrade.\nWITH routes AS (\n  SELECT subject,seq,detail,\n    ROW_NUMBER() OVER (PARTITION BY subject ORDER BY seq DESC) AS position\n  FROM gk_audit WHERE action='request.route' AND json_extract(detail,'$.assignee') IS NOT NULL\n), assignments AS (\n  SELECT a.subject,a.seq,a.detail,\n    ROW_NUMBER() OVER (PARTITION BY a.subject ORDER BY a.seq DESC) AS position\n  FROM gk_audit a JOIN routes r ON r.subject=a.subject AND r.position=1\n  WHERE a.action='rules.action' AND json_extract(a.detail,'$.result.type')='assign'\n)\nUPDATE gk_requests AS request\nSET escalation_assignee_id=json_extract(route.detail,'$.assignee'),\n    escalation_team_id=json_extract(route.detail,'$.team'),\n    assignee_id=CASE WHEN assignment.seq>route.seq THEN request.assignee_id\n                     ELSE json_extract(assignment.detail,'$.result.person') END,\n    team_id=CASE WHEN assignment.seq>route.seq THEN request.team_id\n                 ELSE json_extract(assignment.detail,'$.result.team') END\nFROM routes route LEFT JOIN assignments assignment ON assignment.subject=route.subject AND assignment.position=1\nWHERE request.id=route.subject AND route.position=1 AND request.erased_at IS NULL;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0132_offline_devices.sql",
+      "sha256": "6dd7f54f3286584f865f46d0af5780674d52205f72b67606a9ea238162295321",
+      "sql": "CREATE TABLE gk_offline_devices (\n  id TEXT PRIMARY KEY,\n  member_id TEXT NOT NULL REFERENCES gk_members(id) ON DELETE CASCADE,\n  session_id TEXT NOT NULL UNIQUE,\n  name TEXT NOT NULL,\n  proof_hash TEXT NOT NULL,\n  enrolled_at INTEGER NOT NULL,\n  revoked_at INTEGER\n);\n\nCREATE INDEX gk_offline_devices_member ON gk_offline_devices(member_id, enrolled_at);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0133_offline_downloads.sql",
+      "sha256": "b00d7646e642353274969d0bdd592021ab97e85a03fe350c337330bf132def64",
+      "sql": "CREATE TABLE gk_offline_downloads (\n  id TEXT PRIMARY KEY,\n  device_id TEXT NOT NULL REFERENCES gk_offline_devices(id) ON DELETE CASCADE,\n  work_order_id TEXT NOT NULL REFERENCES gk_work_orders(id) ON DELETE CASCADE,\n  work_version INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  receipt_hash TEXT,\n  accepted_version INTEGER\n);\n\nCREATE INDEX gk_offline_downloads_device ON gk_offline_downloads(device_id, expires_at);\nCREATE INDEX gk_offline_downloads_work ON gk_offline_downloads(work_order_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

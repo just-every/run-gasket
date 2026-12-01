@@ -15,8 +15,7 @@ import { previewReportPack } from './report-schedules'
 import { packCsv, packPdf } from './report-packs'
 import { withServiceAuthority } from './service-context'
 import { authorizeService } from './service-auth'
-import { apiEstate, keyedWrite, readJsonWrite } from './api-contract'
-import { syncOfflineChecklist } from './offline-work'
+import { apiEstate, keyedWrite } from './api-contract'
 import { compliancePack } from './compliance-pack'
 import { planningPage } from './ui/planning'
 import { rulesPage } from './ui/rules'
@@ -68,6 +67,8 @@ import { signatureMark } from './signatures'
 import { commentPhoto } from './comments'
 import { documentFile, jobPack } from './documents'
 import { workOrderDetail } from './work'
+import { downloadOfflineWork, enrollOfflineDevice, offlineDeviceStatus, syncOfflineWork } from './offline-work'
+import { devicesPage } from './ui/devices'
 import { route } from './views'
 import { assetPage, assetsPage } from './ui/assets'
 import { boardPage } from './ui/board'
@@ -98,7 +99,7 @@ import { badActorsPage } from './ui/bad-actors'
 import { badActorsCsv } from './bad-actors'
 import { templatesPage } from './ui/templates'
 import { accessPage, auditPage, morePage, sitePage, languagePage } from './ui/settings'
-import { offlineWorkPage, workOrderPage, workPage } from './ui/work'
+import { workOrderPage, workPage } from './ui/work'
 import { receiveOpcua } from './opcua'
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } })
@@ -221,19 +222,25 @@ async function boundedInput(request:Request, limit: number) {
   return Input.from(new Request(request.url,{method:request.method,headers:request.headers,body:bytes}))
 }
 
+// Bound streamed bodies before multipart/JSON parsing, including chunked uploads.
+async function requestIntakeInput(request:Request) {
+  const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0
+  if(reader) while(true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8_000_000){await reader.cancel();throw new GasketError('request_too_large',413)}chunks.push(value)}
+  const bytes=new Uint8Array(size);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length}
+  return Input.from(new Request(request.url,{method:request.method,headers:request.headers,body:bytes}))
+}
+
 async function apiResponse(env: Bindings, actor: Actor, request: Request, url: URL) {
   const suffix = url.pathname.slice('/api/gasket/'.length)
   const versioned = suffix.startsWith('v1/')
   const path = versioned ? suffix.slice(3) : suffix
   authorizeService(actor, request, path)
   if (/^v[0-9]+(?:\/|$)/.test(path)) throw new GasketError('unsupported_api_version', 404)
+  if (path === 'offline/enroll' && request.method === 'POST') return enrollOfflineDevice(env, actor, request)
+  if (path === 'offline/device' && request.method === 'GET') return json(await offlineDeviceStatus(env, actor, request))
+  if (path === 'offline/download' && request.method === 'POST') return json(await downloadOfflineWork(env, actor, request))
+  if (path === 'offline/sync' && request.method === 'POST') return json(await syncOfflineWork(env, actor, request))
   if (request.method === 'POST') {
-    const offline = path.match(/^work\/([\w-]+)\/offline-checklist$/)
-    if (offline) {
-      const bytes = await readJsonWrite(request, 1_000_000)
-      const input = await Input.from(new Request(request.url, { method: 'POST', headers: request.headers, body: bytes }))
-      return json(await syncOfflineChecklist(env, actor, offline[1], input, bytes))
-    }
     const action = Object.hasOwn(actions, path) ? actions[path] : undefined
     if (!action) throw new GasketError('not_found', 404)
     if (request.headers.has('idempotency-key')) {
@@ -347,6 +354,7 @@ const guarded = (allowed: (actor: Actor) => boolean, render: Page): Page => asyn
 }
 
 const pages: Record<string, Page> = {
+  devices: (env, actor, url) => devicesPage(env, actor, url),
   printSheet:printSheetPage, printPack:printPackPage, printPreview:printPreviewPage, printPackPdf:(env,actor,_url,id)=>printPackPdf(env,actor,id), paperOriginal:(env,actor,_url,id)=>paperOriginal(env,actor,id),
   messages: messagesPage, conversation: conversationPage,
   workCsv: async (env, actor, url) => new Response(await workCsv(env, actor, url), { headers: { 'content-type': ['text', 'csv'].join('/') + '; charset=utf-8', 'content-disposition': 'attachment; filename=work.csv', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }),
@@ -405,7 +413,7 @@ const pages: Record<string, Page> = {
   requisition: (env, actor, url, id) => requisitionPage(env, actor, id, url),
   work: (env, actor, url) => workPage(env, actor, url),
   workOrder: (env, actor, url, id) => workOrderPage(env, actor, id, url),
-  offlineWork: (env, actor) => offlineWorkPage(env, actor),
+  offlineWork: () => redirect('/offline-work.html'),
   evidence: (env, actor, _url, id) => evidenceFile(env, actor, id),
   signatureMark: (env, actor, _url, id) => signatureMark(env, actor, id),
   commentPhoto: (env, actor, _url, id) => commentPhoto(env, actor, id),
