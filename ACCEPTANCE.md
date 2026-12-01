@@ -1744,7 +1744,7 @@ Core · target · **partial**
 2. Compare original file digests, work status/dates, users, costs, PM rules and current stock; reject unresolved source/file IDs and reimport without duplication.
 
 **Evidence.** `src/gasket/movein/upkeep.ts`; `src/gasket/ui/movein.ts`; `tests/gasket/upkeep-migration.mjs`
-**Gap.** Reviewed CSV/XLSX move-in covers flat assets, open and completed work with source IDs and history costs, and day/week calendar PMs paused for cutover. Location and part registers, stock, parent hierarchy, additional PM rules, meter/Edge/DVIR data, checklist/file detail, original files, API/PDF/ZIP extraction and full cutover reconciliation remain missing.
+**Gap.** Reviewed CSV/XLSX move-in covers flat assets, open and completed work with provider-scoped source IDs and history costs, and day/week calendar PMs paused for cutover. The lead journey covers browser upload, link mapping, apply, reconciliation and replay. Location and part registers, stock, parent hierarchy, additional PM rules, meter/Edge/DVIR data, checklist/file detail, original files, API/PDF/ZIP extraction and full cutover reconciliation remain missing.
 
 #### MIG-004 — Fiix complete maintenance migration
 

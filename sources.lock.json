@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "60318ff29e24ec344cc16d3196729a9ed76f5dcdb9584d267af1d971981eceeb",
+      "sha256": "0e28071ddcd588f01548fa113619a19a993184c270d1789cdf907ac100b28ad6",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "88798b23df4e2d57a27aed87d0b8e9fcbc0374a2b46c91827598a85aecfee400",
+      "sha256": "9f322eae09d45575415f9934fc47393959b43d548a6f7ac15315edebf48260a5",
       "executable": false
     },
     "DEMO.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "12339da76cb37d47d78f98eb93b097b7d6b6208ac5526410e16fe2d88876ae25",
+      "sha256": "23d2a03a67d6a42a161fe5c0d83e3ea921de9dc16828eedbf5d2d600aa0a7a9c",
       "executable": false
     },
     "LICENSE": {
@@ -316,7 +316,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e5e570baa67b9e7f3f768fa80d6dfe352dc04770192b2922d1a1e1ed8506a02d",
+      "sha256": "bcef30cf0d1c1b9beaab1056d113cff17c7cd36bc63b68a5be451b33d4efc305",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {

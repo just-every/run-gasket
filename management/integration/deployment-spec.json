@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_spreadsheet_source_namespaces.sql",
+      "sha256": "dfbf02746f5de450c6a29751f3f12701e9308a64adb1e56eb427c9e060181f62",
+      "sql": "-- UpKeep and ordinary spreadsheets can use the same source ID independently.\n-- Recover the provider for earlier rows from their existing import provenance.\nCREATE TABLE gk_spreadsheet_rows_next (\n  id TEXT PRIMARY KEY,\n  kind TEXT NOT NULL,\n  source_id TEXT NOT NULL,\n  source_json TEXT NOT NULL,\n  import_revision TEXT NOT NULL,\n  provider TEXT NOT NULL DEFAULT 'spreadsheet' CHECK (provider IN ('spreadsheet', 'upkeep')),\n  UNIQUE(provider, kind, source_id)\n);\n\nWITH upkeep AS (\n  SELECT DISTINCT p.target_id, p.target_kind\n  FROM ik_jobs j JOIN ik_provenance p ON p.job_id = j.id AND p.reversed = 0\n  WHERE j.destination = 'generic-register' AND j.namespace = 'upkeep'\n)\nINSERT INTO gk_spreadsheet_rows_next(id, kind, source_id, source_json, import_revision, provider)\nSELECT r.id, r.kind, r.source_id, r.source_json, r.import_revision,\n  CASE WHEN upkeep.target_id IS NULL THEN 'spreadsheet' ELSE 'upkeep' END\nFROM gk_spreadsheet_rows r\nLEFT JOIN upkeep ON upkeep.target_id = r.id AND upkeep.target_kind = r.kind;\n\nDROP TABLE gk_spreadsheet_rows;\nALTER TABLE gk_spreadsheet_rows_next RENAME TO gk_spreadsheet_rows;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
