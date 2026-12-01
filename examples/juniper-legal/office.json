@@ -1,0 +1,33 @@
+{
+  "site": { "name": "Juniper Legal · Toronto", "timezone": "America/Toronto" },
+  "field": {
+    "name": "Service area",
+    "entityType": "asset",
+    "scope": "site",
+    "type": "single",
+    "required": true,
+    "options": "Virtual hearings,Client meetings,Office operations"
+  },
+  "hearingAsset": {
+    "tag": "AV-01",
+    "name": "Hearing Room A video bar",
+    "category": "Video conferencing",
+    "location": "Hearing Room A"
+  },
+  "otherAsset": {
+    "tag": "PRINT-01",
+    "name": "Copy room scanner",
+    "category": "Print and scan",
+    "location": "Copy room"
+  },
+  "hearingService": "Virtual hearings",
+  "otherService": "Office operations",
+  "rule": {
+    "name": "Prioritise hearing equipment work",
+    "trigger": "work.created",
+    "priority": 10,
+    "reason": "Hearing-room outages can interrupt scheduled tribunal appearances.",
+    "conditions": [{ "field": "priority", "op": "eq", "value": "normal" }],
+    "actions": [{ "type": "priority", "value": "high" }]
+  }
+}

@@ -63,7 +63,8 @@
         "paths": [
           "src/gasket",
           "package.json",
-          "packaging.json"
+          "packaging.json",
+          "ONBOARDING.md"
         ]
       }
     },

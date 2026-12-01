@@ -240,6 +240,7 @@ g-id { white-space: nowrap; }
 
 /* Asset beside its name in a list. */
 .gk-with-art { display: flex; align-items: center; gap: 12px; }
+.gk-asset-field { max-width: 28ch; white-space: normal; overflow-wrap: anywhere; }
 .gk-with-icon { display: inline-flex; align-items: flex-start; gap: 8px; }
 .gk-with-icon .gk-icon { color: var(--gk-accent); margin-top: 1px; width: 20px; height: 20px; }
 .gk-with-icon .gk-tag { display: flex; width: fit-content; margin-top: 6px; }

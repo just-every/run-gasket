@@ -1,4 +1,6 @@
-import { customCard, customInputs } from './custom-fields'
+import { branding } from '../../branding'
+import { assetRegisterValues, customFields } from '../custom-fields'
+import { customCard, customInputs, displayCustom } from './custom-fields'
 // The asset register and one asset's page: identity, meters, sightings,
 // schedules and the full history with its CSV download.
 import { PRIORITIES, PRIORITY_LABELS, templateList } from '../templates'
@@ -33,22 +35,24 @@ const identityFields = (catalog: Level[], asset: Record<string, any> = {}) => h`
   ${select('Criticality', 'criticality', levels(catalog, asset.criticality), asset.criticality ?? 'normal')}</div>${area('Notes', 'notes', { value: asset.notes ?? '', required: false })}`
 
 export async function assetsPage(env: Bindings, actor: Actor, url: URL) {
-  const rows = await assetList(env, actor, url)
+  const [rows, customDefinitions, valuesByAsset] = await Promise.all([
+    assetList(env, actor, url), customFields(env, 'asset'), assetRegisterValues(env),
+  ])
   const customFilter = url.searchParams.get('field'), customValue = url.searchParams.get('value')
-  const customDefinitions = await (await import('../custom-fields')).customFields(env,'asset')
   const filters = customDefinitions.length ? h`<details class="gk-details"><summary>Filter custom fields</summary><form method="get" action="/app/assets" class="gk-form">${select('Field','field',customDefinitions.map(f=>({value:f.id,label:f.name})),customFilter ?? '')}${field('Value','value',{value:customValue ?? ''})}<button class="gk-secondary">Apply filter</button></form></details>` : '' 
   const manage = can(actor, 'register.manage')
   const catalog = await codeList(env, 'criticality')
   const list = rows.length ? table(['Asset', 'Location', 'Custodian', 'Criticality', 'Status', 'Next due', 'Last sighting'], rows.map(row => {
     const [outcome, at] = (row.last_sighting ?? '').split('|')
-    return [h`<span class="gk-with-art">${assetMark(row)}<span><a href="/app/assets/${row.id}">${row.name}</a><span class="gk-sub">${row.tag}${row.model ? ` · ${row.model}` : ''}${row.serial ? ` · ${row.serial}` : ''} · ${LEVEL_LABELS[row.level as Tier]}${row.parent_tag ? ` in ${row.parent_tag}` : ''}${row.origin === 'import' ? ' · moved in' : ''}</span></span></span>`, row.location, row.custodian ?? '—',
+    const customValues = valuesByAsset.get(row.id)?.map(field => h`<span class="gk-sub gk-asset-field">${field.name}: ${displayCustom(field.value)}${field.unit ? ` ${field.unit}` : ''}</span>`) ?? []
+    return [h`<span class="gk-with-art">${assetMark(row)}<span><a href="/app/assets/${row.id}">${row.name}</a><span class="gk-sub">${row.tag}${row.model ? ` · ${row.model}` : ''}${row.serial ? ` · ${row.serial}` : ''} · ${LEVEL_LABELS[row.level as Tier]}${row.parent_tag ? ` in ${row.parent_tag}` : ''}${row.origin === 'import' ? ' · moved in' : ''}</span>${customValues}</span></span>`, row.location, row.custodian ?? '—',
       row.criticality_label ?? row.criticality, h`${tag(STATUS[row.status])}${row.conflicts ? h`<span class="gk-sub">${tag('Evidence disagrees')}</span>` : ''}`, showDate(row.next_due),
       outcome ? h`${tag(outcome === 'found' ? 'Found' : outcome === 'elsewhere' ? 'Found elsewhere' : 'Missing')}<span class="gk-sub">${showInstant(Number(at), actor.zone)}</span>` : h`<span class="gk-muted">Never</span>`]
   }), 'Assets', { wrap: [1, 2] }) : h`<div class="gk-empty"><img src="/brand/assets/plinth.svg" alt="" width="360" height="244"><h2>No assets yet</h2><p>${manage ? 'Register the equipment you maintain below, or move in your MaintainX asset export.' : 'A maintenance lead registers the site\'s equipment.'}</p>${manage ? h`<p><a class="gk-button gk-secondary" href="/app/move-in">Move in from MaintainX</a></p>` : ''}</div>`
   // ASSET-001: where the new entry sits; the asset page moves it later.
   const where = h`<div class="gk-grid">${select('Level', 'level', LEVELS.map(level => ({ value: level, label: LEVEL_LABELS[level] })), 'machine')}${select('Under', 'parent', (await parentChoices(env, null)).map(row => ({ value: row.id, label: `${row.tag} ${row.name} (${LEVEL_LABELS[row.level as Tier]})` })), '', { required: false, blank: 'The site' })}</div>`
   const create = manage ? card('Register an asset', form('asset.create', '/app/assets/{id}', h`${identityFields(catalog)}${where}${await customInputs(env, 'asset')}`, 'Register asset'), { id: 'register' }) : ''
-  return page(env, 'Assets', actor, h`<div class="gk-head"><div><h1>Assets</h1><p class="gk-lede">The equipment this site owns and keeps in service.</p></div></div>${filters}${can(actor,'history.export') ? h`<p><a href="/app/assets.csv?field=${customFilter ?? ''}&amp;value=${customValue ?? ''}">Download register CSV</a></p>` : ''}${rows.length ? h`${list}${create}` : h`<div class="gk-columns gk-columns-even"><div class="gk-col-main">${list}</div><div class="gk-col-side">${create}</div></div>`}`, { url })
+  return page(env, 'Assets', actor, h`<div class="gk-head"><div><h1>Assets</h1><p class="gk-lede">${branding.copy?.assetsDescription ?? 'The equipment this site owns and keeps in service.'}</p></div></div>${filters}${can(actor,'history.export') ? h`<p><a href="/app/assets.csv?field=${customFilter ?? ''}&amp;value=${customValue ?? ''}">Download register CSV</a></p>` : ''}${rows.length ? h`${list}${create}` : h`<div class="gk-columns gk-columns-even"><div class="gk-col-main">${list}</div><div class="gk-col-side">${create}</div></div>`}`, { url })
 }
 
 export async function assetPage(env: Bindings, actor: Actor, id: string, url: URL) {

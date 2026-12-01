@@ -12,12 +12,14 @@ import { lobbyResponse } from './base/lobby'
 import { setupStateResponse } from './base/setup-state'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
+import { brandThemeResponse, installedTheme } from './branding'
 import { withIconsResponse } from './icon-head'
 import { gasketResponse } from './gasket/http'
 import { runScheduler } from './gasket/scheduler'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
+const lobbyIdentity = { ...identity, theme: installedTheme }
 
 // Start documents keep their own cache policy and add no-transform, so no proxy
 // rewrites the HTML React hydrates (Cloudflare's email address obfuscation
@@ -30,6 +32,8 @@ function noTransform(response: Response): Response {
 
 export default withDemo({
   async fetch(request, env, execution) {
+    const theme = brandThemeResponse(request)
+    if (theme) return theme
     const asset = await staticAssetResponse(request, env)
     if (asset) return asset
     const runtime = runtimeBindings(env)
@@ -47,7 +51,7 @@ export default withDemo({
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+    const lobby = await lobbyResponse(request, runtimeBindings(env), lobbyIdentity)
     if (lobby) return await withIconsResponse(lobby)
     const gasket = await gasketResponse(request, env)
     if (gasket) return gasket

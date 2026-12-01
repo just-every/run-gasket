@@ -50,6 +50,8 @@ recovery options.
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
+On a fresh installation, the workspace then opens **Set up your site** at
+`/app/site`. Save the site name and IANA time zone to open the asset register.
 `dev --as PERSONA` starts as a persona or signed out; legacy `dev --login`
 uses the same automatic sign-in. Until first-run
 completion is stored durably, app routes send the signed-in owner to `/setup`;
@@ -95,6 +97,11 @@ rer describe
 `verify` ends by loading each public page of the production build in Chromium to
 prove its sections hydrate as separate units (`src/base/hydration/README.md`); run
 `pnpm exec playwright install chromium` once on a new machine.
+For a focused adaptation check, run `rer build`, `pnpm run typecheck` and
+the journey for the changed surface. The [Juniper Legal example](examples/juniper-legal/README.md#verify-the-example)
+has a standalone journey. Full `rer verify` also runs the foundation, flow,
+request and stock suites. Fresh database fixtures can take several minutes
+per suite.
 
 Reset is destructive local cleanup. Import requires an empty destination and
 explicit confirmation. Use `rer describe` to inspect the
@@ -108,6 +115,28 @@ Gasket ships its asset register, work orders, intake and scheduler on Hono,
 TanStack Start, Vite, React, Cloudflare and D1. Setup creates the local owner.
 See [CONTRACT.md](CONTRACT.md) for the scope of each product capability.
 
+## Adapt Gasket to your business
+
+Start with the [Juniper Legal example](examples/juniper-legal/README.md). It
+uses a separate checkout and demonstrates how to brand the installed app,
+register a searchable and exportable field, and preview a workflow rule.
+
+- **Brand the installed app.** Edit `src/branding.json` before launching the
+  edition. `name` and `primaryColor` apply to the installed Lobby, sign-in,
+  setup and workspace. Optional `copy.workTitle` changes the Work destination
+  and page heading. `copy.assetsDescription` changes the Assets introduction.
+  Setup preserves the copy when saving name and colour. The public run site
+  and installer artwork have their own source files.
+- **Add register data.** Create a field at **Custom fields**
+  (`/app/settings/fields`). Asset values go through the create and detail
+  forms, the register list, its filter and the CSV download. The
+  [custom field API](API.md#register-custom-fields) documents field IDs,
+  typed values, estate search and export permissions.
+- **Change a workflow.** Open **Automation rules** (`/app/settings/rules`).
+  Publish a paused revision, create a matching sample record to preview, and
+  enable the rule with a reason. The [rules API](API.md#site-automation-rules) lists the
+  triggers, inputs and effects.
+
 Private HTTP routes and Start functions must authorize native sessions inside
 every server function, including direct transport calls. Route guards alone are
 insufficient. Keep server-only modules and secrets out of client bundles.
@@ -119,7 +148,7 @@ The edition has two homepages. An installed instance's `/` is the Lobby, served
 by `src/server.ts` from `src/base/lobby.ts` with `GET /setup/state`: Sign in, or
 Finish setup until the owner confirms first-run setup. `src/identity.ts` holds
 its edition identity (the name from `src/branding.json`, its purpose, tagline,
-sign-in route and run site origin). The run site (`src/site/pages.ts`, every Run
+sign-in route and run site origin). The run site (`src/site/pages.tsx`, every Run
 page string in `src/site/run.json`, the domain in `deploy-site.json`) is a small
 homepage whose action is Run <name>, `/run` and a not-found page:
 `rer build --site` writes it to `dist/site`, `rer dev` serves it as `RER_SITE`,

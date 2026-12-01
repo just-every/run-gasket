@@ -8,6 +8,25 @@ export type EntityType = 'asset' | 'part' | 'location'
 export async function customFields(env: Bindings, entityType?: string, category?: string | null, includeRetired = false) {
   return all<CustomField>(env, `SELECT * FROM gk_custom_fields WHERE (? IS NULL OR entity_type=?) AND (?=1 OR retired=0) AND (? IS NULL OR scope!='category' OR category=? COLLATE NOCASE) ORDER BY name,id`, entityType ?? null, entityType ?? null, Number(includeRetired), category === undefined ? null : category ?? '', category ?? '')
 }
+
+/** Current values for the asset register, without per-asset detail or history reads. */
+export async function assetRegisterValues(env: Bindings) {
+  const values = await all<{ entity_id: string; name: string; value: string; unit: string | null }>(env, `
+    SELECT v.entity_id, f.name, v.value, f.unit
+    FROM gk_custom_values v
+    JOIN gk_custom_fields f ON f.id=v.field_id AND f.retired=0
+    JOIN gk_assets a ON a.id=v.entity_id
+    WHERE v.entity_type='asset' AND v.value!='null'
+      AND (f.scope!='category' OR f.category=a.category COLLATE NOCASE)
+    ORDER BY f.name, f.id`)
+  const byAsset = new Map<string, { name: string; value: unknown; unit: string | null }[]>()
+  for (const { entity_id, name, value, unit } of values) {
+    const fields = byAsset.get(entity_id) ?? []
+    fields.push({ name, value: JSON.parse(value), unit })
+    byAsset.set(entity_id, fields)
+  }
+  return byAsset
+}
 export async function saveCustomField(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'register.manage')
   const id = input.text('id', { optional: true }) || newId(), existing = await one<CustomField>(env, 'SELECT * FROM gk_custom_fields WHERE id=?', id)

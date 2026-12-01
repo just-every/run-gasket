@@ -242,17 +242,6 @@
       ]
     },
     {
-      "path": "ONBOARDING.md",
-      "originPath": "foundation/template/ONBOARDING.md",
-      "revision": "4280971d7c0295b8a88c3e1179048efcbbe14f30",
-      "files": {
-        "ONBOARDING.md": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274"
-      },
-      "modes": {
-        "ONBOARDING.md": "100644"
-      }
-    },
-    {
       "path": "scripts/delivery/base/artifact.mjs",
       "originPath": "modules/delivery-producer/artifact.mjs",
       "revision": "4280971d7c0295b8a88c3e1179048efcbbe14f30",

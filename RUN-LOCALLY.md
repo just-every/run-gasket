@@ -61,6 +61,25 @@ Node and pnpm alone. Putting both binaries on PATH also covers commands that
 `rer dev` starts, such as setup. Use the same PATH in a new shell when running
 the checks below.
 
+### Recover setup cleanup in a Linux container
+
+If setup reaches “First owner claimed” in the private
+`.seed/installer/commands-*/install.log` and then reports “Your application is
+running locally failed (Error)”, check PID 1 with `ps -p 1 -o comm=`. Some
+containers run a non-reaping process such as `tail` as PID 1. An exited Worker
+can remain in the process table and prevent setup from confirming cleanup.
+Run dev in the foreground under a child reaper. This resumes setup with the
+saved owner and port.
+
+```sh
+python3 scripts/reap-local.py rer dev --foreground
+```
+
+This helper uses Python 3 and the Linux child-subreaper facility. A container
+already using a reaping init, such as Docker with `--init`, can use the usual
+`rer dev`. Keep any `RER_OPEN` link and the command's private logs on the
+owner's computer.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs

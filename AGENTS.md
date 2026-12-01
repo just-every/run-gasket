@@ -18,6 +18,8 @@ rer dev
 - A review launch supplies its own local owner and port. If pinned tool
   acquisition fails, follow the [runtime recovery steps](RUN-LOCALLY.md#recover-pinned-runtime-downloads),
   then retry the same `rer dev`.
+- If a Linux container reports a setup failure after claiming its first owner,
+  see [setup cleanup recovery](RUN-LOCALLY.md#recover-setup-cleanup-in-a-linux-container).
 - `RER_READY` is the app address. `RER_OPEN` signs in as a local operator
   and must be kept private. Gasket suppresses local email.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
@@ -30,9 +32,9 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 ## Run it locally
 
 This guide ships with a composed, runnable foundation edition. To install for a
-real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+real owner instead of a review launch, run the verbs yourself from the checkout
+root. Gasket pins `@runeditrun/rer` in `package.json`; the launcher delegates
+project commands to that version.
 
 ```sh
 rer install
@@ -45,9 +47,8 @@ project. They use an exact matching installed runtime or a checksum-verified
 copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
 supported platforms, the runner retrieves the official Node release and checks
 its SHA-256 against `SHASUMS256.txt`. It does not change global Node installations.
-Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
-or acquisition fails, the command reports a repair invocation in this form:
-`npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
+Set `RER_NODE_AUTO=0` to disable automatic selection. If acquisition fails,
+use the [runtime recovery steps](RUN-LOCALLY.md#recover-pinned-runtime-downloads).
 Help, check, describe, doctor and stop do not select or acquire Node.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
@@ -101,7 +102,14 @@ flags, private state, deployment inputs and remote limitations.
 ## Work on this foundation
 
 Gasket already ships a maintenance domain. Read [README.md](README.md) for the
-product and [ONBOARDING.md](ONBOARDING.md) for its installer and import adapter.
+product, [the adaptation guide](README.md#adapt-gasket-to-your-business) for
+branding, register fields and workflow rules, and [ONBOARDING.md](ONBOARDING.md)
+for its installer and import adapter.
+
+After changing tracked source, stage the changes and run
+`node scripts/edition-authoring/cli.mjs lock`, then
+`node scripts/edition-authoring/cli.mjs check`. Include `sources.lock.json`.
+When changing `CONTRACT.md`, regenerate its views before locking.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
