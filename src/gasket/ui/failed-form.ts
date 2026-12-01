@@ -36,7 +36,7 @@ export async function failedForm(source: Response, action: string, input: Input,
     if (name === '__gk_save') { element.setAttribute('value', nextId); return }
     if (type === 'file') {
       const kept = files.filter(file => file.name === name)
-      if (kept.length) { element.removeAttribute('required'); element.after(`<p class="gk-hint">${esc(language ? language.text('keptFile',{name:kept.map(file=>file.filename).join(', ')}) : 'Kept attachment: '+kept.map(file=>file.filename).join(', ')+'. Choose a file to replace it.')}</p>`, { html: true }) }
+      if (kept.length) { element.removeAttribute('required'); element.after(`<p data-kept-attachment class="gk-hint">${esc(language ? language.text('keptFile',{name:kept.map(file=>file.filename).join(', ')}) : 'Kept attachment: '+kept.map(file=>file.filename).join(', ')+'. Choose a file to replace it.')}</p>`, { html: true }) }
       return
     }
     const submitted = values(name).filter(value => typeof value === 'string') as string[]

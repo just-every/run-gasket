@@ -97,7 +97,7 @@ async function rail(env: Bindings, actor: Actor, here: string) {
     <p class="gk-clock-note">${ICON.clock}<span>Dates and times in ${zoneName(actor.zone)}, the site's clock</span></p></div></div></aside>`
 }
 
-export async function page(env: Bindings, title: string, actor: Actor | null, body: Html, { url, status = 200, bar, script, language }: { url?: URL; status?: number; bar?: Html; script?: string; language?: IntakeLanguage } = {}): Promise<Response> {
+export async function page(env: Bindings, title: string, actor: Actor | null, body: Html, { url, status = 200, bar, script, language, documentReader = false }: { url?: URL; status?: number; bar?: Html; script?: string; language?: IntakeLanguage; documentReader?: boolean } = {}): Promise<Response> {
   const notice = url?.searchParams.get('notice'), error = url?.searchParams.get('error')
   const nav = actor ? await rail(env, actor, url ? current(url.pathname) : '') : ''
   const document = h`<!doctype html><html lang="${language?.locale ?? 'en-US'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${branding.name}</title>${raw(ICONS)}<link rel="preload" href="/fonts/inter/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/gasket.css"></head><body>
@@ -109,5 +109,5 @@ export async function page(env: Bindings, title: string, actor: Actor | null, bo
     const identity = existing ? '' : `<input type="hidden" name="__gk_save" value="${id}"><input type="hidden" name="__gk_source" value="${esc(url ? url.pathname + url.search : '/app')}">`
     return opening.replace(/>$/, ' target="_blank" rel="noopener">') + identity + `<noscript><p>Save results open in a new tab. Keep this draft until the result is confirmed. If the connection fails, <a href="/app/save-receipts/${id}" target="_blank" rel="noopener">check save receipt</a> before submitting again.</p></noscript>` + fields + closing
   })
-  return new Response(withReceipts, { status, headers: {...headers, 'content-security-policy': headers['content-security-policy'] + "; script-src 'self'; connect-src 'self'"} })
+  return new Response(withReceipts, { status, headers: {...headers, 'content-security-policy': headers['content-security-policy'] + `; script-src 'self'${documentReader ? "; worker-src 'self'" : ""}; connect-src 'self'`} })
 }

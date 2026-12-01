@@ -858,6 +858,12 @@
       "name": "0133_offline_downloads.sql",
       "sha256": "b00d7646e642353274969d0bdd592021ab97e85a03fe350c337330bf132def64",
       "sql": "CREATE TABLE gk_offline_downloads (\n  id TEXT PRIMARY KEY,\n  device_id TEXT NOT NULL REFERENCES gk_offline_devices(id) ON DELETE CASCADE,\n  work_order_id TEXT NOT NULL REFERENCES gk_work_orders(id) ON DELETE CASCADE,\n  work_version INTEGER NOT NULL,\n  expires_at INTEGER NOT NULL,\n  receipt_hash TEXT,\n  accepted_version INTEGER\n);\n\nCREATE INDEX gk_offline_downloads_device ON gk_offline_downloads(device_id, expires_at);\nCREATE INDEX gk_offline_downloads_work ON gk_offline_downloads(work_order_id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0134_supplier_bill_drafts.sql",
+      "sha256": "ee8908ea63984c096f5a57ae80d898ceaab863bb78f5316723add98f9d41c184",
+      "sql": "CREATE TABLE gk_supplier_bill_drafts (\n  id TEXT PRIMARY KEY,\n  supplier_id TEXT NOT NULL REFERENCES gk_suppliers(id),\n  purchase_revision_id TEXT REFERENCES gk_purchase_revisions(id),\n  invoice_reference TEXT NOT NULL,\n  snapshot TEXT NOT NULL CHECK (json_valid(snapshot)),\n  source_name TEXT,\n  source_sha256 TEXT,\n  source_bytes BLOB,\n  created_by TEXT NOT NULL REFERENCES gk_members(id),\n  created_at INTEGER NOT NULL,\n  CHECK ((source_name IS NULL) = (source_sha256 IS NULL) AND (source_name IS NULL) = (source_bytes IS NULL)),\n  UNIQUE (supplier_id, invoice_reference COLLATE NOCASE)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

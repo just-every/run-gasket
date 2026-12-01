@@ -1,3 +1,4 @@
+import { saveBillDraft } from './supplier-bill-drafts'
 import { issuePrintPack, previewPrintEntry, acceptPrintEntry } from './print-packs'
 import { startConversation, sendMessage, readConversation } from './messages'
 import { saveLanguage, saveIntakeTranslation } from './languages'
@@ -139,6 +140,7 @@ export const actions: Record<string, Handler> = {
   'replenishment.policy': saveReplenishmentPolicy, 'replenishment.envelope': saveReplenishmentEnvelope,
   'replenishment.envelope.approve': approveReplenishmentEnvelope, 'replenishment.envelope.revoke': revokeReplenishmentEnvelope,
   'vendor.rule': setFollowRule,
+  'bill.draft': saveBillDraft,
   'receipt.receive': receivePurchaseOrder, 'receipt.inspect': inspectReceipt,
   'purchase.bill.record': recordSupplierBill, 'purchase.bill.approve': approveSupplierBill,
   'spend.policy': saveSpendPolicy, 'spend.delegate': saveDelegation, 'purchase.emergency': saveEmergencyOverride, 'purchase.release': releaseCommitment,

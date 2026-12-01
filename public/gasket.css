@@ -603,3 +603,14 @@ td .gk-inline .gk-actions { margin: 0; }
   .gk-print-sheet tr { break-inside: avoid; }
   .gk-print-back { display: none; }
 }
+
+/* Purchasing document review keeps the editable values alongside their source. */
+.gk-document-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.gk-document-source{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow:auto}
+.gk-document-source canvas{display:block;width:100%;height:auto;border:1px solid var(--rer-border)}
+.gk-document-transcript button{display:block;text-align:left;white-space:normal;margin-block:.4rem}
+.gk-document-fields label:not(.gk-check),[data-bill-line] label{display:grid;gap:.25rem}
+.gk-document-fields fieldset,[data-bill-line]{min-width:0}
+.gk-document-fields button,.gk-document-fields .gk-check,[data-add-bill-line]{margin-block:.4rem}
+.gk-document-fields select,[data-bill-line] select{max-width:100%}
+@media(max-width:800px){.gk-document-layout{grid-template-columns:minmax(0,1fr)}.gk-document-source{position:static;max-height:none;grid-row:1}}

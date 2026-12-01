@@ -1,3 +1,5 @@
+import { billSource } from './supplier-bill-drafts'
+import { supplierBillPage, supplierBillsPage } from './ui/supplier-bill-drafts'
 import { printPackPage, printPreviewPage, printSheetPage } from './ui/print-packs'
 import { paperOriginal, printPackPdf } from './print-packs'
 import { printError, printText } from './print-catalog'
@@ -399,6 +401,9 @@ const pages: Record<string, Page> = {
   partPhoto:(env,actor,_url,id)=>partPhoto(env,actor,id),
   vendorFollowUp: (env,actor,url) => vendorFollowUpPage(env,actor,url),
   replenishment: (env,actor,url) => replenishmentPage(env,actor,url),
+  supplierBills: guarded(actor => can(actor, 'site.manage'), supplierBillsPage),
+  supplierBill: guarded(actor => can(actor, 'site.manage'), supplierBillPage),
+  supplierBillSource: guarded(actor => can(actor, 'site.manage'), (env, _actor, _url, id) => billSource(env, id)),
   receiptEvidence: (env,actor,_url,id) => receiptEvidence(env,actor,id),
   supplierBillCsv: (env,actor,_url,id) => supplierBillCsv(env,actor,id),
   metrics: (env,actor,url) => metricsPage(env,actor,url),
@@ -413,7 +418,7 @@ const pages: Record<string, Page> = {
   requisition: (env, actor, url, id) => requisitionPage(env, actor, id, url),
   work: (env, actor, url) => workPage(env, actor, url),
   workOrder: (env, actor, url, id) => workOrderPage(env, actor, id, url),
-  offlineWork: () => redirect('/offline-work.html'),
+  offlineWork: async () => redirect('/offline-work.html'),
   evidence: (env, actor, _url, id) => evidenceFile(env, actor, id),
   signatureMark: (env, actor, _url, id) => signatureMark(env, actor, id),
   commentPhoto: (env, actor, _url, id) => commentPhoto(env, actor, id),

@@ -2,7 +2,6 @@ import { offlineWorkJourney } from './offline-work.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { fiixImportJourney } from './fiix-import.mjs'
 import { opcuaJourney } from './opcua.mjs'
-import { offlineWorkJourney } from './offline-work.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workEmailJourney } from './work-email.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
@@ -50,6 +49,7 @@ import { installation } from './installation.mjs'
 import { automationJourney, connectorJourney } from './automation.mjs'
 import { pmInterruptionJourney } from './pm-interruption.mjs'
 import { replenishmentJourney } from './replenishment.mjs'
+import { purchasingDocumentsJourney } from './purchasing-documents-browser.mjs'
 import { receivingJourney } from './receiving.mjs'
 import { supplierBillsJourney } from './supplier-bills.mjs'
 import { workReturnsJourney } from './work-returns.mjs'
@@ -2598,6 +2598,7 @@ try {
 
   await check('BUY-004 partial receiving, inspection and returns', async () => { await receivingJourney(h,cookie) })
   await check('BUY-005 supplier bill matching and accounting handoff', async () => { await supplierBillsJourney(h,cookie) })
+  await check('AGENT-008 local purchasing documents and reviewed drafts', async () => { await purchasingDocumentsJourney(h,cookie) })
 
   await check('PART-005 reorder policies and BUY-006 per-order and period auto-buy limits', replenishmentJourney)
 
