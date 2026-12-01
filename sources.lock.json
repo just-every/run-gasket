@@ -4992,7 +4992,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "464f6659cf3b5fbcbd5f53ebdc22b152a870ab106916db5274d9cef2a92cf37a",
+      "sha256": "7852094dde88f67bf304c9d946c565cd636920d14cd5f40f9984d933c25047ba",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {

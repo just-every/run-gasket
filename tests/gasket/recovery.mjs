@@ -193,7 +193,7 @@ export async function recoveryJourney() {
       assert.deepEqual(restoredPlanning.retired,retiredResources,'retired evidence and attribution reconcile after empty restore')
       assert.deepEqual((await restored.api(`/automation/jobs?job=${expiryJob.job}`,signed)).input.qualificationReminders,reminderEvidence,'qualification reminder inputs survive retirement and inactive empty restore')
       assert.deepEqual(restoredPlanning.qualifications,[],'retired qualification is not restored into eligibility')
-      assert.deepEqual(restoredPlanning.tools,[],'retired tool is not restored into eligibility')
+      assert.deepEqual(restoredPlanning.tools.map(row=>row.id),[tool],'only the active tool is restored into eligibility')
       assert.equal((await restored.api('audit?action=planning.retire',signed)).rows.length,2)
       await restored.api('planning.tool',signed,{id:resourceTool,name:'Recovery gauge',identifier:'synthetic-gasket-retired-tool',calibrationDue:'2099-12-31',revision:restoredPlanning.revision},404)
       const recovery = await restored.api('recovery', signed)
