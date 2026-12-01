@@ -5088,7 +5088,7 @@
       "executable": false
     },
     "tests/gasket/vibration-warnings.mjs": {
-      "sha256": "9c010d094bcbea8fd2b06c55a751182838edcd35eb0bc0cd398bb8e038599fc9",
+      "sha256": "1f31ef327160f13c90946459d65ab3c97fcb7037e079fe782f584c33554d8fb3",
       "executable": false
     },
     "tests/gasket/work-costing-browser.mjs": {
