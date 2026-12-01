@@ -179,8 +179,18 @@ export async function recordResults(env: Bindings, actor: Actor, input: Input) {
   return { id: order.id }
 }
 
+export async function checklistMeter(env: Bindings, order: Row, step: ChecklistItem, item: number) {
+  insist(order.asset_id, 'no_asset', 409)
+  const meter = await one(env, 'SELECT * FROM gk_meters WHERE asset_id = ? AND name = ? COLLATE NOCASE', order.asset_id, step.meter)
+  insist(meter, 'step_meter_not_found', 409, { step: item + 1, meter: step.meter })
+  insist(meter.unit === step.unit, 'step_meter_unit_differs', 409, { step: item + 1, meter: meter.unit, step_unit: step.unit })
+  return meter
+}
+
+export type PaperMeters = Record<number, { id: string; name: string; unit: string }>
+
 /** Shared validation and atomic effects for ordinary and authenticated paper entry. */
-export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row) {
+export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row, paper?: { performedOn: string; meters?: PaperMeters }) {
   insist(order.checklist_revision_id, 'no_checklist', 409)
   const revision = await one(env, 'SELECT items_json FROM gk_checklist_revisions WHERE id = ?', order.checklist_revision_id)
   const steps = JSON.parse(revision!.items_json) as ChecklistItem[], count = steps.length
@@ -193,7 +203,8 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
   const outcomes = column('outcome'), values = column('value'), notes = column('note')
   insist(outcomes.length === count && values.length === count && notes.length === count, 'invalid_outcome')
   const answers = new Map<number, Answer>((await all(env, 'SELECT item, outcome, value FROM gk_results WHERE work_order_id = ?', order.id)).map(row => [row.item, { outcome: row.outcome, value: row.value }]))
-  const statements: D1PreparedStatement[] = [], recorded: { item: number; outcome: string; value?: string; note: string | null }[] = []
+  const statements: D1PreparedStatement[] = [], recorded: { item: number; outcome: string; value?: string; note: string | null; reading?: string }[] = []
+  const paperReadings = new Map<string, { id: string; value: string }>()
   for (const [item, step] of steps.entries()) {
     if (!outcomes[item] && !values[item]) continue
     insist(applies(steps, item, answers), 'step_not_applicable', 409, { step: item + 1 })
@@ -203,14 +214,28 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
     statements.push(
       stmt(env, 'INSERT INTO gk_results (work_order_id, item, outcome, value, note, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(work_order_id, item) DO UPDATE SET outcome = excluded.outcome, value = excluded.value, note = excluded.note, recorded_by = excluded.recorded_by, recorded_at = excluded.recorded_at', order.id, item, given.outcome, given.value, note, actor.id, now()),
       stmt(env, 'INSERT INTO gk_result_log (work_order_id, item, outcome, value, note, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)', order.id, item, given.outcome, given.value, note, actor.id, now()))
+    const result: typeof recorded[number] = { item, outcome: given.outcome, ...(given.value !== null ? { value: given.value } : {}), note }
     if (step.meter) {
-      insist(order.asset_id, 'no_asset', 409)
-      const meter = await one(env, 'SELECT * FROM gk_meters WHERE asset_id = ? AND name = ? COLLATE NOCASE', order.asset_id, step.meter)
-      insist(meter, 'step_meter_not_found', 409, { step: item + 1, meter: step.meter })
-      insist(meter.unit === step.unit, 'step_meter_unit_differs', 409, { step: item + 1, meter: meter.unit, step_unit: step.unit })
-      statements.push(...(await readingStatements(env, actor, meter, given.value!, { takenOn: localNow(actor.zone), workOrder: order.id, provenance: 'manual', source: null, quality: 'good' })).statements)
+      const meter = await checklistMeter(env, order, step, item)
+      if (paper) insist(paper.meters?.[item]?.id === meter.id, 'print_pack_mismatch', 409)
+      const previous = paperReadings.get(meter.id)
+      if (previous) {
+        insist(previous.value === given.value, 'invalid_paper_meter_values', 409, { meter: meter.name })
+        result.reading = previous.id
+      } else {
+        if (paper) statements.push(guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_meters WHERE id=? AND asset_id=? AND name=? AND unit=? AND kind=?)',
+          meter.id, order.asset_id, meter.name, meter.unit, meter.kind))
+        const reading = await readingStatements(env, actor, meter, given.value!, {
+          takenOn: paper?.performedOn ?? localNow(actor.zone), workOrder: order.id, provenance: 'manual', source: null, quality: 'good',
+        })
+        statements.push(...reading.statements)
+        if (paper) {
+          paperReadings.set(meter.id, reading)
+          result.reading = reading.id
+        }
+      }
     }
-    recorded.push({ item, outcome: given.outcome, ...(given.value !== null ? { value: given.value } : {}), note })
+    recorded.push(result)
   }
   insist(recorded.length, 'invalid_outcome')
   // PM-004: results the checklist's failure rule covers raise their correction in the same batch.

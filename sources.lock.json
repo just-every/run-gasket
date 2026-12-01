@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "872f392536d1af284f99d84aa6ba49c79605626fe6aa67ce1fe0ba64ba36fb0f",
+      "sha256": "23d116d5a566c1c1abec536e49f8f073618f7bff92c2d26c60514567726fdfbb",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "41dfda66522c3c2ca521e74fd95c40a2aa21bb7fcad4e9ea14fad59bb5d1e816",
+      "sha256": "6d74efc3c3c0c774eecfad68e46b3ffe20bdb4983e382b0c8964956d786a21d3",
       "executable": false
     },
     "DEMO.md": {
@@ -1884,15 +1884,15 @@
       "executable": false
     },
     "src/gasket/print-catalog.ts": {
-      "sha256": "550a9f259aa9354cc18d779f264807e133f2774fc949822958531c04ae684f18",
+      "sha256": "82e0aae6cdbddea52e683ae56d18960e0e9bcaa8c973b17f1d385f30091eeb0f",
       "executable": false
     },
     "src/gasket/print-packs.ts": {
-      "sha256": "454f5880a25380dbc6273c3979457f05baa1e06fcc47da14db70c65581103ede",
+      "sha256": "387a182a2820af5d253ab31e1f4f5cd0491fd74682dd23960f6055f45b03b61f",
       "executable": false
     },
     "src/gasket/print-pdf.ts": {
-      "sha256": "6678b1b6f9eecb1db8185a5aa04c5b80956d39203a7df6deded10def712f94e8",
+      "sha256": "10b97da9121b6835a2a8a63435711a406145a3421a6fd56560dbed5f0ad97e59",
       "executable": false
     },
     "src/gasket/private-file-links.ts": {
@@ -2312,7 +2312,7 @@
       "executable": false
     },
     "src/gasket/ui/print-packs.ts": {
-      "sha256": "bfb4ff6dd2186142e2f104937936c0fcd180f616a68e9c862a8835d5d6b0e497",
+      "sha256": "86df137e5a6d4cdf28b386b49862066aced6728db16076191edd30c374c460cd",
       "executable": false
     },
     "src/gasket/ui/proposals.ts": {
@@ -2444,7 +2444,7 @@
       "executable": false
     },
     "src/gasket/work.ts": {
-      "sha256": "244274dfb8c28f9716821cc2c38836ce1c30a6421eba05d80299c3b8c9c553c4",
+      "sha256": "ca41e5d973955dbf3f29cdc75b5aec6a00a0f5d6cd1e3b1c83df596e0c340ca6",
       "executable": false
     },
     "src/gasket/zip.ts": {
@@ -4948,7 +4948,7 @@
       "executable": false
     },
     "tests/gasket/print-packs.mjs": {
-      "sha256": "a362a838f11b92b2cb7204a0c3cf0ee7eb06b26c5e15df1b5bedfffb367f076f",
+      "sha256": "c24fd4eede4174e5a3b2dee2039003f44b5416c24337a62b8970864351321243",
       "executable": false
     },
     "tests/gasket/private-file-links.mjs": {

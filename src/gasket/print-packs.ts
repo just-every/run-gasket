@@ -8,11 +8,11 @@ import { Input } from './input'
 import { languagePreferences, type Locale } from './languages'
 import { printPdf } from './print-pdf'
 import { type ChecklistItem } from './steps'
-import { EVIDENCE_BYTES, OPEN, resultStatements, touch, workable, workOrder, type Door } from './work'
+import { EVIDENCE_BYTES, OPEN, checklistMeter, resultStatements, touch, workable, workOrder, type Door, type PaperMeters } from './work'
 
 export interface PackContent {
   id: string; work: string; workNumber: string; workVersion: number; title: string; instructions: string;
-  checklist: string; checklistNumber: number; steps: ChecklistItem[];
+  checklist: string; checklistNumber: number; steps: ChecklistItem[]; meters?: PaperMeters;
   issuer: string; issuerName: string; issuedAt: number; locale: Locale
 }
 async function admit(env: Bindings, actor: Actor, work: string) {
@@ -30,23 +30,26 @@ function fence(env: Bindings, actor: Actor, order: Row) {
     guard(env,'not_your_work',`EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND
       (w.assignee_id=? OR EXISTS(SELECT 1 FROM gk_collaborators c WHERE c.work_order_id=w.id AND c.member_id=? AND c.removed_at IS NULL)))`,order.id,actor.id,actor.id)]
 }
-async function pinnedSteps(env: Bindings, order: Row) {
-  insist(order.checklist_revision_id,'no_checklist',409)
-  const revision=await one(env,'SELECT * FROM gk_checklist_revisions WHERE id=?',order.checklist_revision_id)
-  insist(revision,'no_checklist',409)
-  const steps=JSON.parse(revision.items_json) as ChecklistItem[]
-  insist(!steps.some(step=>step.meter),'print_meter_unsupported',409)
-  return {revision,steps}
-}
 export async function issuePrintPack(env: Bindings, actor: Actor, input: Input) {
   input.only(['workOrder','version','returnTo'])
   const work=input.text('workOrder',{max:100})
   const {order}=await admit(env,actor,work)
   input.integer('version',{min:1,max:1_000_000})
   await workable(env,actor,input)
-  const {revision,steps}=await pinnedSteps(env,order), id=newId(), issuedAt=now()
+  insist(order.checklist_revision_id,'no_checklist',409)
+  const revision=await one(env,'SELECT * FROM gk_checklist_revisions WHERE id=?',order.checklist_revision_id)
+  insist(revision,'no_checklist',409)
+  const steps=JSON.parse(revision.items_json) as ChecklistItem[], meters: PaperMeters={}
+  for (const [item,step] of steps.entries()) {
+    if (!step.meter) continue
+    const meter=await checklistMeter(env,order,step,item)
+    insist(meter.kind!=='condition','invalid_value',409,{meter:meter.name})
+    meters[item]={id:meter.id,name:meter.name,unit:meter.unit}
+  }
+  const id=newId(), issuedAt=now()
   const content: PackContent={id,work,workNumber:`WO-${String(order.number).padStart(4,'0')}`,workVersion:order.version,
     title:order.title,instructions:order.description??'',checklist:revision.id,checklistNumber:revision.number,steps,
+    ...(Object.keys(meters).length?{meters}:{}),
     issuer:actor.id,issuerName:actor.name,issuedAt,locale:(await languagePreferences(env,actor)).effective}
   const source=JSON.stringify(content), digest=await sha256Hex(source), bytes=await printPdf(content,digest), pdfDigest=await sha256Hex(bytes)
   await commit(env,[...fence(env,actor,order),
@@ -104,11 +107,10 @@ export async function previewPrintEntry(env: Bindings, actor: Actor, input: Inpu
   const source=JSON.stringify(payload), digest=await sha256Hex(source)
   const existing=await one(env,'SELECT id,payload_sha256 FROM gk_print_previews WHERE entrant_id=? AND submission_key=?',actor.id,key)
   if(existing) {insist(existing.payload_sha256===digest,'submission_key_reused',409);return {id:existing.id,replayed:true}}
-  insist(version===row.work_version&&version===order.version,'stale',409)
+  insist(version===row.work_version&&version===order.version&&order.checklist_revision_id===row.checklist_revision_id,'stale',409)
   await workable(env,actor,Input.of({workOrder:work,version}))
-  await pinnedSteps(env,order)
   // This validates applicability and ordinary failure rules without persisting their effects.
-  await resultStatements(env,actor,Input.of(payload),order)
+  await resultStatements(env,actor,Input.of(payload),order,{performedOn,meters:content.meters})
   const id=newId()
   await commit(env,[...fence(env,actor,order),
     guard(env,'stale',`EXISTS(SELECT 1 FROM gk_work_orders WHERE id=? AND version=? AND checklist_revision_id=? AND status IN ${OPEN})`,work,version,row.checklist_revision_id),
@@ -140,20 +142,19 @@ export async function paperOriginal(env: Bindings, actor: Actor, id: string) {
 export async function acceptPrintEntry(env: Bindings, actor: Actor, input: Input, door: Door) {
   input.only(['preview','digest','confirm','returnTo'])
   insist(input.flag('confirm'),'paper_confirmation_required')
-  const id=input.text('preview',{max:100}), {preview,order,content}=await previewRow(env,actor,id)
+  const id=input.text('preview',{max:100}), {preview,row,order,content}=await previewRow(env,actor,id)
   insist(input.text('digest',{max:64})===preview.payload_sha256,'print_pack_mismatch',409)
   const existing=await one(env,'SELECT receipt_json FROM gk_print_entries WHERE id=?',id)
   if(existing)return {id,receipt:JSON.parse(existing.receipt_json),replayed:true}
   const payload=JSON.parse(preview.payload_json)
   insist(order.version===content.workVersion&&order.checklist_revision_id===content.checklist,'stale',409)
   await workable(env,actor,Input.of(payload))
-  await pinnedSteps(env,order)
-  const plan=await resultStatements(env,actor,Input.of(payload),order)
+  const plan=await resultStatements(env,actor,Input.of(payload),order,{performedOn:preview.performed_on,meters:content.meters})
   const original=new Uint8Array(preview.original_bytes)
   insist(await sha256Hex(original)===preview.original_sha256,'print_pack_digest_mismatch',409)
   const evidence=newId(), at=now()
   const receipt={id,pack:preview.pack_id,work:order.id,workVersion:content.workVersion,acceptedVersion:order.version+1,
-    checklistRevision:content.checklist,contentDigest:(await one(env,'SELECT content_sha256 FROM gk_print_packs WHERE id=?',preview.pack_id)).content_sha256,
+    checklistRevision:content.checklist,contentDigest:row.content_sha256,
     payloadDigest:preview.payload_sha256,originalDigest:preview.original_sha256,evidence,entrant:actor.id,entrantName:actor.name,
     performedOn:preview.performed_on,enteredAt:at,door,results:plan.recorded}
   await commit(env,[...fence(env,actor,order),...touch(env,order),

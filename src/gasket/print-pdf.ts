@@ -29,8 +29,14 @@ export async function printPdf(content: PackContent, digest: string) {
   line(`${t('issued')}: ${new Date(content.issuedAt).toISOString()}`)
   line(t('warning')); line(t('limitations'))
   line(t('instructions'),15); line(content.instructions)
-  for (const [i,step] of content.steps.entries()) { line(`${i+1}. ${lineOf(step,content.steps)}`); line(`${t('notes')}: ______________________________________`); line('____________________________________________________') }
-  line(`${t('performed')}: ___________________________________`)
+  for (const [i,step] of content.steps.entries()) {
+    line(`${i+1}. ${lineOf(step,content.steps)}`)
+    const meter=content.meters?.[i]
+    if (meter) line(`${t('reading')} · ${meter.name} (${meter.unit}): __________________`)
+    line(`${t('notes')}: ______________________________________`)
+    line('____________________________________________________')
+  }
+  line(`${t(content.meters?'roundTime':'performed')}: ___________________________________`)
   const pages=pdf.getPages()
   for(const [i,p] of pages.entries()) {
     p.drawText(content.checklist,{x:42,y:92,size:13,font})

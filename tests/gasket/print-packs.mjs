@@ -34,6 +34,99 @@ async function pdfText(bytes) {
     return pages
   } finally {await task.destroy()}
 }
+async function printMeterRound(h,owner,tech,assignee) {
+  const due='2026-10-15', takenOn=`${due}T10:30`
+  const asset=(await h.api('asset.create',owner,{tag:'PAPER-ROUND',name:'Synthetic paper round asset',location:'Plant',criticality:'important'})).id
+  const hours=(await h.api('meter.create',owner,{asset,name:'Engine hours',unit:'h',kind:'counter'})).id
+  const pressure=(await h.api('meter.create',owner,{asset,name:'Oil pressure',unit:'psi',kind:'gauge'})).id
+  const checklist=(await h.api('checklist.create',owner,{name:'Paper meter round',items:[
+    'Inspect guard','Capture pressure | number psi | meter oil pressure','Capture operating total | number h | meter engine hours',
+  ]})).id
+  const template=(await h.api('template.save',owner,{name:'Paper meter template',title:'Meter round',checklist})).id
+  const round=async()=> (await h.api('workorder.create',owner,{asset,template,due,assignee})).id
+  const live=(await h.api('workorder.create',owner,{asset,title:'Online meter readings',due,assignee})).id
+  const liveHours=(value,time)=>h.api('workorder.readings',tech,{workOrder:live,meter:[hours],value:[value],takenOn:`${due}T${time}`})
+  const history=async()=> (await h.api(`assets/${asset}`,owner)).meters.flatMap(meter=>meter.readings.map(row=>({...row,meter:meter.id})))
+  await liveHours('900','09:00')
+  await liveHours('975','11:00')
+
+  const work=await round()
+  const browserPath=await h.submit('printpack.issue',tech,{workOrder:work,version:'1'},'/app/print-packs/{id}')
+  const pack=browserPath.pathname.split('/').pop()
+  const issued=await h.api(`print-packs/${pack}`,tech)
+  assert.deepEqual(issued.content.meters,{
+    1:{id:pressure,name:'Oil pressure',unit:'psi'}, 2:{id:hours,name:'Engine hours',unit:'h'},
+  })
+  const pdf=await h.raw(browserPath.pathname+'/pack.pdf',{cookie:tech})
+  assert.equal(pdf.status,200)
+  const checkSheet=text=>{
+    assert.match(text,/Lectura del medidor · Engine hours \(h\): _+/)
+    assert.match(text,/Lectura del medidor · Oil pressure \(psi\): _+/)
+    assert.match(text,/Lecturas tomadas a las \(hora del sitio\)/)
+  }
+  checkSheet((await pdfText(await pdf.arrayBuffer())).join(' '))
+
+  const payload={pack,workOrder:work,version:1,submissionKey:randomUUID(),performedOn:takenOn,
+    outcome:['pass','',''],value:['','42','980'],note:['','',''],original:file('synthetic-meter-round.png',png)}
+  const before=await h.api(`work/${work}`,owner), baseline=await history()
+  const invalid=await h.api('printpack.preview',tech,payload,409)
+  assert.equal(invalid.error,'meter_went_backwards','the paper timestamp puts 980 before the existing 975 reading')
+  assert.match(invalid.message,/no concuerda con su historial/)
+  assert.deepEqual(await history(),baseline)
+  assert.deepEqual(await h.api(`work/${work}`,owner),before)
+
+  const {chromium}=await import('@playwright/test')
+  const browser=await chromium.launch({headless:true,...(process.env.GASKET_CHROMIUM?{executablePath:process.env.GASKET_CHROMIUM}:{}),args:['--no-sandbox']})
+  let preview
+  try {
+    const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:1000}})
+    await context.addCookies(tech.split('; ').map(pair=>{const at=pair.indexOf('=');return{name:pair.slice(0,at),value:pair.slice(at+1),url:h.origin}}))
+    const page=await context.newPage()
+    await page.goto(h.origin+browserPath.pathname+'/print')
+    checkSheet((await pdfText(await page.pdf({format:'A4',printBackground:true,preferCSSPageSize:true}))).join(' '))
+    await page.goto(h.origin+browserPath.pathname)
+    await page.getByLabel('Resultado',{exact:true}).selectOption('pass')
+    await page.getByLabel('Engine hours (h)',{exact:true}).fill('925')
+    await page.getByLabel('Oil pressure (psi)',{exact:true}).fill('42')
+    await page.getByLabel('Lecturas tomadas a las (hora del sitio)',{exact:true}).fill(takenOn)
+    await page.getByLabel('Original en papel',{exact:true}).setInputFiles({name:'synthetic-meter-round.png',mimeType:'image/png',buffer:png})
+    await page.getByRole('button',{name:'Vista previa de la entrada',exact:true}).click()
+    await page.getByRole('heading',{name:'Vista previa de la entrada',level:1}).waitFor()
+    assert.match(await page.locator('main').innerText(),/Engine hours \(h\) · 925/)
+    assert.match(await page.locator('main').innerText(),/Oil pressure \(psi\) · 42/)
+    assert.deepEqual(await history(),baseline,'preview writes no reading')
+    preview=new URL(page.url()).pathname.split('/').pop()
+    await page.getByRole('button',{name:'Aceptar entrada en papel',exact:true}).click()
+    await page.getByRole('heading',{name:'Entrada en papel aceptada',level:1}).waitFor()
+  } finally {await browser.close()}
+
+  const draft=await h.api(`print-previews/${preview}`,tech)
+  const receipt=draft.receipt
+  const acceptance={preview,digest:draft.digest,confirm:true}
+  assert.deepEqual(await h.api('printpack.accept',tech,acceptance),{id:preview,receipt,replayed:true})
+  assert.deepEqual([receipt.performedOn,receipt.enteredAt,receipt.entrant,receipt.originalDigest],[takenOn,instant,assignee,sha(png)])
+  assert.deepEqual(Buffer.from(await (await h.raw(`/app/print-previews/${preview}/original`,{cookie:tech})).arrayBuffer()),png)
+  const captured=await h.api(`work/${work}`,owner)
+  assert.equal(captured.version,2)
+  assert.deepEqual(captured.evidence.map(row=>row.id),[receipt.evidence])
+  assert.deepEqual((await history()).filter(row=>row.work_order===work).map(row=>[row.id,row.meter,row.value,row.unit,row.taken_on,row.entered_by,row.received_on]).sort(),
+    [[receipt.results[1].reading,pressure,'42','psi',takenOn,'Synthetic tech',`${due}T12:00`],
+      [receipt.results[2].reading,hours,'925','h',takenOn,'Synthetic tech',`${due}T12:00`]].sort(),
+    'retry keeps exactly one attributed reading per meter at the time taken')
+
+  // A reading accepted elsewhere after preview can invalidate the entire pack.
+  const next=await round(), nextPack=(await h.api('printpack.issue',tech,{workOrder:next,version:1})).id
+  const nextPreview=(await h.api('printpack.preview',tech,{...payload,workOrder:next,pack:nextPack,submissionKey:randomUUID(),
+    performedOn:`${due}T10:45`,value:['','41','930']})).id
+  const nextDraft=await h.api(`print-previews/${nextPreview}`,tech)
+  await liveHours('940','10:40')
+  const nextBefore=await h.api(`work/${next}`,owner), nextHistory=await history()
+  assert.equal((await h.api('printpack.accept',tech,{preview:nextPreview,digest:nextDraft.digest,confirm:true},409)).error,'meter_went_backwards')
+  assert.deepEqual(await h.api(`work/${next}`,owner),nextBefore,'the invalid counter leaves all results, evidence and work changes unapplied')
+  assert.deepEqual(await history(),nextHistory,'even the valid gauge remains unapplied')
+  assert.equal((await h.api(`print-previews/${nextPreview}`,tech)).receipt,null)
+  assert.deepEqual((await h.api(`print-packs/${nextPack}`,tech)).entries,[])
+}
 export async function printPacksJourney() {
   let h=await harness({clockInstant:instant,formSaveFault:true})
   const installation=h.installation,vars=h.vars
@@ -74,10 +167,6 @@ export async function printPacksJourney() {
     assert.deepEqual(Buffer.from(await (await h.raw(pdfPath,{cookie:cookies.tech})).arrayBuffer()),bytes,'master edits never change issued printable bytes')
     assert.deepEqual((await h.api(`print-packs/${issued.id}`,cookies.tech)).content,pack.content)
     await nativePrintBrowser(h,cookies.tech,issued.id,pack,pages.length)
-    const meterChecklist=(await h.api('checklist.create',owner,{name:'Synthetic meter-only checklist',items:['Read clearance | number mm | meter Clearance']})).id
-    const meterTemplate=(await h.api('template.save',owner,{name:'Synthetic meter template',title:'Meter work',checklist:meterChecklist})).id
-    const meterWork=(await h.api('workorder.create',owner,{location:'Plant',template:meterTemplate,due:'2026-10-15',assignee:people.tech})).id
-    await h.api('printpack.issue',cookies.tech,{workOrder:meterWork,version:1},409)
     const payload=paperPayload(f,issued.id,'2026-10-15T10:30');payload.outcome[0]='fail'
     const invalid=await h.api('printpack.preview',cookies.tech,{...payload,performedOn:'2099-12-31T12:00'},400)
     assert.match(invalid.message,/Revise los resultados/)
@@ -166,7 +255,7 @@ export async function printPacksJourney() {
     await h.api('workorder.review',owner,{workOrder:ownerWork.work,version:3,decision:'approve'},403)
     await h.api('workorder.review',cookies.reviewer,{workOrder:ownerWork.work,version:3,decision:'approve'})
     assert.equal((await h.api(`work/${ownerWork.work}`,owner)).status,'closed','even an owner who enters paper results cannot self-review')
-
+    await printMeterRound(h,owner,cookies.tech,people.tech)
 
     // Worker restart reconciles the same receipt and never repeats effects.
     await h.stop();h=await harness({installation,vars,clockInstant:instant})
@@ -242,7 +331,7 @@ export async function printPacksJourney() {
     const workErasure=await h.api(`record-erasure-preview?kind=work&id=${f.work}`,owner)
     assert.equal(workErasure.eligible,false);assert.ok(workErasure.dependencies.gk_print_packs)
     assert.deepEqual(await h.api(`work/${f.work}`,owner),{...completed,labor:{...completed.labor,people:completed.labor.people.filter(person=>person.id!==people.tech)}},'ended people leave the active labor picker while refused erasure retains all server history')
-    console.log('Controlled paper packs: immutable PDF, preview, atomic capture, retry, restart, current human authority and retained erasure dependencies passed')
+    console.log('Controlled paper packs: immutable PDF, preview, atomic meter capture, retry, restart, current human authority and retained erasure dependencies passed')
   } finally {await h.stop();await installation.remove()}
 }
 async function nativePrintBrowser(h,cookie,id,pack) {
