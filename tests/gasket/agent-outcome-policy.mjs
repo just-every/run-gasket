@@ -3,8 +3,6 @@ import { randomUUID, webcrypto } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { outcomeJourney } from './outcomes.mjs'
 import { accessToken, autonomousPolicy, heldPolicy, policyEnvelope, signJws } from '../../src/modules/agent-door/conformance/crypto.mjs'
-import { zonedInstant } from '../../src/gasket/dates.ts'
-import { zone } from './clock.mjs'
 
 /** Real outcome fixtures, real signed company policies and native independent decisions. */
 export async function agentOutcomePolicyJourney() {
@@ -19,12 +17,13 @@ export async function agentOutcomePolicyJourney() {
   }
   await outcomeJourney({ bindings, proposalGate: true, investigate: async ({ h, cookie, ids, assets, plans, meters, day, reading, assess, schedule, baselineJobs }) => {
     const currentDay = (await h.api('me', cookie.owner)).today
-    const clock = zonedInstant(zone, `${currentDay}T12:00`)
+    // The Worker advances from its pinned offset while earlier journeys run.
+    const clock = () => Date.now() + h.clockOffset
     const signer = { issuer, installationId, kid, privateKey: pair.privateKey }
     const ownerSub = 'synthetic-gasket-owner', leadSub = 'synthetic-gasket-lead', maintainerSub = 'synthetic-gasket-maintainer'
     const members = await h.api('members', cookie.owner)
     const member = key => members.find(row => row.id === ids[key])
-    const iat = Math.floor(clock / 1000), business = 'synthetic-gasket'
+    const iat = Math.floor(clock() / 1000), business = 'synthetic-gasket'
     const decisionSub = 'synthetic-gasket-decision-lead'
     const decisionEmail = ['synthetic-gasket-decision', h.vars.OWNER_EMAIL.split('@')[1]].join('@')
     const settings = await signJws(pair.privateKey, kid, 'rer-business-settings+jwt', {
@@ -44,7 +43,7 @@ export async function agentOutcomePolicyJourney() {
     const context = {
       origin: h.origin, signer, business, consent: randomUUID(), agentId: `synthetic-gasket-${randomUUID()}`,
       person: { sub: ownerSub, email: h.vars.OWNER_EMAIL }, surface: { specialist: 'maintenance coordinator', tools: [{ scope: 'proposal.decide' }] },
-      revision: 0, seq: 0, now: () => clock,
+      revision: 0, seq: 0, now: clock,
     }
     const code = answer => answer.body.result?._meta?.['com.runeditrun/error']?.code ?? answer.body.error?.data?.code
     const decision = answer => answer.body.result?._meta?.['com.runeditrun/decision']
@@ -267,7 +266,7 @@ export async function agentOutcomePolicyJourney() {
     await h.api('access.end', cookie.owner, { member: decisionLead.id })
     assert.equal((await call(guarded.args, leadToken)).status, 401, 'ended sponsor cannot reuse the original credential or receipt')
     await adopt(autonomousPolicy())
-    await h.api('service.create', cookie.owner, { name: 'Refused authority expansion', scopes: ['proposal.decide'], expiresAt: clock + 3600000, consent: true }, 400)
+    await h.api('service.create', cookie.owner, { name: 'Refused authority expansion', scopes: ['proposal.decide'], expiresAt: clock() + 3600000, consent: true }, 400)
     await h.api('workorder.create', cookie.agent, { asset: assets[0], title: 'Refused direct mutation', due: currentDay }, 403)
     await person('/agents/api/pause', { paused: true })
     assert.equal(code(await call(guarded.args)), 'agents_paused')
