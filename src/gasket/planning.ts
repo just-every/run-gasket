@@ -1,9 +1,9 @@
 import { resourceAuthority } from './resource-authority'
 import type { Bindings } from '../auth.server'
-import { requireCapability, type Actor } from './actor'
+import { humanMemberSql, requireCapability, siteZone, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { QUALIFICATION_PROVENANCE } from './safety'
-import { addDays, isDate, isLocalTime, minutesBetween, zonedInstant } from './dates'
+import { addDays, isDate, isLocalTime, localNow, minutesBetween, zonedInstant } from './dates'
 import { assigneeFits } from './crew'
 import { fits } from './bom'
 import { RESERVED } from './reservations'
@@ -23,6 +23,71 @@ const span = (input: Input, sameDay = true) => {
   const starts = input.text('starts'), ends = input.text('ends')
   insist(isLocalTime(starts) && isLocalTime(ends) && starts < ends && (!sameDay || starts.slice(0,10) === ends.slice(0,10)), 'invalid_planning_window')
   return { starts, ends }
+}
+
+type Period = ReturnType<typeof span>
+type RepairQualification = { qualificationId: string; qualification: string; expires: string }
+type RepairPerson = { id: string; name: string; qualifications: RepairQualification[] }
+type RepairTool = { id: string; name: string; identifier: string; calibrationDue: string }
+
+/** Find the earliest continuous fit inside an explicit production window, in the site clock. */
+export async function repairSlot(env: Bindings, input: Input, work: { id: string; team: string | null; trade: string | null },
+  requiredTools: string[], requiredQualifications: string[], safetyQualification?: string) {
+  const window = span(input)
+  const duration = input.integer('durationMinutes', { min: 1, max: minutesBetween(window.starts, window.ends) })!
+  const day = window.ends.slice(0, 10)
+  const zone = await siteZone(env)
+  const current = localNow(zone, Math.ceil(now() / 60_000) * 60_000)
+  const firstStart = current > window.starts ? current : window.starts
+  if (firstStart >= window.ends) return null
+  const [qualifications, tools, windows, bookings] = await Promise.all([
+    all<Omit<RepairPerson, 'qualifications'> & RepairQualification>(env, `SELECT m.id,m.name,q.record_id AS qualificationId,q.name AS qualification,q.expires_on AS expires
+      FROM gk_qualifications q JOIN gk_members m ON m.id=q.member_id
+      WHERE q.name IN (SELECT value FROM json_each(?)) AND q.expires_on>=?
+        AND (q.name<>? OR q.expires_on>?)
+        AND m.role IN ('owner','lead','maintainer') AND ${humanMemberSql('m')}
+        AND (? IS NULL OR EXISTS(SELECT 1 FROM gk_team_members tm WHERE tm.member_id=m.id AND tm.team_id=?))
+        AND (? IS NULL OR EXISTS(SELECT 1 FROM gk_team_members tm JOIN gk_teams t ON t.id=tm.team_id WHERE tm.member_id=m.id AND t.trade=? COLLATE NOCASE))
+      ORDER BY m.name COLLATE NOCASE,m.id,q.name`, JSON.stringify(requiredQualifications), day, safetyQualification ?? '', day,
+      work.team, work.team, work.trade, work.trade),
+    all<RepairTool>(env, 'SELECT id,name,identifier,calibration_due AS calibrationDue FROM gk_planning_tools WHERE calibration_due>=?', day),
+    all<Period & { id: string; member_id: string; kind: string }>(env,
+      'SELECT id,member_id,starts,ends,kind FROM gk_planning_windows WHERE starts<? AND ends>? ORDER BY starts,id', window.ends, firstStart),
+    all<Period & { member_id: string; tool_id: string | null }>(env, `SELECT s.starts,s.ends,s.member_id,b.tool_id
+      FROM gk_planning_slots s JOIN gk_work_orders w ON w.id=s.work_order_id
+      LEFT JOIN gk_planning_bookings b ON b.work_order_id=s.work_order_id
+      WHERE s.work_order_id<>? AND w.status IN ${OPEN} AND s.starts<? AND s.ends>?`, work.id, window.ends, firstStart),
+  ])
+  const byName = new Map(tools.map(tool => [tool.name.toLowerCase(), tool]))
+  const selectedTools = [...new Set(requiredTools.map(name => name.toLowerCase()))].map(name => byName.get(name))
+  if (!selectedTools.length || !selectedTools.every(tool => tool !== undefined)) return null
+  const toolIds = new Set(selectedTools.map(tool => tool.id))
+  const toolBookings = bookings.filter(row => row.tool_id && toolIds.has(row.tool_id))
+  const people = new Map<string, RepairPerson>()
+  for (const { id, name, ...qualification } of qualifications) {
+    const person = people.get(id) ?? { id, name, qualifications: [] }
+    person.qualifications.push(qualification)
+    people.set(id, person)
+  }
+  const addMinutes = (start: string) => new Date(Date.parse(start + 'Z') + duration * 60_000).toISOString().slice(0, 16)
+  let best: (Period & { technician: RepairPerson; tools: RepairTool[]; availability: Period & { id: string } }) | null = null
+  for (const technician of people.values()) {
+    if (technician.qualifications.length !== requiredQualifications.length) continue
+    const ownWindows = windows.filter(row => row.member_id === technician.id)
+    const busy = [...ownWindows.filter(row => row.kind === 'absent'), ...toolBookings, ...bookings.filter(row => row.member_id === technician.id)]
+      .sort((a, b) => a.starts.localeCompare(b.starts))
+    for (const { id, starts, ends } of ownWindows.filter(row => row.kind === 'available')) {
+      let start = starts > firstStart ? starts : firstStart
+      const limit = ends < window.ends ? ends : window.ends
+      for (const block of busy) {
+        if (start < block.ends && minutesBetween(start, block.starts) < duration) start = block.ends
+      }
+      if (minutesBetween(start, limit) >= duration && (!best || start < best.starts)) {
+        best = { starts: start, ends: addMinutes(start), technician, tools: selectedTools, availability: { id, starts, ends } }
+      }
+    }
+  }
+  return best && { ...best, window, duration, zone }
 }
 
 /** Entered qualification references, never issuing-body verification by Gasket. */
