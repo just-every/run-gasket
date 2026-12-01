@@ -55,7 +55,7 @@ export const ACTIONS: Record<string, string> = {
   'part.disposition': 'Disposed quarantined work returns', 'part.create': 'Added a part', 'part.receive': 'Received stock', 'part.price': 'Changed a vendor price', 'count.plan': 'Planned a cycle count', 'count.submit': 'Submitted a cycle count', 'count.approve': 'Approved a count variance', 'count.reject': 'Rejected a count variance', 'count.policy': 'Changed the count approval threshold', 'part.substitute': 'Approved a substitute part', 'part.substitute.withdraw': 'Withdrew a substitute approval', 'kit.create': 'Made a repair kit', 'bom.revise': 'Saved a bill of materials revision', 'workorder.reserve': 'Reserved parts to work', 'reservation.release': 'Released a parts reservation', 'part.count': 'Recorded a physical count', 'part.issue': 'Issued a part', 'part.return': 'Returned a part',
   'downtime.start': 'Took the asset down', 'downtime.end': 'Put the asset back in service', 'downtime.classify': 'Corrected a stop\'s classification', 'finding.record': 'Recorded a finding', 'step.except': 'Excepted a checklist step', 'route.create': 'Wrote an inspection route', 'route.issue': 'Issued an inspection route', 'route.miss': 'Recorded a missed route stop', 'route.sign': 'Signed off a route run', 'calibration.create': 'Published a calibration task', 'workorder.tool': 'Recorded a tool used', 'workorder.annotate': 'Annotated a photo', 'workorder.sign': 'Signed the work',
   'proposal.prepare': 'Prepared a proposal', 'proposal.approve': 'Approved a proposal', 'proposal.reject': 'Rejected a proposal',
-  'import.apply': 'Moved in from MaintainX', 'import.undo': 'Undid a move-in',
+  'import.apply': 'Applied a move-in', 'import.undo': 'Undid a move-in',
 }
 const PROPOSAL: Record<string, string> = { merge: 'Duplicate part merge', schedule: 'Preventive schedule', corrective: 'Corrective work order', count: 'Parts count' }
 
@@ -84,7 +84,7 @@ export async function auditRecords(env: Bindings) {
     ...schedules.map(row => [row.id, link('/app/schedules', `Schedule: ${row.title}`)] as const),
     ...proposals.map(row => [row.id, link('/app/proposals', `Proposal: ${PROPOSAL[row.kind] ?? 'agent proposal'}`)] as const),
     ...meters.map(row => [row.id, link(`/app/assets/${row.asset}`, `${row.name} meter on ${row.tag}`)] as const),
-    ...imports.map(row => [row.id, link('/app/move-in', 'MaintainX move-in')] as const),
+    ...imports.map(row => [row.id, link('/app/move-in', 'Move-in journal')] as const),
   ])
 }
 

@@ -59,7 +59,7 @@ const independent = new Map([
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
-  [requiredMigrationJourney,'inventory-1'], [upkeepMigrationJourney,'inventory-1'],
+  [requiredMigrationJourney,'inventory-1'], [upkeepMigrationJourney, 'inventory-3'],
   [safetyJourney,'inventory-3'],
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
@@ -2584,8 +2584,8 @@ try {
   await check('REPORT-009 definitions and data quality', async () => { await metricsJourney(h, cookie, ids) })
 
   await check('Weekly report delivery and recipient authorization', reportSchedulesJourney)
+  await check('MIG-003 UpKeep file move-in', upkeepMigrationJourney)
   await check('2,000-row spreadsheet migration and source reconciliation', requiredMigrationJourney)
-  await check('MIG-003 UpKeep CSV/XLSX file import', upkeepMigrationJourney)
   await check('REPORT-010 work PDF and bulk ZIP', workPdfJourney)
   let laborContext
   await check('Reviewed person time and protected labor costs', async () => { laborContext = await laborJourney(h,cookie,ids) })
