@@ -21,14 +21,16 @@ export function createChecklist(env: Bindings, actor: Actor, input: Input) {
 }
 
 export async function publishFirstRevision(env: Bindings, actor: Actor, input: Input, review?: {
-  draft: string; name: string; resolution: string; statements: (revision: string) => D1PreparedStatement[]
+  draft: string; name: string; resolution: string
+  preconditions: D1PreparedStatement[]; link: (revision: string) => D1PreparedStatement
 }) {
   requireCapability(actor, 'register.manage')
   const name = review?.name ?? input.text('name', { max: 160 }), list = items(input), id = newId(), revision = newId()
   await commit(env, [
+    ...(review?.preconditions ?? []),
     stmt(env, 'INSERT INTO gk_checklists (id, name, created_by, created_at) VALUES (?, ?, ?, ?)', id, name, actor.id, now()),
     stmt(env, 'INSERT INTO gk_checklist_revisions (id, checklist_id, number, items_json, note, published_by, published_at) VALUES (?, ?, 1, ?, ?, ?, ?)', revision, id, JSON.stringify(list), 'First revision', actor.id, now()),
-    ...(review?.statements(revision) ?? []),
+    ...(review ? [review.link(revision)] : []),
   ], { actor: actor.id, action: 'checklist.create', subject: id, detail: { name, items: list.length, ...(review ? { sourceDraft: review.draft, resolution: review.resolution } : {}) } })
   return { id, revision, number: 1 }
 }

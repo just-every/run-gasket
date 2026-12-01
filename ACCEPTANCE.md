@@ -1944,8 +1944,8 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 2. Under the held company policy, publish after the qualified lead’s decision; inspect the bound procedure revision.
 3. Under that policy draft a Spanish lockout translation, reject a mistranslation, approve its correction and inspect the source link; change the source and inspect the stale translation.
 
-**Evidence.** `migrations/core/0115_checklist_drafts.sql`, `src/gasket/checklist-drafts.ts`, `tests/gasket/checklist-drafts.mjs` — an owner or lead drafts locally from an approved UTF-8 text manual and a closed corrective work order for one asset. The draft cites manual lines and repair passages with exact revisions, flags possible conflicts, and requires a human to review and publish the final steps. The published revision retains its source links. Source changes require a new draft and review.
-**Gap.** Retrieval is limited to one selected text manual and one native closed repair. Model-backed assistance, PDF retrieval and page citations, reviewed translations, and company-policy-controlled agent publication with qualification and bilingual review remain open.
+**Evidence.** `migrations/core/0115_checklist_drafts.sql`, `src/gasket/checklist-drafts.ts`, `tests/gasket/checklist-drafts.mjs` — an owner or lead drafts locally from an approved UTF-8 text manual and a closed corrective work order for one asset. The draft cites exact source revisions and flags possible conflicts, including short opposing commands and changes in settings. Source changes require a new draft and human review. Export and restore preserve the draft evidence, review and published revision's source links.
+**Gap.** Retrieval uses bounded excerpts from one selected text manual and one native closed repair. Conflict detection is heuristic. Model-backed assistance, PDF retrieval and page citations, reviewed translations, and company-policy-controlled agent publication with qualification and bilingual review remain open.
 
 #### AGENT-008 — Extract source-linked purchasing documents
 

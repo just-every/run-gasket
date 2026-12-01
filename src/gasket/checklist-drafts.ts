@@ -37,27 +37,35 @@ export async function checklistDrafts(env: Bindings, actor: Actor, asset: string
   return { asset: record, manuals, repairs, drafts }
 }
 
-function excerpts(text: string, label: string, limit: number): Excerpt[] {
-  const lines: Excerpt[] = []
+function excerpts(text: string, label: string, limit: number, preferSteps = false): Excerpt[] {
+  const steps: { index: number; text: string }[] = [], context: typeof steps = []
   for (const [index, line] of text.split(/\r\n|[\n\r\f]/).entries()) {
     const value = line.trim()
     if (!value) continue
-    lines.push({ at: `${label} ${index + 1}`, text: value.length > 300 ? `${value.slice(0, 300)}…` : value })
-    if (lines.length === limit) break
+    const snippet = value.length > 300 ? `${value.slice(0, 300)}…` : value
+    if (preferSteps && directive.test(stepText(snippet))) steps.push({ index, text: snippet })
+    else if (context.length < limit) context.push({ index, text: snippet })
+    if (steps.length === limit || (!preferSteps && context.length === limit)) break
   }
-  return lines
+  return [...steps, ...context.slice(0, limit - steps.length)]
+    .sort((a, b) => a.index - b.index)
+    .map(({ index, text }) => ({ at: `${label} ${index + 1}`, text }))
 }
 
-const ignoredWords = new Set(['the', 'and', 'for', 'with', 'from', 'then', 'before', 'after', 'never', 'always', 'not', 'only', 'must'])
-const words = (text: string) => new Set((text.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(word => !ignoredWords.has(word)))
+const ignoredWords = new Set(['an', 'at', 'do', 'in', 'of', 'on', 'to', 'the', 'and', 'for', 'with', 'from', 'then', 'before', 'after', 'never', 'always', 'not', 'only', 'must'])
+const words = (text: string) => new Set((text.match(/[a-z]{2,}/g) ?? []).filter(word => !ignoredWords.has(word)))
+const stepText = (text: string) => text.replace(/^(?:[-*•]|\d+[.)])\s+/, '')
+const stepKey = (text: string) => text.toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]$/, '')
+const directive = /^(?:(do not|never)\s+)?(adjust|check|clean|close|confirm|inspect|install|isolate|lubricate|loosen|measure|open|record|remove|replace|set|test|tighten|use|verify)\b\s*(.*)/i
+const opposingActions = new Set(['close:open', 'install:remove', 'loosen:tighten'])
 
 function candidateSteps(manual: Excerpt[], repair: Excerpt[]) {
   const candidates = new Map<string, Candidate>()
   for (const [source, lines] of [['manual', manual], ['repair', repair]] as const) {
     for (const line of lines) {
-      const text = line.text.replace(/^(?:[-*•]|\d+[.)])\s+/, '')
-      if (!/^(?:(?:do not|never)\s+)?(?:adjust|check|clean|close|confirm|inspect|install|isolate|lubricate|measure|open|record|remove|replace|set|test|tighten|use|verify)\b/i.test(text)) continue
-      const key = text.toLowerCase().replace(/\s+/g, ' ').replace(/[.!]$/, '')
+      const text = stepText(line.text)
+      if (!directive.test(text)) continue
+      const key = stepKey(text)
       const candidate = candidates.get(key) ?? { text, citations: [] }
       candidate.citations.push({ source, at: line.at })
       candidates.set(key, candidate)
@@ -66,16 +74,25 @@ function candidateSteps(manual: Excerpt[], repair: Excerpt[]) {
   return [...candidates.values()]
 }
 
-/** Flag differences on a shared topic for human review. This does not resolve which instruction applies. */
+function comparable(excerpt: Excerpt) {
+  const text = stepKey(stepText(excerpt.text))
+  const [, negation, action, target] = text.match(directive) ?? []
+  return { text, terms: words(text), action, negated: Boolean(negation), target: target?.replace(/^(?:the|a|an) /, '') }
+}
+
+/** Flag differences on a shared topic and opposing instructions on the same target for human review. */
 function possibleConflicts(manual: Excerpt[], repair: Excerpt[]) {
-  const repairWords = repair.map(line => words(line.text))
-  return manual.flatMap((line, index) => {
-    const terms = words(line.text)
-    return repair.flatMap((other, candidate) => {
-      if (line.text.toLowerCase() === other.text.toLowerCase()) return []
-      const shared = [...terms].filter(word => repairWords[candidate].has(word)).length
-      const closest = Math.min(terms.size, repairWords[candidate].size)
-      return shared >= 2 && shared / closest >= 0.6 ? [{ manual: index, repair: candidate }] : []
+  const repairLines = repair.map(comparable)
+  return manual.map(comparable).flatMap((line, index) => {
+    return repairLines.flatMap((other, candidate) => {
+      if (line.text === other.text) return []
+      const shared = [...line.terms].filter(word => other.terms.has(word)).length
+      const closest = Math.min(line.terms.size, other.terms.size)
+      const opposing = line.target && line.target === other.target && (
+        (line.action === other.action && line.negated !== other.negated) ||
+        (!line.negated && !other.negated && opposingActions.has([line.action, other.action].sort().join(':')))
+      )
+      return opposing || (shared >= 2 && shared / closest >= 0.6) ? [{ manual: index, repair: candidate }] : []
     })
   })
 }
@@ -98,14 +115,14 @@ export async function createChecklistDraft(env: Bindings, actor: Actor, input: I
   requireLead(actor)
   const asset = input.text('asset', { max: 100 }), name = input.text('name', { max: 160 })
   const manualId = input.text('manualRevision', { max: 100 }), repairId = input.text('repair', { max: 100 })
-  const manual = await readableDocumentRevision(env, actor, manualId)
   const current = currentChecklistManual(actor, asset, manualId)
   insist(await one(env, current.sql, ...current.params), 'checklist_manual_unavailable', 409)
+  const manual = await readableDocumentRevision(env, actor, manualId)
   const repair = await checklistRepair(env, asset, repairId)
   let manualText: string
   try { manualText = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(manual.bytes)) } catch { insist(false, 'checklist_manual_unreadable') }
   insist(!manualText.includes('\0'), 'checklist_manual_unreadable')
-  const manualExcerpts = excerpts(manualText, 'Line', 24)
+  const manualExcerpts = excerpts(manualText, 'Line', 24, true)
   insist(manualExcerpts.length, 'checklist_manual_unreadable')
   const repairExcerpts = [
     ...excerpts(repair.description ?? '', 'Description line', 12),
@@ -149,9 +166,12 @@ export async function publishChecklistDraft(env: Bindings, actor: Actor, input: 
   const { conflicts } = JSON.parse(draft.evidence_json) as Evidence
   const resolution = input.text('resolution', { max: 1000, optional: true })
   insist(!conflicts.length || resolution, 'checklist_conflict_resolution_required', 409)
-  return publishFirstRevision(env, actor, input, { draft: draft.id, name: draft.name, resolution, statements: revision => [
-    ...writeGuards(env, actor, sourceState(actor, draft)),
-    guard(env, 'checklist_draft_published', 'EXISTS(SELECT 1 FROM gk_checklist_drafts WHERE id=? AND published_revision_id IS NULL)', draft.id),
-    stmt(env, 'UPDATE gk_checklist_drafts SET published_revision_id=?,resolution=? WHERE id=?', revision, resolution || null, draft.id),
-  ] })
+  return publishFirstRevision(env, actor, input, {
+    draft: draft.id, name: draft.name, resolution,
+    preconditions: [
+      guard(env, 'checklist_draft_published', 'EXISTS(SELECT 1 FROM gk_checklist_drafts WHERE id=? AND published_revision_id IS NULL)', draft.id),
+      ...writeGuards(env, actor, sourceState(actor, draft)),
+    ],
+    link: revision => stmt(env, 'UPDATE gk_checklist_drafts SET published_revision_id=?,resolution=? WHERE id=?', revision, resolution || null, draft.id),
+  })
 }

@@ -22,7 +22,7 @@ export async function checklistDraftPage(env: Bindings, actor: Actor, id: string
   const { manual, repair, conflicts, candidates } = draft.evidence
   const back = `/app/assets/${draft.asset_id}/checklist-drafts`
   const manualLink = h`<a href="/app/documents/${draft.manual_revision_id}">${manual.title} · revision ${manual.revision}</a>`
-  const repairLink = h`<a href="/app/work/${draft.repair_id}">${woNumber(repair.number)} · ${repair.title}</a>`
+  const repairLink = h`<a href="/app/work/${draft.repair_id}">Open work order ${woNumber(repair.number)}</a>`
   const list = (excerpts: typeof manual.excerpts) => h`<ul class="gk-plain-list">${excerpts.map(excerpt => h`<li><span class="gk-sub">${excerpt.at}</span>${excerpt.text}</li>`)}</ul>`
   const comparison = conflicts.length ? h`<p>Compare these passages and record how you resolved the differences.</p><ul>${conflicts.map(pair => h`<li><strong>Manual ${manual.excerpts[pair.manual].at.toLowerCase()}</strong> ${manual.excerpts[pair.manual].text}<br><strong>Repair ${repair.excerpts[pair.repair].at.toLowerCase()}</strong> ${repair.excerpts[pair.repair].text}</li>`)}</ul>`
     : h`<p>No possible conflicts were flagged. Check the original sources for differences the comparison may have missed.</p>`
@@ -35,7 +35,7 @@ export async function checklistDraftPage(env: Bindings, actor: Actor, id: string
   return page(env, draft.name, actor, h`${backLink(back, 'Checklist drafts')}<h1>${draft.name}</h1>
     ${card('Candidate checklist steps', candidates.length ? h`<ol>${candidates.map(candidate => h`<li>${candidate.text}<span class="gk-sub">${candidate.citations.map(citation => `${citation.source === 'manual' ? 'Manual' : 'Repair'} ${citation.at.toLowerCase()}`).join(' · ')}</span></li>`)}</ol>` : h`<p>No checklist steps were extracted. Use the cited excerpts to write the steps during review.</p>`)}
     ${card('Manual excerpts', h`<p>${manualLink}</p>${list(manual.excerpts)}`)}
-    ${card('Prior repair excerpts', h`<p>${repairLink} · cited version ${draft.repair_version}</p>${list(repair.excerpts)}`)}
+    ${card('Prior repair excerpts', h`<p>${repair.title} · cited version ${draft.repair_version}</p>${list(repair.excerpts)}<p>${repairLink}</p>`)}
     ${card('Possible conflicts', comparison)}
     ${card(draft.checklist ? 'Publication' : 'Review and publish', h`<p class="gk-muted">This draft uses a limited set of excerpts. Check the full sources before publishing.</p>${review}`)}`, { url })
 }
