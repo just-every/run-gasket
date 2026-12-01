@@ -171,7 +171,7 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   const working = w.mine && can(actor, 'work.do') && ['open', 'in_progress', 'returned'].includes(w.status)
   // PLAN-002: collaborators record alongside the accountable assignee, who alone submits.
   const recording = (w.mine || w.collaborating) && can(actor, 'work.do') && ['open', 'in_progress', 'returned'].includes(w.status)
-  const downloadable = working && w.items.some(item => item.kind !== 'photo' && !item.meter)
+  const downloadable = working && w.items.some(item => item.kind !== 'photo')
   const reviewing = can(actor, 'work.review') && w.status === 'submitted' && !w.mine
   const ids = h`${hidden('workOrder', w.id)}${hidden('version', w.version)}`
   const post = (action: string, fields: unknown, submit: string, options: { multipart?: boolean; secondary?: boolean; layout?: string } = {}) => form(action, back, h`${ids}${fields}`, submit, options)

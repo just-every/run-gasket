@@ -1,6 +1,6 @@
 // Only the generic shell and its public assets go in Cache Storage. Work and
 // identity data stay in the page's scoped IndexedDB store.
-const CACHE = 'gasket-offline-work-v1';
+const CACHE = 'gasket-offline-work-v2';
 const SHELL = '/app/work/offline';
 const ASSETS = [
   '/offline-work.js', '/workspace-forms.js', '/gasket.css', '/rer-theme.css', '/fonts/fonts.css',

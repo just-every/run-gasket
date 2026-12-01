@@ -222,7 +222,7 @@
     value: result?.value ?? '',
     note: result?.note ?? '',
   });
-  const editable = step => step.kind !== 'photo' && !step.meter;
+  const editable = step => step.kind !== 'photo';
 
   // Conditions use the same exact decimal scale and inclusive limits as the
   // server. The result endpoint still validates every answer on replay.
@@ -272,7 +272,8 @@
   }
 
   const refusal = {
-    stale: 'Sync conflict. The server job changed. Your answers and notes are still on this device.',
+    stale: 'Sync conflict. The server job or meter changed. Your answers and notes are still on this device.',
+    meter_went_backwards: 'Sync conflict. This reading disagrees with the server meter history. Your draft is still on this device.',
     work_order_not_open: 'Sync conflict. This job is closed for editing. Your draft is still on this device.',
     not_your_work: 'Sync refused. This job is no longer assigned to you. Your draft is still on this device.',
     offline_scope_changed: 'Sync refused. Sign in with the account that downloaded this checklist.',
@@ -338,7 +339,7 @@
     group.append(element('legend', step.text), element('p', step.summary, { class: 'gk-sub' }));
     row.append(group);
     if (!editable(step)) {
-      group.append(element('p', step.meter ? 'Record this meter reading online.' : 'Attach a photo online.'));
+      group.append(element('p', 'Attach a photo online.'));
       return row;
     }
     if (step.kind === 'check' || step.kind === 'option') {
@@ -387,16 +388,19 @@
     retry.hidden = !locked || Boolean(pack.blocked);
     actions.append(save, retry, remove, element('a', 'View current job online', { href: '/app/work/' + data.id + '?online=1#checklist' }));
     form.append(element('h2', data.checklist + ', revision ' + data.revision),
-      element('p', 'Only applicable checklist answers and notes sync. Photos, meter readings and submitting for review are available online.'),
+      element('p', 'Applicable answers, checklist meter readings and notes sync. Attach photos and submit for review in the online work order.'),
       list, actions);
     content.replaceChildren(element('p', data.place), ...(data.description ? [element('p', data.description)] : []), form);
     report((connection === 'offline' ? 'Offline · ' : '') + message(pack));
 
-    const changed = (answer, item) => ['outcome', 'value', 'note'].some(key => answer[key].trim() !== baseline[item][key]);
+    const changed = (answer, item) => answer.capturedAt !== undefined
+      || ['outcome', 'value', 'note'].some(key => answer[key].trim() !== baseline[item][key]);
     form.addEventListener('input', event => {
       const field = event.target.name?.match(/^(outcome|value|note)-(\d+)$/);
       if (!field || !current() || locked) return;
-      answers[Number(field[2])][field[1]] = event.target.value;
+      const item = Number(field[2]), key = field[1], answer = answers[item];
+      answer[key] = event.target.value;
+      if (key === 'value' && data.steps[item].meter) answer.capturedAt = answer.value.trim() ? Date.now() : undefined;
       showConditions();
       const draft = answers.some(changed) ? structuredClone(answers) : null;
       saving = saving.then(async () => {
@@ -418,6 +422,7 @@
         const answer = answers[item];
         if (!outcomeOf(data.steps[item], answer)) return report('Enter a valid answer for ' + data.steps[item].text + '.');
         for (const key of ['outcome', 'value', 'note']) body[key + '-' + item] = answer[key];
+        if (answer.capturedAt !== undefined) body['capturedAt-' + item] = answer.capturedAt;
       }
       save.disabled = true;
       const fields = form.querySelectorAll('fieldset');

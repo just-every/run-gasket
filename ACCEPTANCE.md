@@ -996,8 +996,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT
 3. Verify all bytes/times survive, stock is labeled a snapshot and the app shows what remains unsynced.
 4. The audit records the synced work order's creator and the door `sync` (FIELD-009).
 
-**Evidence.** `tests/gasket/offline-work.mjs` — offlineWorkJourney at 390px downloads an assigned job and its pinned procedure, edits typed answers and notes offline, reopens the draft after reload and tab close, and shows its sync status.
-**Gap.** The mobile web workspace captures check, option, standalone numeric and text answers with step notes. Native device restart qualification, asset history, manuals, stock snapshots, meter readings, photos, signatures, time, part usage and offline work creation remain open.
+**Evidence.** `tests/gasket/offline-work.mjs` — offlineWorkJourney at 390px downloads an assigned job and its pinned procedure, edits typed answers and notes offline, reopens after reload and tab close, and syncs a checklist-linked meter reading at its original site-local capture time.
+**Gap.** The mobile web workspace captures check, option, numeric and text answers with step notes, including readings from steps linked to asset meters. Native device restart qualification, asset history, manuals, stock snapshots, standalone meter readings, photos, signatures, time, part usage and offline work creation remain open.
 
 #### FIELD-003 — Reconnection, conflicts and device revocation
 
@@ -1010,8 +1010,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
 2. Inspect one accepted movement, visible conflict and retained draft; revoke a device and verify refused upload.
 3. Create work in airplane mode, revoke the creator's create-work right before reconnecting, sync, and see the work refused with a visible reason that stays on the device and the lead's view (FIELD-009).
 
-**Evidence.** `tests/gasket/offline-work.mjs` — offlineWorkJourney drops the first accepted reply, replays exactly once, retains a conflicting draft after reload and checks member isolation.
-**Gap.** The checklist outbox replays while the downloaded job is open. Device grants, device revocation, offline stock and meter reconciliation, resumable evidence uploads, and offline work creation and refusal history remain open.
+**Evidence.** `tests/gasket/offline-work.mjs` — offlineWorkJourney drops an accepted reply and verifies one results audit and one meter reading after replay. A conflicting job edit or incompatible server counter reading leaves the draft available after reload.
+**Gap.** The checklist outbox replays while the downloaded job is open. Interactive reconciliation, device grants and revocation, offline stock, resumable evidence uploads, and offline work creation and refusal history remain open.
 
 #### FIELD-004 — Typed checklists and required evidence
 
@@ -1023,8 +1023,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001 · Rules D-
 1. Publish a checklist with conditional temperature and photo steps, fail a limit and try to submit with missing required evidence through phone and API.
 2. Inspect blocked submission, linked finding and retained step revision.
 
-**Evidence.** `tests/gasket/flows.mjs` — "FIELD-004 typed checklists and required evidence"; `tests/gasket/offline-work.mjs` — offlineWorkJourney verifies browser conditions and inclusive limits, then replays through the same pinned procedure validation.
-**Gap.** Native checklist capture, offline step photos and offline meter readings remain open. Submission and supervisor exceptions use the online workspace.
+**Evidence.** `tests/gasket/flows.mjs` — "FIELD-004 typed checklists and required evidence"; `tests/gasket/offline-work.mjs` — offlineWorkJourney verifies browser conditions and inclusive limits, replays through the pinned revision, and verifies that a synced failed limit still blocks submission.
+**Gap.** Native checklist capture and offline step photos remain open. Submission and supervisor exceptions use the online workspace.
 
 #### FIELD-005 — Photos, annotations and signatures
 

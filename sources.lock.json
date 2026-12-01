@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "6b7a581d3da2ad74c64fb317ad3f5a16fcadc2ae3e1ba1299b1bd4cd871704e6",
+      "sha256": "6ab5042da2cfba4cf91881e897f2e180b281635008de1c606fa259012954c9e6",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "5761f08a6d418af65f86b9d3866d5a7009017ea5d7bb70a26dab1a92778c2e06",
+      "sha256": "dfa979de2d360ad60200a3adf25e7ef792c36c5edacec596bef41b5abc8acd84",
       "executable": false
     },
     "DEMO.md": {
@@ -924,11 +924,11 @@
       "executable": false
     },
     "public/offline-work-sw.js": {
-      "sha256": "6077cb765bd65b9925e9ee81d7787d648c7094ae0d6b782b8921f94e7f235389",
+      "sha256": "66eda58df67c470313bd2388c296c3d9a41f0116403d3b3809dd04eabaea88f7",
       "executable": false
     },
     "public/offline-work.js": {
-      "sha256": "8fc4aa3ccaeb85cdfbf8beafc3aeab121e99681400bf7ec06e715cfb6799e20e",
+      "sha256": "f21b0fe5c071ca00ef6a1edb55ac258dc635d3c31ce6193746b8dabe20b2e98f",
       "executable": false
     },
     "public/planning.js": {
@@ -2412,7 +2412,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "d83f5372c284ee12dfc0e6c89a997bd7a3a54664a0e1727eea33280a8fb9f2d5",
+      "sha256": "c0342f4b4de451e0fe4729a6d2734aa848835242474c5ac7784822311930cf7c",
       "executable": false
     },
     "src/gasket/valuation.ts": {
@@ -2456,7 +2456,7 @@
       "executable": false
     },
     "src/gasket/work.ts": {
-      "sha256": "2e829d1e49f74893f5ef0232837987d76c9ea58a8372e20336312cbf752d8613",
+      "sha256": "9a0d3717631c56bbafa3cff33d4462d4a39c25590f28beb2f57534ea05cb3461",
       "executable": false
     },
     "src/gasket/zip.ts": {
@@ -4932,7 +4932,7 @@
       "executable": false
     },
     "tests/gasket/offline-work.mjs": {
-      "sha256": "0b259dc7361fecc86c414ed9f56c77bc4cfafdaf9ded2f276ab4a416dabbb6d7",
+      "sha256": "6878b0e8c50f824560cfb5a8eddb5c85616186ba58e122205d67c4f5b0f83e41",
       "executable": false
     },
     "tests/gasket/outcomes-browser.mjs": {
