@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_supplier_bill_drafts.sql",
+      "sha256": "ee8908ea63984c096f5a57ae80d898ceaab863bb78f5316723add98f9d41c184",
+      "sql": "CREATE TABLE gk_supplier_bill_drafts (\n  id TEXT PRIMARY KEY,\n  supplier_id TEXT NOT NULL REFERENCES gk_suppliers(id),\n  purchase_revision_id TEXT REFERENCES gk_purchase_revisions(id),\n  invoice_reference TEXT NOT NULL,\n  snapshot TEXT NOT NULL CHECK (json_valid(snapshot)),\n  source_name TEXT,\n  source_sha256 TEXT,\n  source_bytes BLOB,\n  created_by TEXT NOT NULL REFERENCES gk_members(id),\n  created_at INTEGER NOT NULL,\n  CHECK ((source_name IS NULL) = (source_sha256 IS NULL) AND (source_name IS NULL) = (source_bytes IS NULL)),\n  UNIQUE (supplier_id, invoice_reference COLLATE NOCASE)\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
