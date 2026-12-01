@@ -36,6 +36,13 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
+/** Move by whole calendar months, clamping the chosen day to the last day of the target month. */
+export function addMonths(date: string, months: number, day = Number(date.slice(8, 10))): string {
+  const [year, month] = date.split('-').map(Number)
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last))).toISOString().slice(0, 10)
+}
+
 /** Minutes between two site-local date-times, read on one wall clock. */
 export function minutesBetween(start: string, end: string): number {
   const at = (value: string) => Date.UTC(+value.slice(0, 4), +value.slice(5, 7) - 1, +value.slice(8, 10), +value.slice(11, 13), +value.slice(14, 16))

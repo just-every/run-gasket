@@ -18,7 +18,10 @@ function authority(row: Row) {
   if (row.role === 'agent') return `${role}, its own sign-in`
   if (row.action.startsWith('proposal.')) return `${role}, deciding proposal ${row.subject}`
   if (detail.proposal) return `${role}, carrying out approved proposal ${detail.proposal}`
-  if (row.action.startsWith('import.')) return `${role}, MaintainX move-in job ${row.subject}`
+  if (row.action.startsWith('import.')) {
+    const source = detail.kit === 'upkeep' ? 'UpKeep' : detail.kit === 'spreadsheet' ? 'Spreadsheet' : 'MaintainX'
+    return `${role}, ${source} move-in job ${row.subject}`
+  }
   return role
 }
 

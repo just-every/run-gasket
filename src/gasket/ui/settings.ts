@@ -55,7 +55,7 @@ export const ACTIONS: Record<string, string> = {
   'part.disposition': 'Disposed quarantined work returns', 'part.create': 'Added a part', 'part.receive': 'Received stock', 'part.price': 'Changed a vendor price', 'count.plan': 'Planned a cycle count', 'count.submit': 'Submitted a cycle count', 'count.approve': 'Approved a count variance', 'count.reject': 'Rejected a count variance', 'count.policy': 'Changed the count approval threshold', 'part.substitute': 'Approved a substitute part', 'part.substitute.withdraw': 'Withdrew a substitute approval', 'kit.create': 'Made a repair kit', 'bom.revise': 'Saved a bill of materials revision', 'workorder.reserve': 'Reserved parts to work', 'reservation.release': 'Released a parts reservation', 'part.count': 'Recorded a physical count', 'part.issue': 'Issued a part', 'part.return': 'Returned a part',
   'downtime.start': 'Took the asset down', 'downtime.end': 'Put the asset back in service', 'downtime.classify': 'Corrected a stop\'s classification', 'finding.record': 'Recorded a finding', 'step.except': 'Excepted a checklist step', 'route.create': 'Wrote an inspection route', 'route.issue': 'Issued an inspection route', 'route.miss': 'Recorded a missed route stop', 'route.sign': 'Signed off a route run', 'calibration.create': 'Published a calibration task', 'workorder.tool': 'Recorded a tool used', 'workorder.annotate': 'Annotated a photo', 'workorder.sign': 'Signed the work',
   'proposal.prepare': 'Prepared a proposal', 'proposal.approve': 'Approved a proposal', 'proposal.reject': 'Rejected a proposal',
-  'import.apply': 'Moved in from MaintainX', 'import.undo': 'Undid a move-in',
+  'import.apply': 'Applied a move-in', 'import.undo': 'Undid a move-in',
   'limble.apply': 'Started a Limble move-in', 'limble.resume': 'Continued a Limble move-in',
   'limble.undo': 'Undid a Limble move-in', 'limble.rollback': 'Rolled back a Limble move-in',
 }
@@ -67,9 +67,7 @@ export async function auditRecords(env: Bindings) {
     all(env, 'SELECT w.id, w.number, COALESCE(a.name, w.location) AS name FROM gk_work_orders w LEFT JOIN gk_assets a ON a.id = w.asset_id'), all(env, 'SELECT id, tag, name FROM gk_assets'),
     all(env, 'SELECT id, number, name FROM gk_parts'), all(env, 'SELECT id, name FROM gk_members'), all(env, 'SELECT id, name FROM gk_checklists'),
     all(env, 'SELECT id, title FROM gk_schedules'), all(env, 'SELECT id, kind FROM gk_all_proposals'),
-    ...imports.map(row => [row.id, row.namespace === 'limble'
-      ? link('/app/move-in/limble', 'Limble move-in') : row.namespace === 'fiix'
-        ? link(`/app/move-in/fiix/${row.id}`, 'Fiix move-in') : link('/app/move-in', 'MaintainX move-in')] as const),
+    all(env, 'SELECT m.id, m.name, a.id AS asset, a.tag FROM gk_meters m JOIN gk_assets a ON a.id = m.asset_id'), all(env, 'SELECT id,namespace FROM ik_jobs'), all(env, 'SELECT id, name FROM gk_teams'), all(env, 'SELECT id, name FROM gk_suppliers'), all(env, 'SELECT id, number FROM gk_requisitions'), all(env, 'SELECT id, code, name FROM gk_cost_centers'), all(env, 'SELECT id, name FROM gk_sites')])
   const link = (href: string, label: string) => h`<a href="${href}">${label}</a>`
   return new Map<string, Html>([
     ['site', link('/app/site', 'The site')],
@@ -90,7 +88,7 @@ export async function auditRecords(env: Bindings) {
     ...meters.map(row => [row.id, link(`/app/assets/${row.asset}`, `${row.name} meter on ${row.tag}`)] as const),
     ...imports.map(row => [row.id, row.namespace === 'limble'
       ? link('/app/move-in/limble', 'Limble move-in') : row.namespace === 'fiix'
-        ? link(`/app/move-in/fiix/${row.id}`, 'Fiix move-in') : link('/app/move-in', 'MaintainX move-in')] as const),
+        ? link(`/app/move-in/fiix/${row.id}`, 'Fiix move-in') : link('/app/move-in', 'Move-in journal')] as const),
   ])
 }
 

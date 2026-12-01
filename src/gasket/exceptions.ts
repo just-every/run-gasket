@@ -11,7 +11,7 @@ import { assertIntervalBounds } from './intervals'
 // date and checklist revision) and its next dates before and after the change.
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
-import { closures, nextAllowed, policyFields, policyOf, upcoming } from './calendar'
+import { closures, nextAllowed, policyFields, policyOf, stepCalendar, upcoming } from './calendar'
 import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { addDays, isDate } from './dates'
 import type { Input } from './input'
@@ -92,26 +92,29 @@ export async function decideException(env: Bindings, actor: Actor, input: Input)
 export async function editSchedule(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'register.manage')
   const schedule = await scheduleFor(env, input)
-  insist(schedule.every_days && schedule.nominal_date, 'no_calendar_cadence', 409)
+  const monthly = Boolean(schedule.every_months)
+  insist((monthly || schedule.every_days) && schedule.nominal_date, 'no_calendar_cadence', 409)
   insist(input.integer('revision', { min: 1, max: 1_000_000 }) === schedule.revision, 'stale', 409)
   const limitFence = await auditRevision(env)
-  const everyDays = input.integer('everyDays', { min: 1, max: 3660 })!
+  const everyDays = input.integer('everyDays', { min: 1, max: 3660, optional: monthly })
+  const everyMonths = input.integer('everyMonths', { min: 1, max: 120, optional: !monthly })
+  insist(monthly ? !everyDays : !everyMonths, 'calendar_interval_unit_changed')
   await assertIntervalBounds(env, schedule.id, everyDays, schedule.every_units)
   const cadence = input.text('cadence', { optional: true, max: 12 }) || schedule.cadence
   insist(cadence === 'fixed' || cadence === 'completion', 'invalid_cadence')
   const fields = policyFields(input), maxDeferDays = input.integer('maxDeferDays', { min: 0, max: 365, optional: true }) ?? schedule.max_defer_days
-  const after = { ...schedule, every_days: everyDays, cadence, months: fields.months, weekdays: fields.weekdays, observe_closures: fields.observeClosures ? 1 : 0, max_defer_days: maxDeferDays }
+  const after = { ...schedule, every_days: everyDays, every_months: everyMonths, cadence, months: fields.months, weekdays: fields.weekdays, observe_closures: fields.observeClosures ? 1 : 0, max_defer_days: maxDeferDays }
   const closed = await closures(env), issued = await all(env, OPEN_WORK, schedule.id)
   // Issued work keeps its occurrence; otherwise the current occurrence is re-placed on the new calendar.
   const nextDue = issued.length ? schedule.next_due_date : nextAllowed(schedule.nominal_date, policyOf(after), closed)
   const preview = {
     issued: issued.map(row => ({ id: row.id, number: row.number, due_date: row.due_date, checklist_revision: row.checklist_revision_id, unchanged: true })),
-    before: upcoming(schedule.nominal_date, schedule.every_days, policyOf(schedule), closed, { completion: schedule.cadence === 'completion' }),
-    after: [nextDue, ...upcoming(addDays(cadence === 'completion' ? nextDue : schedule.nominal_date, everyDays), everyDays, policyOf(after), closed, { count: 4, completion: cadence === 'completion' })],
+    before: upcoming(schedule.nominal_date, schedule, policyOf(schedule), closed),
+    after: [nextDue, ...upcoming(stepCalendar(cadence === 'completion' ? nextDue : schedule.nominal_date, after), after, policyOf(after), closed, 4)],
   }
   if (input.flag('preview')) return { preview: true, ...preview }
   await commit(env, [auditFence(env, limitFence), guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_schedules WHERE id = ? AND revision = ?)', schedule.id, schedule.revision),
-    stmt(env, 'UPDATE gk_schedules SET every_days = ?, cadence = ?, months = ?, weekdays = ?, observe_closures = ?, max_defer_days = ?, next_due_date = ?, revision = revision + 1 WHERE id = ?', everyDays, cadence, after.months, after.weekdays, after.observe_closures, maxDeferDays, nextDue, schedule.id)],
-  { actor: actor.id, action: 'schedule.edit', subject: schedule.id, detail: { from: { everyDays: schedule.every_days, cadence: schedule.cadence, months: schedule.months, weekdays: schedule.weekdays, observeClosures: Boolean(schedule.observe_closures), maxDeferDays: schedule.max_defer_days }, to: { everyDays, cadence, months: after.months, weekdays: after.weekdays, observeClosures: fields.observeClosures, maxDeferDays } } })
+    stmt(env, 'UPDATE gk_schedules SET every_days = ?, every_months = ?, cadence = ?, months = ?, weekdays = ?, observe_closures = ?, max_defer_days = ?, next_due_date = ?, revision = revision + 1 WHERE id = ?', everyDays, everyMonths, cadence, after.months, after.weekdays, after.observe_closures, maxDeferDays, nextDue, schedule.id)],
+  { actor: actor.id, action: 'schedule.edit', subject: schedule.id, detail: { from: { everyDays: schedule.every_days, everyMonths: schedule.every_months, cadence: schedule.cadence, months: schedule.months, weekdays: schedule.weekdays, observeClosures: Boolean(schedule.observe_closures), maxDeferDays: schedule.max_defer_days }, to: { everyDays, everyMonths, cadence, months: after.months, weekdays: after.weekdays, observeClosures: fields.observeClosures, maxDeferDays } } })
   return { preview: false, ...preview }
 }

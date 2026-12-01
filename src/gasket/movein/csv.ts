@@ -29,9 +29,9 @@ export function readCsv(bytes: Uint8Array, name = 'csv'): Table {
   return { name, rows: populated.map(row => row.cells), rowNumbers: populated.map(row => row.number) }
 }
 
-export const columnKey = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+export const columnKey = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
 
-/** Reads cells by MaintainX's documented column names, matched case- and spacing-insensitively. */
+/** Reads cells by export column names, matched case- and spacing-insensitively. */
 export function columns(header: string[]) {
   const index = new Map(header.map((name, position) => [columnKey(name), position]))
   return {

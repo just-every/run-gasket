@@ -8,9 +8,9 @@ const PM = ['asset_id', 'location', 'checklist_id', 'title', 'every_days', 'mete
   'assignee_id', 'active', 'revision', 'created_by', 'cadence', 'months', 'weekdays', 'observe_closures', 'max_defer_days',
   'nominal_date', 'combine', 'trigger_when', 'trigger_value', 'reset_value', 'sustain_minutes', 'trigger_fired_on', 'team_id',
   'estimate_minutes', 'tools', 'calibration', 'grace_days']
-function schema(kind: ExtraKind) {
+function schema(kind: ExtraKind, monthly = false) {
   insist(kind === 'locations' || kind === 'pms', 'invalid_entity')
-  return kind === 'locations' ? { table: 'gk_request_targets', fields: LOCATION } : { table: 'gk_schedules', fields: PM }
+  return kind === 'locations' ? { table: 'gk_request_targets', fields: LOCATION } : { table: 'gk_schedules', fields: monthly ? [...PM, 'every_months', 'month_day'] : PM }
 }
 
 /** Every native dependent blocks undo; later audit records also catch modifications restored to old values. */
@@ -34,8 +34,8 @@ function untouched(kind: ExtraKind, id: string): D1Sql {
     ...dependencies.flatMap(([, , args]) => [...args]))
 }
 
-export async function readExtra(db: D1Database, kind: ExtraKind, id: string): Promise<{ native: Record<string, Json>; changed: boolean } | undefined> {
-  const { table, fields } = schema(kind)
+export async function readExtra(db: D1Database, kind: ExtraKind, id: string, monthly = false): Promise<{ native: Record<string, Json>; changed: boolean } | undefined> {
+  const { table, fields } = schema(kind, monthly)
   const row = await db.prepare(`SELECT ${fields.join(',')} FROM ${table} WHERE id=?`).bind(id).first<Record<string, Json>>()
   if (!row) return
   const clean = untouched(kind, id)
@@ -43,21 +43,21 @@ export async function readExtra(db: D1Database, kind: ExtraKind, id: string): Pr
   return { native: Object.fromEntries(fields.map(field => [field, row[field] ?? null])), changed: marker?.clean !== 1 || (kind === 'pms' && row.revision !== 1) }
 }
 
-export function extraMatch(kind: ExtraKind, id: string, value: Record<string, Json>): D1Sql {
-  const { table, fields } = schema(kind), clean = untouched(kind, id)
+export function extraMatch(kind: ExtraKind, id: string, value: Record<string, Json>, monthly = false): D1Sql {
+  const { table, fields } = schema(kind, monthly), clean = untouched(kind, id)
   return sql(`EXISTS(SELECT 1 FROM ${table} WHERE id=? AND ${fields.map(field => `${field} IS ?`).join(' AND ')}) AND (${clean.sql})`,
     id, ...fields.map(field => value[field] ?? null), ...clean.params ?? [])
 }
 
 /** Insert only: the import journal handles replay. No generation, publication or notifications. */
-export function extraWrite(kind: ExtraKind, id: string, value: Record<string, Json>): D1Sql[] {
-  const { table, fields } = schema(kind)
+export function extraWrite(kind: ExtraKind, id: string, value: Record<string, Json>, monthly = false): D1Sql[] {
+  const { table, fields } = schema(kind, monthly)
   const writes: D1Sql[] = []
   if (kind === 'locations') {
     insist(value.kind === 'location' && value.asset_id === null && value.retired_at === null, 'invalid_location_import')
     writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'authenticated_portal_required',EXISTS(SELECT 1 FROM gk_request_portals WHERE id=? AND mode='authenticated' AND enabled=1)`, value.portal_id))
   } else {
-    insist(value.meter_id === null && value.every_days !== null && value.revision === 1 && (value.active === 0 || value.active === 1), 'invalid_calendar_import')
+    insist(value.meter_id === null && (value.every_days !== null || (monthly && value.every_months !== null)) && value.revision === 1 && (value.active === 0 || value.active === 1), 'invalid_calendar_import')
     writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'schedule_dependencies_changed',
       (? IS NULL OR EXISTS(SELECT 1 FROM gk_assets WHERE id=? AND retired_at IS NULL))
       AND EXISTS(SELECT 1 FROM gk_checklists WHERE id=?)

@@ -27,6 +27,7 @@ export async function setIntervalLimit(env: Bindings, actor: Actor, input: Input
   requireCapability(actor, 'register.manage')
   const fence = await auditRevision(env), schedule = await one<Row>(env, 'SELECT * FROM gk_schedules WHERE id=?', input.text('schedule'))
   insist(schedule, 'schedule_not_found', 404)
+  insist(schedule.every_days || schedule.every_units, 'interval_limit_requires_day_or_meter_cadence', 409)
   const source = input.text('source'); insist(['oem','legal','site'].includes(source), 'invalid_source')
   const current = (await intervalLimits(env, schedule.id)).find(row => row.source === source)
   insist(input.integer('revision', { min: 0 }) === (current?.revision ?? 0), 'stale', 409)

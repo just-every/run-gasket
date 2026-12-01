@@ -28,7 +28,7 @@ function yesNo(value: string, name: string, required = false): boolean | undefin
 }
 
 /** Controlled imports use existing private targets and ordinary calendar and crew validators. */
-export async function mapExtra(env: Bindings, actor: Actor, kind: ExtraKind, cells: Record<string, string>, assetMapping: Record<string, string>, userMapping: Record<string, string>, teamMapping: Record<string, string>, customMapping:Record<string,string>={}): Promise<{ native: Record<string, Json>; customValues: Record<string, Json> }> {
+export async function mapExtra(env: Bindings, actor: Actor, kind: ExtraKind, cells: Record<string, string>, assetMapping: Record<string, string>, userMapping: Record<string, string>, teamMapping: Record<string, string>, customMapping:Record<string,string>={}, upkeep = false): Promise<{ native: Record<string, Json>; customValues: Record<string, Json> }> {
   const read = columns(Object.keys(cells)), values = Object.values(cells), get = (name: string) => read.get(values, name)
   if (kind === 'locations') {
     const name = Input.of({ name: get('Name') }).text('name', { max: 160 })
@@ -50,14 +50,18 @@ export async function mapExtra(env: Bindings, actor: Actor, kind: ExtraKind, cel
   const team = await resolve(env, get('Team'), 'gk_teams', ['id', 'name'], teamMapping, 'team')
   const active = yesNo(get('Active'), 'Active', true), observe = yesNo(get('Observe closures'), 'Observe closures')
   const input = Input.of({ asset: asset?.id ?? '', location: get('Location'), checklist: checklist.id, title: get('Title'),
-    everyDays: get('Every days'), firstDue: get('First due'), cadence: get('Cadence'),
+    everyDays: get('Every days'),
+    ...(upkeep ? { everyMonths: get('Every months'), monthDay: get('Month day') } : {}),
+    firstDue: get('First due'), cadence: get('Cadence'),
     months: get('Months') ? [get('Months')] : [], weekdays: get('Weekdays') ? [get('Weekdays')] : [],
     ...(observe === undefined ? {} : { observeClosures: observe }), maxDeferDays: get('Max defer days'),
     assignee: assignee?.id ?? '', team: team?.id ?? '', estimateHours: get('Estimate hours') })
   const value = await scheduleFields(env, input)
-  insist(value.everyDays, 'calendar_cadence_required')
+  insist(value.everyDays || value.everyMonths, 'calendar_cadence_required')
   return { customValues: {}, native: { asset_id: value.asset, location: value.location, checklist_id: value.checklist, title: value.title,
-    every_days: value.everyDays, meter_id: null, every_units: null, next_due_date: value.nextDueDate, next_due_meter: null,
+    every_days: value.everyDays,
+    ...(upkeep ? { every_months: value.everyMonths, month_day: value.monthDay } : {}),
+    meter_id: null, every_units: null, next_due_date: value.nextDueDate, next_due_meter: null,
     assignee_id: value.assigneeId, active: active ? 1 : 0, revision: 1, created_by: actor.id, cadence: value.cadence,
     months: value.months, weekdays: value.weekdays, observe_closures: value.observeClosures ? 1 : 0,
     max_defer_days: value.maxDeferDays, nominal_date: value.nominalDate, combine: value.combine, trigger_when: null,

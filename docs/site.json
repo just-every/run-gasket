@@ -57,9 +57,9 @@
       "pages": [
         {
           "slug": "move-in",
-          "label": "Move in from MaintainX",
+          "label": "Import data",
           "file": "docs/move-in.md",
-          "summary": "Export from MaintainX, read the dry run, apply it and undo it if needed."
+          "summary": "Review, apply and reconcile imports from UpKeep, MaintainX or a spreadsheet."
         }
       ]
     },
