@@ -12,10 +12,10 @@ function Doc({ n, kind, children }: { n: number; kind: string; children: ReactNo
   )
 }
 
-/** 09 · The hydraulic oil chain as its documents: low stock, PO 1187, the receipt, the matched invoice and the QuickBooks Online bill. */
+/** The hydraulic oil purchase from low stock through accounting handoff. */
 export function Stores() {
   return (
-    <Section id="stores" eyebrow="Stores · Tue Oct 20 – Thu Oct 22" title="Bought before the oil ran out." lead="Low stock drafts its own purchase order. The oil arrives Thursday, and the bill goes to QuickBooks once it matches the delivery.">
+    <Section id="stores" eyebrow="Stores · Tue Oct 20 – Thu Oct 22" title="Bought before the oil ran out." lead="Low stock drafts its own purchase order. The oil arrives Thursday, and the buyer matches the bill to the approved order and delivery before downloading it for accounting.">
       <ol className="chain">
         <Doc n={1} kind="stock">
           <p className="doc-icon"><Drum /></p>
@@ -56,15 +56,14 @@ export function Stores() {
               <tr className="doc-total"><td>Total</td><td>$2,756.00 <span className="ok">✓</span></td></tr>
             </tbody>
           </table>
-          <p className="doc-sub">read by the agent · lines matched <span className="ok">✓</span></p>
-          <p className="doc-sub">approved by Sam Okafor 1:58 pm</p>
+          <p className="doc-sub">Quantity, price and tax matched <span className="ok">✓</span></p>
         </Doc>
         <Doc n={5} kind="bill">
-          <p className="doc-kicker">QuickBooks Online</p>
-          <p className="doc-title">Bill synced 2:05 pm</p>
+          <p className="doc-kicker">Accounting handoff</p>
+          <p className="doc-title">Approved bill CSV</p>
           <p className="doc-billrow"><span>Wolf Creek Lubricants</span><b>$2,756.00</b></p>
-          <p className="pill pill-gray">Open</p>
-          <p className="doc-sub">due Sat Nov 21 (net 30)</p>
+          <p className="pill pill-gray">Ready to download</p>
+          <p className="doc-sub">Includes PO, delivery and cost center</p>
         </Doc>
       </ol>
       <p className="match">PO $2,756.00 = Receipt $2,756.00 = Bill $2,756.00 <span aria-hidden="true">✓</span></p>

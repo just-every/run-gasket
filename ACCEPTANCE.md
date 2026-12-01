@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1290,7 +1290,7 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-INPUT-001 · Rules D-1
 
 #### BUY-005 — Bills, match exceptions and financial handoff
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Each received/partially received delivery can create a linked supplier bill. Buyers reconcile PO, receipt and bill quantity/price/tax, track credits and send approved bills/cost allocation to accounting. Payment status returns from the ledger; Gasket does not itself become a bank or general ledger.
 
@@ -1298,8 +1298,8 @@ Core · target · **missing**
 1. Record two deliveries and bills, introduce a price/quantity mismatch, resolve under authorized tolerance and sync to QuickBooks Online.
 2. Replay and reverse a receipt; inspect one ledger bill per approved source and retained credit linkage.
 
-**Evidence.** None.
-**Gap.** No delivery bills, three-way matching, credits or ledger reconciliation.
+**Evidence.** `tests/gasket/supplier-bills.mjs` — "supplierBillsJourney"
+**Gap.** One bill per delivery, three-way matching, independent discrepancy approval, return-linked credits and approved accounting CSV exist. QuickBooks Online sync, provider-confirmed ledger reconciliation and payment status remain open.
 
 #### BUY-006 — Vendor delivery follow-up and replenishment control
 

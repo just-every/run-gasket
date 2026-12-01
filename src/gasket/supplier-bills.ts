@@ -23,6 +23,7 @@ interface MatchLine {
   ordered: number
   received: number
   approvedPrice: number
+  receiptPrice: number | null
   approvedTax: number
   receiptTax: number
   invoice: InvoiceLine | null
@@ -106,11 +107,21 @@ function readInvoiceLines(input: Input, count: number): InvoiceLine[] {
   return lines
 }
 
-function compareDelivery(facts: Row, delivered: Row[], invoice: InvoiceLine[], freight: number, receiptFreight: number): BillSnapshot {
+// Differences of rounded cumulative shares split an authorized cent once.
+// Replacement deliveries start another allocation cycle after the ordered quantity.
+function deliveryShare(amount: number, delivered: number, earlier: number, ordered: number) {
+  const start = earlier % ordered
+  const first = Math.min(delivered, ordered - start)
+  return portion(amount, start + first, ordered) - portion(amount, start, ordered)
+    + portion(amount, delivered - first, ordered)
+}
+
+function compareDelivery(facts: Row, delivered: Row[], earlier: Row[], invoice: InvoiceLine[], freight: number, receiptFreight: number): BillSnapshot {
   const approvedValues = facts.lines.map((line: Row) => line.extendedCents)
   const approvedWeights = approvedValues.some(Boolean) ? approvedValues : facts.lines.map((line: Row) => line.quantityMilli)
   const approvedTaxes = allocate(facts.salesTaxCents, approvedWeights), approvedFreights = allocate(facts.freightCents, approvedWeights)
   const deliveredByLine = new Map(delivered.map(row => [row.line_index, row]))
+  const earlierByLine = new Map(earlier.map(row => [row.line_index, row.quantity]))
   const invoiceByLine = new Map(invoice.map(row => [row.line, row]))
   const priced = invoice.some(line => line.extended)
   const freightShares = allocate(freight, invoice.map(row => priced ? row.extended : row.quantity))
@@ -121,13 +132,14 @@ function compareDelivery(facts: Row, delivered: Row[], invoice: InvoiceLine[], f
     const delivery = deliveredByLine.get(line), billed = invoiceByLine.get(line) ?? null
     if (!delivery && !billed) return []
     const received = delivery?.quantity ?? 0, receiptTax = delivery?.tax ?? 0
-    const approvedTax = portion(approvedTaxes[line], received, po.quantityMilli)
-    approvedFreight += portion(approvedFreights[line], received, po.quantityMilli)
+    const receiptPrice = delivery?.unit_price ?? null, priorQuantity = earlierByLine.get(line) ?? 0
+    const approvedTax = deliveryShare(approvedTaxes[line], received, priorQuantity, po.quantityMilli)
+    approvedFreight += deliveryShare(approvedFreights[line], received, priorQuantity, po.quantityMilli)
     const differences = []
     if ((billed?.quantity ?? 0) !== received) differences.push('Quantity')
-    if (billed && billed.unitPrice !== po.unitPriceCents) differences.push('Unit price')
+    if (billed && (billed.unitPrice !== po.unitPriceCents || (receiptPrice !== null && billed.unitPrice !== receiptPrice))) differences.push('Unit price')
     if ((billed?.tax ?? 0) !== receiptTax || (billed?.tax ?? 0) !== approvedTax) differences.push('Sales tax')
-    return [{ line, description: po.description, unit: po.unit, ordered: po.quantityMilli, received, approvedPrice: po.unitPriceCents, approvedTax, receiptTax, invoice: billed, differences }]
+    return [{ line, description: po.description, unit: po.unit, ordered: po.quantityMilli, received, approvedPrice: po.unitPriceCents, receiptPrice, approvedTax, receiptTax, invoice: billed, differences }]
   })
   const total = safeCents(invoice.reduce((sum, line) => sum + BigInt(line.extended) + BigInt(line.tax), BigInt(freight)))
   return { lines, freight, approvedFreight, receiptFreight, freightMismatch: freight !== approvedFreight || freight !== receiptFreight, total }
@@ -135,6 +147,7 @@ function compareDelivery(facts: Row, delivered: Row[], invoice: InvoiceLine[], f
 
 export async function recordSupplierBill(env: Bindings, actor: Actor, input: Input) {
   requireBillWrite(actor, 'register.manage')
+  insist(!input.has('currency') || input.text('currency') === 'USD', 'usd_only')
   const receiptId = input.text('receipt'), invoiceNumber = input.text('invoiceNumber'), invoiceDate = input.text('invoiceDate', { max: 10 })
   insist(isDate(invoiceDate), 'invalid_invoice_date')
   const receipt = await one(env, `SELECT r.*,v.snapshot FROM gk_receipts r JOIN gk_purchase_revisions v ON v.id=r.revision_id
@@ -150,9 +163,13 @@ export async function recordSupplierBill(env: Bindings, actor: Actor, input: Inp
   }
   const existing = await findExisting()
   if (existing) return replay(existing)
-  const delivered = await all(env, `SELECT line_index,SUM(quantity_milli) AS quantity,SUM(tax_cents) AS tax
-    FROM gk_receipt_lines WHERE receipt_id=? GROUP BY line_index`, receiptId)
-  const snapshot = compareDelivery(facts, delivered, lines, freight, receipt.freight_cents)
+  const [delivered, earlier] = await Promise.all([
+    all(env, `SELECT line_index,SUM(quantity_milli) AS quantity,SUM(tax_cents) AS tax,MIN(unit_price_cents) AS unit_price
+      FROM gk_receipt_lines WHERE receipt_id=? GROUP BY line_index`, receiptId),
+    all(env, `SELECT l.line_index,SUM(l.quantity_milli) AS quantity FROM gk_receipt_lines l JOIN gk_receipts r ON r.id=l.receipt_id
+      WHERE r.order_id=? AND r.revision_id=? AND r.seq<? GROUP BY l.line_index`, receipt.order_id, receipt.revision_id, receipt.seq),
+  ])
+  const snapshot = compareDelivery(facts, delivered, earlier, lines, freight, receipt.freight_cents)
   const hasDiscrepancies = snapshot.freightMismatch || snapshot.lines.some(line => line.differences.length > 0)
   const id = newId()
   try {
@@ -160,7 +177,7 @@ export async function recordSupplierBill(env: Bindings, actor: Actor, input: Inp
       stmt(env, `INSERT INTO gk_supplier_bills
         (id,receipt_id,supplier_id,invoice_number,invoice_date,fingerprint,snapshot,has_discrepancies,created_by,created_at)
         VALUES (?,?,?,?,?,?,?,?,?,?)`, id, receiptId, receipt.supplier_id, invoiceNumber, invoiceDate, fingerprint, JSON.stringify(snapshot), Number(hasDiscrepancies), actor.id, now())],
-    { actor: actor.id, action: 'purchase.bill.record', subject: receipt.order_id, detail: { bill: id, receipt: receiptId, revisionId: receipt.revision_id, invoiceNumber, hasDiscrepancies, totalCents: snapshot.total } })
+    { actor: actor.id, action: 'bill.record', subject: receipt.order_id, detail: { bill: id, receipt: receiptId, revisionId: receipt.revision_id, invoiceNumber, hasDiscrepancies, totalCents: snapshot.total } })
   } catch (error) {
     const concurrent = await findExisting()
     if (concurrent) return replay(concurrent)
@@ -179,7 +196,7 @@ export async function approveSupplierBill(env: Bindings, actor: Actor, input: In
   await commit(env, [billAuthority(env, actor, 'work.review'),
     guard(env, 'bill_already_approved', 'NOT EXISTS(SELECT 1 FROM gk_supplier_bill_approvals WHERE bill_id=?)', id),
     stmt(env, 'INSERT INTO gk_supplier_bill_approvals(bill_id,approved_by,approved_at,reason) VALUES (?,?,?,?)', id, actor.id, now(), reason)],
-  { actor: actor.id, action: 'purchase.bill.approve', subject: bill.order_id, detail: { bill: id, receipt: bill.receipt_id, reason } })
+  { actor: actor.id, action: 'bill.approve', subject: bill.order_id, detail: { bill: id, receipt: bill.receipt_id, reason } })
   return { id: bill.order_id, bill: id }
 }
 

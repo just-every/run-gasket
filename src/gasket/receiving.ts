@@ -112,32 +112,32 @@ export async function inspectReceipt(env: Bindings, actor: Actor, input: Input) 
   }
   const existing = await findExisting()
   if (existing) return replayInspection(existing)
-  const quarantine = source === 'quarantine', held = quarantine ? line.held_quarantine_milli : line.usable_milli
-  insist(quantity <= held, 'receipt_quantity_unavailable', 409)
-  const value = quarantine ? portion(line.held_quarantine_value, quantity, held) : 0
-  const freight = quarantine ? portion(line.held_quarantine_freight, quantity, held) : 0, tax = quarantine ? portion(line.held_quarantine_tax, quantity, held) : 0
-  const id = newId()
-  const statements = [authorized(env, actor), guard(env, 'stale', '(SELECT COUNT(*) FROM gk_receipt_events WHERE receipt_line_id=?)=?', line.id, line.event_count)]
-  let stockValue = kind === 'release' ? value : 0
-  if (!quarantine && line.part_id) {
-    statements.push(guard(env, 'receipt_quantity_unavailable', `${SOURCE_BALANCE} >= ?`, line.id, line.id, quantity))
-    const stock = await one(env, `SELECT COALESCE(SUM(quantity_milli),0) AS quantity,COALESCE(SUM(value_cents),0) AS value,COALESCE(MAX(seq),0) AS seen FROM gk_stock_moves WHERE part_id=?`, line.part_id)
-    insist(stock.quantity >= quantity, 'insufficient_stock', 409)
-    stockValue = -portion(stock.value, quantity, stock.quantity)
-    statements.push(guard(env, 'stale', '(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?', line.part_id, stock.seen),
-      guard(env, 'insufficient_stock', `(SELECT COALESCE(SUM(quantity_milli),0) FROM gk_stock_moves WHERE part_id=?)-(SELECT ${RESERVED} FROM gk_parts p WHERE p.id=?)>=?`, line.part_id, line.part_id, quantity))
-  }
-  statements.push(stmt(env, `INSERT INTO gk_receipt_events(id,receipt_line_id,kind,source,quantity_milli,usable_delta,quarantine_delta,usable_value_cents,quarantine_value_cents,quarantine_freight_cents,quarantine_tax_cents,reason,actor,at,inspection_identity) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    id,line.id,kind,source,quantity,kind === 'release' ? quantity : quarantine ? 0 : -quantity,quarantine ? -quantity : 0,stockValue,quarantine ? -value : 0,quarantine ? -freight : 0,quarantine ? -tax : 0,reason,actor.id,now(),identity))
-  if (line.part_id && (kind === 'release' || !quarantine)) statements.push(receiptStockMove(env, actor.id, line, kind === 'release' ? 'release' : 'supplier_return', kind === 'release' ? quantity : -quantity, stockValue, kind === 'release' ? freight : 0, kind === 'release' ? tax : 0))
   try {
+    const quarantine = source === 'quarantine', held = quarantine ? line.held_quarantine_milli : line.usable_milli
+    insist(quantity <= held, 'receipt_quantity_unavailable', 409)
+    const value = quarantine ? portion(line.held_quarantine_value, quantity, held) : 0
+    const freight = quarantine ? portion(line.held_quarantine_freight, quantity, held) : 0, tax = quarantine ? portion(line.held_quarantine_tax, quantity, held) : 0
+    const id = newId()
+    const statements = [authorized(env, actor), guard(env, 'stale', '(SELECT COUNT(*) FROM gk_receipt_events WHERE receipt_line_id=?)=?', line.id, line.event_count)]
+    let stockValue = kind === 'release' ? value : 0
+    if (!quarantine && line.part_id) {
+      statements.push(guard(env, 'receipt_quantity_unavailable', `${SOURCE_BALANCE} >= ?`, line.id, line.id, quantity))
+      const stock = await one(env, `SELECT COALESCE(SUM(quantity_milli),0) AS quantity,COALESCE(SUM(value_cents),0) AS value,COALESCE(MAX(seq),0) AS seen FROM gk_stock_moves WHERE part_id=?`, line.part_id)
+      insist(stock.quantity >= quantity, 'insufficient_stock', 409)
+      stockValue = -portion(stock.value, quantity, stock.quantity)
+      statements.push(guard(env, 'stale', '(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?', line.part_id, stock.seen),
+        guard(env, 'insufficient_stock', `(SELECT COALESCE(SUM(quantity_milli),0) FROM gk_stock_moves WHERE part_id=?)-(SELECT ${RESERVED} FROM gk_parts p WHERE p.id=?)>=?`, line.part_id, line.part_id, quantity))
+    }
+    statements.push(stmt(env, `INSERT INTO gk_receipt_events(id,receipt_line_id,kind,source,quantity_milli,usable_delta,quarantine_delta,usable_value_cents,quarantine_value_cents,quarantine_freight_cents,quarantine_tax_cents,reason,actor,at,inspection_identity) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      id,line.id,kind,source,quantity,kind === 'release' ? quantity : quarantine ? 0 : -quantity,quarantine ? -quantity : 0,stockValue,quarantine ? -value : 0,quarantine ? -freight : 0,quarantine ? -tax : 0,reason,actor.id,now(),identity))
+    if (line.part_id && (kind === 'release' || !quarantine)) statements.push(receiptStockMove(env, actor.id, line, kind === 'release' ? 'release' : 'supplier_return', kind === 'release' ? quantity : -quantity, stockValue, kind === 'release' ? freight : 0, kind === 'release' ? tax : 0))
     await commit(env, statements, { actor: actor.id, action: `purchase.receipt.${kind}`, subject: receipt.order_id, detail: { event: id, receipt: line.receipt_id, receiptLine: line.id, source, quantity: fromMilli(quantity), valueCents: quarantine ? value : -stockValue, reason } })
+    return { id: receipt.order_id, receipt: line.receipt_id, event: id }
   } catch (error) {
     const concurrent = await findExisting()
     if (concurrent) return replayInspection(concurrent)
     throw error
   }
-  return { id: receipt.order_id, receipt: line.receipt_id, event: id }
 }
 
 function quantities(row: Row) {

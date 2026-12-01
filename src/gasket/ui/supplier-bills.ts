@@ -36,10 +36,10 @@ function billView(bill: Bill, actor: Actor, destination: string) {
   const match = bill.match
   return h`<details class="gk-details" open><summary>Invoice ${bill.invoice_number} · ${usd(match.total)} · ${bill.approved ? 'Approved for download' : 'Waiting for review'}</summary>
     <p>${receiptLink(bill.receipt_id, bill.external_id)} · PO revision ${bill.revision} · Invoice dated ${bill.invoice_date} · Recorded by ${bill.recorder}</p>
-    ${table(['PO line', 'Ordered / delivered / billed', 'Unit price (PO / bill)', 'Sales tax (PO share / receipt / bill)', 'Discrepancy'],
+    ${table(['PO line', 'Ordered / delivered / billed', 'Unit price (PO / receipt / bill)', 'Sales tax (PO share / receipt / bill)', 'Discrepancy'],
       match.lines.map(line => [`${line.line + 1} · ${line.description}`,
         `${fromMilli(line.ordered)} / ${fromMilli(line.received)} / ${line.invoice ? fromMilli(line.invoice.quantity) : '—'} ${line.unit}`,
-        `${usd(line.approvedPrice)} / ${money(line.invoice?.unitPrice)}`,
+        `${usd(line.approvedPrice)} / ${money(line.receiptPrice ?? undefined)} / ${money(line.invoice?.unitPrice)}`,
         `${usd(line.approvedTax)} / ${usd(line.receiptTax)} / ${money(line.invoice?.tax)}`,
         line.differences.length ? line.differences.join(', ') : 'Matched']), 'Supplier bill comparison', { wrap: [0, 1, 2, 3, 4] })}
     <p>Freight · PO share ${usd(match.approvedFreight)} · Receipt ${usd(match.receiptFreight)} · Bill ${usd(match.freight)} ${match.freightMismatch ? tag('Freight discrepancy') : ''}</p>
