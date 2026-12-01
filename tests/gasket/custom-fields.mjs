@@ -42,7 +42,7 @@ export async function customFieldsJourney() {
     }
     const details=await h.api(`assets/${asset}`,tech),values=details.customFields.find(f=>f.id===refrigerant)
     assert.equal(values.value,'R-410A');assert.equal(values.history.length,2);assert.equal(values.history[0].actor,'Olive Owner');assert.ok(values.history[0].changed_at)
-    const register = await (await h.raw('/app/assets', { cookie: tech })).text()
+    const register = (await (await h.raw('/app/assets', { cookie: tech })).text()).replace(/<\/?g-id>/g, '')
     assert.ok(register.includes('Refrigerant type: R-410A'))
     assert.ok(register.includes('Isolation fitted: No'))
     assert.deepEqual((await h.api(`search?kind=asset&field=${refrigerant}&value=R-410A`,tech)).rows.map(r=>r.id),[asset])

@@ -2178,7 +2178,7 @@
       "executable": false
     },
     "src/gasket/receiving.ts": {
-      "sha256": "2e65b77b93f7ed406e4e24b5e90a9b9b329150b6c687435c1bf7ae65b4e520de",
+      "sha256": "803ef92739e65aa6833175dadd21d8c7b0cdbd374f50f82238731b6d46a3a0b5",
       "executable": false
     },
     "src/gasket/record-erasure.ts": {
@@ -5162,7 +5162,7 @@
       "executable": false
     },
     "tests/gasket/custom-fields.mjs": {
-      "sha256": "1100711ca26f3e94d046baac1d5fa23f49a06aee68b16bc42d3244d211a16667",
+      "sha256": "7c9c595900edc2bcbe446537b99583a26cb8f4638d2de2b28711d336a9890f20",
       "executable": false
     },
     "tests/gasket/dashboards-browser.mjs": {
