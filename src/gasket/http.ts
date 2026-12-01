@@ -2,7 +2,7 @@ import { printPackPage, printPreviewPage, printSheetPage } from './ui/print-pack
 import { paperOriginal, printPackPdf } from './print-packs'
 import { printError, printText } from './print-catalog'
 import { messagesPage, conversationPage } from './ui/messages'
-import { displayLocale, intakeLanguage, intakeError, intakeCompleteness, languageCookie, type IntakeLanguage } from './languages'
+import { workLanguage, workError, displayLocale, intakeLanguage, intakeError, intakeCompleteness, languageCookie, type IntakeLanguage } from './languages'
 import { downloadPrivateManual } from './private-file-links'
 import { privateManualLinkPage } from './ui/documents'
 import { recordErasurePage } from './ui/record-erasure'
@@ -243,8 +243,10 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
   const receiptId = path.match(/^\/app\/save-receipts\/([a-f0-9-]{36})$/i)?.[1]
   if (receiptId && request.method === 'GET') {
     const receipt = await readSave(env, actor, receiptId)
-    if (request.headers.get('accept') === ['application', 'json'].join('/')) return json({ ...receipt, message: saveMessage(receipt) })
-    return page(env, 'Save receipt', actor, h`<h1>Save receipt</h1><p role="status">${saveMessage(receipt)}</p><p>Action: ${receipt.action}</p><p><a href="${receipt.destination || '/app'}">Inspect saved records</a></p>`, { url })
+    const language = await workLanguage(env, actor), t = language.text
+    const message = saveMessage(receipt, t)
+    if (request.headers.get('accept') === ['application', 'json'].join('/')) return json({ ...receipt, message })
+    return page(env, t('receiptTitle'), actor, h`<h1>${t('receiptTitle')}</h1><p role="status">${message}</p><p>${t('receiptAction', { action: receipt.action })}</p><p><a href="${receipt.destination || '/app'}">${t('inspectSaved')}</a></p>`, { url, language })
   }
   if (request.method === 'POST') {
     const previews: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
@@ -272,7 +274,7 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
       const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string } | Response | null
       if (result instanceof Response) { await finishSave(env, id, 'saved'); return result }
       const destination = returnTo.replace('{id}', encodeURIComponent(result?.id ?? ''))
-      const notice = name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
+      const notice = name === 'workorder.results' || name === 'workorder.submit' ? (await workLanguage(env, actor)).text('saveOk') : name?.startsWith('printpack.') ? printText(await displayLocale(env,actor,request))('saved') : name === 'automation.catchup' ? 'Catch-up execution recorded. Check its outcome below.' : name === 'workorders.generate' ? created(result) : name === 'workorders.fromTemplate' ? raised(result) : 'Saved.'
       await finishSave(env, id, 'saved', destination)
       if (enhanced) return json({ saved: true, destination, notice, receipt })
       return redirect(destination, 'notice', notice)
@@ -281,7 +283,8 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
       if (claimed) await finishSave(env, id, 'failed')
       const outcome = await readSave(env, actor, id)
       const printLocale=name?.startsWith('printpack.') ? await displayLocale(env,actor,request) : null
-      const message = printLocale ? printError(printLocale,code) + ' ' + printText(printLocale)(outcome.batches ? 'unconfirmed':'none') : `Save failed: ${describeError(code)} ${saveMessage(outcome)}`
+      const language = printLocale ? await intakeLanguage(env, printLocale) : await workLanguage(env, actor)
+      const message = printLocale ? printError(printLocale,code) + ' ' + printText(printLocale)(outcome.batches ? 'unconfirmed':'none') : language.text('failed', { detail: workError(language, code, describeError(code)) }) + ' ' + saveMessage(outcome, language.text)
       const retry = outcome.state === 'failed' && outcome.batches === 0
       if (enhanced) return json({ saved: false, error: message, receipt, retry, nextSaveId: retry ? newId() : null }, status)
       if (!input.has('__gk_save') && !request.headers.has('referer') && status < 500) return redirect(returnTo.replace('/{id}', ''), 'error', code)
@@ -289,10 +292,10 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
       const source = referer.origin === url.origin && (referer.pathname === '/app' || referer.pathname.startsWith('/app/')) ? referer : new URL('/app', url.origin)
       try {
         const original = await pageResponse(env, actor, new Request(source), source)
-        const recovered = await failedForm(original, path, input, message, receipt, retry, status, printLocale ? await intakeLanguage(env,printLocale) : undefined)
+        const recovered = await failedForm(original, path, input, message, receipt, retry, status, language)
         if (recovered) return recovered
       } catch { /* A changed permission must not render a now-forbidden source page. */ }
-      return page(env, 'Save failed', actor, h`<h1>Save failed</h1>${await retainedForm(path,input,message,receipt,retry)}`, { status })
+      return page(env, language.text('error_title'), actor, h`<h1>${language.text('error_title')}</h1>${await retainedForm(path,input,message,receipt,retry,language)}`, { status, language })
     }
   }
   // The owner names the site before anything else.

@@ -44,11 +44,14 @@ export function minutesBetween(start: string, end: string): number {
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** US reading order: "Oct 15, 2026". */
-export const showDate = (date: string | null | undefined) => date && isDate(date) ? `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}` : '—'
+export const showDate = (date: string | null | undefined, locale = 'en-US') => date && isDate(date) ? locale !== 'en-US'
+  ? new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(date))
+  : `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}` : '—'
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 /** With its weekday: "Wed Oct 21, 2026"; the year is left off with `short`: "Wed Oct 21". */
-export const showDay = (date: string | null | undefined, { short = false } = {}) => {
+export const showDay = (date: string | null | undefined, { short = false, locale = 'en-US' } = {}) => {
   if (!date || !isDate(date)) return '—'
+  if (locale !== 'en-US') return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric', year: short ? undefined : 'numeric', timeZone: 'UTC' }).format(Date.parse(date))
   const label = `${DAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]} ${showDate(date)}`
   return short ? label.replace(/, \d{4}$/, '') : label
 }

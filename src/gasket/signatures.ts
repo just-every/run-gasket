@@ -1,3 +1,4 @@
+import { englishWorkText, type WorkText } from './work-catalog'
 // FIELD-005: named signatures bound to the exact work version. The technician
 // doing the work signs as themselves; a customer signs on their device by the
 // name they give (with an optional drawn mark); a supervisor signs submitted
@@ -61,8 +62,8 @@ export async function signaturesOf(env: Bindings, order: Row) {
 }
 
 /** Signers whose latest signature is for an earlier version of open work: they sign again before submission. */
-export const resignBlockers = (signatures: { role: string; signer_name: string; version: number; state: string }[], version: number) =>
-  signatures.filter(row => row.role !== 'supervisor' && row.state === 'stale').map(row => `${row.signer_name} (${row.role}) signed version ${row.version} and must sign version ${version} again`)
+export const resignBlockers = (signatures: { role: string; signer_name: string; version: number; state: string }[], version: number, t: WorkText = englishWorkText) =>
+  signatures.filter(row => row.role !== 'supervisor' && row.state === 'stale').map(row => t('resign', { name: row.signer_name, role: row.role, signed: row.version, current: version }))
 
 export async function signatureMark(env: Bindings, _actor: Actor, id: string) {
   const row = await one<{ mark: ArrayBuffer | null; mark_sha256: string }>(env, 'SELECT mark, mark_sha256 FROM gk_signatures WHERE id = ?', id)

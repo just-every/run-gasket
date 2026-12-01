@@ -1,4 +1,4 @@
-import type { IntakeLanguage } from '../languages'
+import { saveFeedback, workError, type DisplayKey, type IntakeLanguage } from '../languages'
 import { resourceGrants } from '../resource-authority'
 // The app's shell from the owner's pick (desk app look H): a white left rail
 // with the mark and heavy wordmark, the destinations with their counts, the
@@ -75,32 +75,33 @@ const current = (path: string) => path === '/app' || path.startsWith('/app/work'
 /** The site clock's short zone name, "EDT". */
 export const zoneName = (zone: string, at = Date.now()) => new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(at).find(part => part.type === 'timeZoneName')?.value ?? zone
 
-async function rail(env: Bindings, actor: Actor, here: string) {
+async function rail(env: Bindings, actor: Actor, here: string, language?: IntakeLanguage) {
   const [counts, place] = await Promise.all([railCounts(env, actor), site(env)])
+  const label = (key: string) => language && Object.hasOwn(language.messages, key) ? language.text(key as DisplayKey) : key
   const link = (item: Destination) => {
     const count = item.count ? counts[item.count] : 0
-    return h`<li><a href="${item.href}"${item.href === here ? raw(' aria-current="page"') : ''}>${item.icon}<span class="gk-nav-label">${item.label}</span>${count ? h`<b class="gk-nav-count${item.count === 'proposals' ? ' gk-nav-count-accent' : ''}">${count}</b>` : ''}</a></li>`
+    return h`<li><a href="${item.href}"${item.href === here ? raw(' aria-current="page"') : ''}>${item.icon}<span class="gk-nav-label">${label(item.label)}</span>${count ? h`<b class="gk-nav-count${item.count === 'proposals' ? ' gk-nav-count-accent' : ''}">${count}</b>` : ''}</a></li>`
   }
   const steward=!can(actor,'work.assign')&&actor.role!=='agent'&&(await resourceGrants(env,actor)).some(g=>g.effective)
   const settings = SETTINGS.filter(item => item.show(actor)||(steward&&item.href==='/app/settings/resources'))
   return h`<aside class="gk-rail"><div class="gk-rail-head"><a class="gk-brand" href="/app"><img src="/brand/mark.svg" alt="" width="40" height="40"><span data-rer-name>${branding.name}</span></a>
-    <input type="checkbox" id="gk-menu" class="gk-menu-toggle"><label for="gk-menu" class="gk-menu-button">${ICON.menu}<span>Menu</span></label></div>
-    <div class="gk-rail-body"><nav class="gk-nav" aria-label="Main"><ul>${NAV.filter(item => item.show(actor)).map(link)}</ul>${settings.length ? h`<ul class="gk-nav-settings">${settings.map(link)}</ul>` : ''}</nav>
+    <input type="checkbox" id="gk-menu" class="gk-menu-toggle"><label for="gk-menu" class="gk-menu-button">${ICON.menu}<span>${language?.text('menu') ?? 'Menu'}</span></label></div>
+    <div class="gk-rail-body"><nav class="gk-nav" aria-label="${language?.text('mainNav') ?? 'Main'}"><ul>${NAV.filter(item => item.show(actor)).map(link)}</ul>${settings.length ? h`<ul class="gk-nav-settings">${settings.map(link)}</ul>` : ''}</nav>
     <div class="gk-rail-foot">${place ? h`<p class="gk-site-chip">${ICON.pin}<span>${place.name}</span></p>` : ''}
-    <p class="gk-person" title="${actor.email}"><span class="gk-avatar gk-avatar-me" aria-hidden="true">${initials(actor.name)}</span><span><strong>${actor.name}</strong><span class="gk-sub">${ROLE_LABELS[actor.role]}</span></span></p>
-    <p class="gk-clock-note">${ICON.clock}<span>Dates and times in ${zoneName(actor.zone)}, the site's clock</span></p></div></div></aside>`
+    <p class="gk-person" title="${actor.email}"><span class="gk-avatar gk-avatar-me" aria-hidden="true">${initials(actor.name)}</span><span><strong>${actor.name}</strong><span class="gk-sub">${label(ROLE_LABELS[actor.role])}</span></span></p>
+    <p class="gk-clock-note">${ICON.clock}<span>${language?.text('datesInZone', { zone: zoneName(actor.zone) }) ?? `Dates and times in ${zoneName(actor.zone)}, the site's clock`}</span></p></div></div></aside>`
 }
 
 export async function page(env: Bindings, title: string, actor: Actor | null, body: Html, { url, status = 200, bar, script, language }: { url?: URL; status?: number; bar?: Html; script?: string; language?: IntakeLanguage } = {}): Promise<Response> {
   const notice = url?.searchParams.get('notice'), error = url?.searchParams.get('error')
-  const nav = actor ? await rail(env, actor, url ? current(url.pathname) : '') : ''
-  const document = h`<!doctype html><html lang="${language?.locale ?? 'en-US'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${branding.name}</title>${raw(ICONS)}<link rel="preload" href="/fonts/inter/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/gasket.css"></head><body>
-<a class="gk-skip" href="#main-content">${language?.text('skip') ?? 'Skip to content'}</a><div class="gk-app${actor ? '' : ' gk-app-bare'}">${nav}<main id="main-content" tabindex="-1" class="gk-main${bar ? ' gk-has-bar' : ''}">${notice ? h`<p class="gk-flash" role="status">${notice}</p>` : ''}${error ? h`<p class="gk-flash gk-error" role="alert">That did not work: ${describeError(error)}</p>` : ''}${body}</main></div>${bar ? h`<div class="gk-bar"><div class="gk-bar-inner">${bar}</div></div>` : ''}<script src="/workspace-forms.js" defer></script>${script ? h`<script src="${script}" defer></script>` : ''}</body></html>`
+  const nav = actor ? await rail(env, actor, url ? current(url.pathname) : '', language) : ''
+  const document = h`<!doctype html><html lang="${language?.locale ?? 'en-US'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${branding.name}</title>${raw(ICONS)}<link rel="preload" href="/fonts/inter/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/gasket.css"></head><body data-save-feedback="${JSON.stringify(saveFeedback(language))}">
+<a class="gk-skip" href="#main-content">${language?.text('skip') ?? 'Skip to content'}</a><div class="gk-app${actor ? '' : ' gk-app-bare'}">${nav}<main id="main-content" tabindex="-1" class="gk-main${bar ? ' gk-has-bar' : ''}">${notice ? h`<p class="gk-flash" role="status">${notice === 'Saved.' && language ? language.text('saveOk') : notice}</p>` : ''}${error ? h`<p class="gk-flash gk-error" role="alert">${language?.text('error_title') ?? 'That did not work'}: ${language ? workError(language, error, describeError(error)) : describeError(error)}</p>` : ''}${body}</main></div>${bar ? h`<div class="gk-bar"><div class="gk-bar-inner">${bar}</div></div>` : ''}<script src="/workspace-forms.js" defer></script>${script ? h`<script src="${script}" defer></script>` : ''}</body></html>`
   const withReceipts = bindIds(document.html, '<g-id>').replace(/(<form\b(?=[^>]*method="post")[^>]*action="\/app\/[^"]+"[^>]*>)([\s\S]*?)(<\/form>)/g, (_whole, opening: string, fields: string, closing: string) => {
     const existing = fields.match(/name="__gk_save" value="([a-f0-9-]{36})"/i)?.[1]
     const id = existing || newId()
     const identity = existing ? '' : `<input type="hidden" name="__gk_save" value="${id}"><input type="hidden" name="__gk_source" value="${esc(url ? url.pathname + url.search : '/app')}">`
-    return opening.replace(/>$/, ' target="_blank" rel="noopener">') + identity + `<noscript><p>Save results open in a new tab. Keep this draft until the result is confirmed. If the connection fails, <a href="/app/save-receipts/${id}" target="_blank" rel="noopener">check save receipt</a> before submitting again.</p></noscript>` + fields + closing
+    return opening.replace(/>$/, ' target="_blank" rel="noopener">') + identity + h`<noscript><p>${language?.text('noScript') ?? 'Save results open in a new tab. Keep this draft until the result is confirmed. If the connection fails,'} <a href="/app/save-receipts/${id}" target="_blank" rel="noopener">${language?.text('checkSave') ?? 'check save receipt'}</a> ${language?.text('beforeAgain') ?? 'before submitting again.'}</p></noscript>`.html + fields + closing
   })
   return new Response(withReceipts, { status, headers: {...headers, 'content-security-policy': headers['content-security-policy'] + "; script-src 'self'; connect-src 'self'"} })
 }

@@ -3,6 +3,7 @@
 // a choice from options, or a photo. A step may apply only when an earlier step
 // has a given answer, and a number step may name the asset meter its value is
 // kept as. Steps keep their identity (key) from revision to revision.
+import { englishWorkText, type WorkText } from './work-catalog'
 import { insist, newId } from './core'
 import { compareMeter, meterNumber } from './quantity'
 
@@ -123,7 +124,7 @@ export function answer(step: ChecklistItem, outcome: string, value: string): Ans
   if (kind === 'number') {
     const number = meterNumber(value)
     const outside = (step.min !== undefined && compareMeter(number, step.min) < 0) || (step.max !== undefined && compareMeter(number, step.max) > 0)
-    return { outcome: outside ? 'fail' : 'pass', value: number }
+    return { outcome: outside ? 'fail' : 'pass', value }
   }
   if (kind === 'option') {
     const chosen = step.options!.find(option => option.toLowerCase() === value.toLowerCase())
@@ -135,12 +136,25 @@ export function answer(step: ChecklistItem, outcome: string, value: string): Ans
 }
 
 /** How a step reads to a person: its kind, unit and limits, options and condition. */
-export function stepSummary(step: ChecklistItem, steps: ChecklistItem[]): string {
+export function stepCondition(step: ChecklistItem, steps: ChecklistItem[], t: WorkText) {
+  if (!step.when) return ''
+  const at = steps.findIndex(other => other.key === step.when!.step)
+  const parent = kindOf(steps[at]), value = step.when.is
+  let answer = value
+  if (parent !== 'option') {
+    if (parent === 'number') answer = t(value === 'pass' ? 'within' : 'outside')
+    else if (value === 'attention') answer = t('attentionOutcome')
+    else if (value === 'pass' || value === 'fail') answer = t(value).toLowerCase()
+  }
+  return t('onlyWhen', { step: at + 1, answer })
+}
+
+export function stepSummary(step: ChecklistItem, steps: ChecklistItem[], t: WorkText = englishWorkText): string {
   const kind = kindOf(step)
-  const limits = step.min !== undefined && step.max !== undefined ? `, ${step.min} to ${step.max}` : step.min !== undefined ? `, at least ${step.min}` : step.max !== undefined ? `, at most ${step.max}` : ''
-  const what = kind === 'number' ? `Number in ${step.unit}${limits}${step.meter ? `, kept as the ${step.meter} reading` : ''}` : kind === 'text' ? 'Text' : kind === 'photo' ? 'Photo required'
-    : kind === 'option' ? `One of ${step.options!.join(', ')}${step.failOn?.length ? `; ${step.failOn.join(', ')} fails` : ''}` : 'Pass, needs attention or fail'
-  const at = step.when ? steps.findIndex(other => other.key === step.when!.step) : -1
-  const is = step.when ? (step.when.is === 'attention' ? 'needs attention' : step.when.is === 'fail' && kindOf(steps[at]) === 'number' ? 'outside its limits' : step.when.is === 'pass' && kindOf(steps[at]) === 'number' ? 'within its limits' : step.when.is) : ''
-  return `${what}${step.when ? `; only when step ${at + 1} is ${is}` : ''}`
+  const limits = step.min !== undefined && step.max !== undefined ? t('range', { min: step.min, max: step.max })
+    : step.min !== undefined ? t('atLeast', { min: step.min }) : step.max !== undefined ? t('atMost', { max: step.max }) : ''
+  const what = kind === 'number' ? [t('numberKind', { unit: step.unit }), limits, step.meter && t('meterValue', { meter: step.meter })].filter(Boolean).join(', ')
+    : kind === 'option' ? [t('choiceKind', { options: step.options!.join(', ') }), step.failOn?.length && t('failsChoices', { options: step.failOn.join(', ') })].filter(Boolean).join('; ')
+    : t(kind === 'text' ? 'textKind' : kind === 'photo' ? 'photoKind' : 'checkKind')
+  return [what, stepCondition(step, steps, t)].filter(Boolean).join('; ')
 }

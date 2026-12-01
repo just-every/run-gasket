@@ -62,7 +62,7 @@ export async function failedForm(source: Response, action: string, input: Input,
     else element.removeAttribute('selected')
   } }).on(`${selector} noscript`, { element(element) {
     // The rewriter treats noscript content as text; descendant handlers never see its link.
-    if (active === chosen) element.setInnerContent(h`<p>${language?.text('noScript') ?? 'Save results open in a new tab. Keep this draft until confirmation. If the connection fails,'} <a href="${nextReceipt}" target="_blank" rel="noopener">${language?.text('checkReceipt') ?? 'check save receipt'}</a> ${language?.text('beforeAgain') ?? 'before submitting again.'}</p>`.html, { html: true })
+    if (active === chosen) element.setInnerContent(h`<p>${language?.text('noScript') ?? 'Save results open in a new tab. Keep this draft until confirmation. If the connection fails,'} <a href="${nextReceipt}" target="_blank" rel="noopener">${language?.text(receipt.startsWith('/app/') ? 'checkSave' : 'checkReceipt') ?? 'check save receipt'}</a> ${language?.text('beforeAgain') ?? 'before submitting again.'}</p>`.html, { html: true })
   } }).on(`${selector} a[data-request-receipt]`, { element(element) {
     if (active === chosen) element.setAttribute('href', nextReceipt)
   } }).on(`${selector} button[type="submit"]`, { element(element) {
@@ -96,15 +96,15 @@ async function draftFiles(input: Input) {
 }
 
 /** If access or the source form changed, keep only values this request submitted. */
-export async function retainedForm(action: string, input: Input, message: string, receipt = '', retry = true) {
+export async function retainedForm(action: string, input: Input, message: string, receipt = '', retry = true, language?: IntakeLanguage) {
   const files = await draftFiles(input)
   const label = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ').replace(/^./, character => character.toUpperCase())
   return h`<div id="save-error" class="gk-flash gk-error" role="alert" tabindex="-1" autofocus>${message}</div>
-    <p>Your submitted draft is kept below. <a href="/signin" target="_blank" rel="noopener">Sign in in a new tab</a> before retrying.${receipt ? h` <a href="${receipt}" target="_blank" rel="noopener">Check save receipt</a>.` : ''}</p>
+    <p>${language?.text('entriesKept') ?? 'Your submitted draft is kept below.'} <a href="/signin" target="_blank" rel="noopener">${language?.text('signInTab') ?? 'Sign in in a new tab before retrying.'}</a>${receipt ? h` <a href="${receipt}" target="_blank" rel="noopener">${language?.text('checkSave') ?? 'Check save receipt'}</a>.` : ''}</p>
     <form method="post" action="${action}" class="gk-form" enctype="${['multipart', 'form-data'].join('/')}">
       ${input.entries().filter(([, value]) => typeof value === 'string').map(([name, value]) => /^(?:__|returnTo$|version$|revision$|base64$|.*[Ii]d$)/.test(name) ? hidden(name, name === '__gk_save' && retry ? newId() : value) : field(label(name), name, { value, required: false }))}
       ${files.length ? hidden('__gk_files', JSON.stringify(files)) : ''}
       ${[...new Set(files.map(file => file.name))].map(name => h`<p>Kept attachment: ${files.filter(file => file.name === name).map(file => file.filename).join(', ')}</p>${fileField(label(name), name)}`)}
-      <button type="submit"${retry ? '' : h` disabled`}>Retry retained draft</button>
+      <button type="submit"${retry ? '' : h` disabled`}>${language?.text('retryDraft') ?? 'Retry retained draft'}</button>
     </form>`
 }

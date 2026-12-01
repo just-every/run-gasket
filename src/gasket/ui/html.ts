@@ -116,7 +116,7 @@ const TONES: Record<string, 'ok' | 'warn' | 'bad' | 'info'> = {
   open: 'warn', pending: 'warn', 'due today': 'warn', 'needs attention': 'warn', returned: 'warn', 'found elsewhere': 'warn', 'below minimum': 'warn', due: 'warn', suspect: 'warn', 'stale (late)': 'warn', degraded: 'warn', 'evidence disagrees': 'warn',
   fail: 'bad', down: 'bad', overdue: 'bad', missing: 'bad', high: 'bad', cancelled: 'bad', rejected: 'bad', retired: 'bad', ended: 'bad', 'out of service': 'bad',
 }
-export const tag = (text: unknown) => { const key = String(text ?? '').toLowerCase(), tone = Object.hasOwn(TONES, key) ? TONES[key] : undefined; return h`<span class="gk-tag${tone ? ` gk-tone-${tone}` : ''}">${text}</span>` }
+export const tag = (text: unknown, toneLabel = text) => { const key = String(toneLabel ?? '').toLowerCase(), tone = Object.hasOwn(TONES, key) ? TONES[key] : undefined; return h`<span class="gk-tag${tone ? ` gk-tone-${tone}` : ''}">${text}</span>` }
 
 export function card(heading: string, body: unknown, { id = '', extra = '' as unknown } = {}) {
   const key = id || uid('card')

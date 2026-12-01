@@ -2,7 +2,12 @@ import type { Bindings } from '../auth.server'
 import type { Actor } from './actor'
 import { all, commit, guard, insist, one, stmt } from './core'
 import type { Input } from './input'
-import { EN, ES, type IntakeKey } from './intake-catalog'
+import { WORK_EN, WORK_ES } from './work-catalog'
+import { EN as INTAKE_EN, ES as INTAKE_ES, type IntakeKey } from './intake-catalog'
+
+const EN = { ...INTAKE_EN, ...WORK_EN }
+const ES = { ...INTAKE_ES, ...WORK_ES }
+export type DisplayKey = keyof typeof EN
 
 export const LOCALES = ['en-US', 'es-US'] as const
 export type Locale = typeof LOCALES[number]
@@ -41,7 +46,7 @@ export async function saveIntakeTranslation(env: Bindings, actor: Actor, input: 
   insist(Object.hasOwn(ES, key), 'invalid_translation_key')
   if (!input.flag('reset') && value) {
     const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',')
-    insist(placeholders(value) === placeholders(EN[key as IntakeKey]), 'invalid_translation_placeholders')
+    insist(placeholders(value) === placeholders(EN[key as DisplayKey]), 'invalid_translation_placeholders')
   }
   await commit(env, [live(env, actor, true), input.flag('reset')
     ? stmt(env, "DELETE FROM gk_intake_translations WHERE locale='es-US' AND key=?", key)
@@ -69,14 +74,36 @@ export async function displayLocale(env: Bindings, actor: Actor | null, request:
 }
 
 export async function intakeLanguage(env: Bindings, locale: Locale) {
-  const overrides = Object.fromEntries((await all(env, "SELECT key,value FROM gk_intake_translations WHERE locale='es-US'")).map(row => [row.key, row.value]))
-  const spanish = { ...ES, ...overrides } as Record<IntakeKey, string>
-  const missing = locale === 'es-US' ? (Object.keys(EN) as IntakeKey[]).filter(key => !spanish[key]) : []
-  const messages = Object.fromEntries((Object.keys(EN) as IntakeKey[]).map(key => [key, locale === 'en-US' ? EN[key] : spanish[key] || EN[key] + ' [' + (spanish.untranslated || EN.untranslated) + ']'])) as Record<IntakeKey, string>
-  const text = (key: IntakeKey, values: Record<string, unknown> = {}) => messages[key].replace(/\{(\w+)\}/g, (whole, key) => Object.hasOwn(values,key) ? String(values[key]) : whole)
+  const overrides = locale === 'en-US' ? {} : Object.fromEntries((await all(env, "SELECT key,value FROM gk_intake_translations WHERE locale='es-US'")).map(row => [row.key, row.value]))
+  const spanish = { ...ES, ...overrides } as Record<DisplayKey, string>
+  const missing = locale === 'es-US' ? (Object.keys(EN) as DisplayKey[]).filter(key => !spanish[key]) : []
+  const messages = Object.fromEntries((Object.keys(EN) as DisplayKey[]).map(key => [key, locale === 'en-US' ? EN[key] : spanish[key] || EN[key] + ' [' + (spanish.untranslated || EN.untranslated) + ']'])) as Record<DisplayKey, string>
+  const text = (key: DisplayKey, values: Record<string, unknown> = {}) => messages[key].replace(/\{(\w+)\}/g, (whole, key) => Object.hasOwn(values,key) ? String(values[key]) : whole)
   return { locale, messages, missing, text }
 }
 export type IntakeLanguage = Awaited<ReturnType<typeof intakeLanguage>>
+export async function workLanguage(env: Bindings, actor: Actor) {
+  const locale = actor.role === 'agent' || actor.service ? 'en-US' : (await languagePreferences(env, actor)).effective
+  return intakeLanguage(env, locale)
+}
+
+const saveFeedbackKeys = ['saveOk', 'saveAccess', 'saveServer', 'connectionEnded', 'checkingReceipt', 'checkRecord',
+  'noReceipt', 'unreachableReceipt', 'entriesKept', 'signInTab', 'receiptTab'] as const
+export function saveFeedback(language?: IntakeLanguage) {
+  return Object.fromEntries(saveFeedbackKeys.map(key => [key, language?.text(key) ?? EN[key]]))
+}
+
+export function workError(language: IntakeLanguage, code: string, english: string) {
+  if (language.locale === 'en-US') return english
+  const keys: Record<string, DisplayKey> = {
+    invalid_value: 'workInvalid', invalid_outcome: 'workNoResult', outcome_from_value: 'workInvalid',
+    step_not_applicable: 'workCondition', stale: 'workStale', work_order_not_open: 'workStale',
+    forbidden: 'workAccess', access_ended: 'workAccess', not_your_work: 'workAccess',
+    not_ready_for_review: 'workIncomplete', save_already_attempted: 'workReused',
+  }
+  return Object.hasOwn(keys, code) ? language.text(keys[code]) : english + ' [' + language.text('untranslated') + ']'
+}
+
 export function intakeError(language: IntakeLanguage, code: string) {
   const key: IntakeKey = code.startsWith('missing_') ? 'error_fields'
     : code === 'intake_rate_limited' || code === 'intake_refused' ? 'error_rate'
@@ -100,7 +127,7 @@ export async function intakeCompleteness(env: Bindings, actor: Actor) {
     const language = await intakeLanguage(env, locale)
     return { locale, total: Object.keys(EN).length, translated: Object.keys(EN).length-language.missing.length, missing: language.missing, keys: Object.keys(EN) }
   }))
-  return { scope: 'Primary-site portal and scoped QR intake interface only; authored text is unchanged.', doors: ['portal', 'scoped QR intake'], languages }
+  return { scope: 'Primary-site fault intake, assigned work, checklist controls and save feedback. Authored text is unchanged.', doors: ['portal', 'scoped QR intake', 'assigned work', 'work checklist'], languages }
 }
 export function languageCookie(response: Response, request: Request, actor: Actor | null) {
   const value = new URL(request.url).searchParams.get('language')

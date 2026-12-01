@@ -1,5 +1,6 @@
 // With script available, keep ordinary navigation in this tab. Native posts keep their source draft open.
 document.querySelectorAll('form[method=post][target=_blank]').forEach(form => form.removeAttribute('target'))
+const feedback = JSON.parse(document.body.dataset.saveFeedback)
 // Keep the draft in its live form. A receipt never contains submitted values.
 document.addEventListener('submit', async event => {
   const form = event.target
@@ -15,29 +16,29 @@ document.addEventListener('submit', async event => {
   try {
     const response = await fetch(form.action, { method: 'POST', body, headers: { accept: ['application', 'json'].join('/') } })
     if (response.status === 401 || (response.status === 403 && !response.headers.get('content-type')?.includes(['application', 'json'].join('/')))) {
-      message = 'Your session or access ended. Nothing was saved by this request.'
+      message = feedback.saveAccess
       signIn = true; retry = true; nextSaveId = id
     } else {
     const result = await response.json()
     if (response.ok && result.saved === true) {
       const destination = new URL(result.destination, location.origin)
       if (destination.origin !== location.origin || !destination.pathname.startsWith('/app')) throw new Error('Invalid save destination')
-      destination.searchParams.set('notice', result.notice || 'Saved.')
+      destination.searchParams.set('notice', result.notice || feedback.saveOk)
       location.assign(destination)
       return
     }
-    message = typeof result.error === 'string' ? result.error : 'The server could not complete this save.'
+    message = typeof result.error === 'string' ? result.error : feedback.saveServer
     retry = result.retry === true; nextSaveId = result.nextSaveId
     }
   } catch {
-    message = 'The connection ended before a save confirmation arrived.'
-    showFeedback(message + (receipt ? ' Checking the save receipt.' : ' Check the saved record before retrying.'))
+    message = feedback.connectionEnded
+    showFeedback(message + (receipt ? ' ' + feedback.checkingReceipt : ' ' + feedback.checkRecord))
     if (receipt) {
       try {
         const response = await fetch(receipt, { headers: { accept: ['application', 'json'].join('/') }, signal: AbortSignal.timeout(10_000) })
         if (response.ok) message += ' ' + (await response.json()).message
-        else message += ' No receipt is available yet. Check again before retrying.'
-      } catch { message += ' The receipt could not be reached. Check it before retrying.' }
+        else message += ' ' + feedback.noReceipt
+      } catch { message += ' ' + feedback.unreachableReceipt }
     }
   } finally {
     delete form.dataset.saving
@@ -58,11 +59,11 @@ document.addEventListener('submit', async event => {
       error.tabIndex = -1
       form.prepend(error)
     }
-    error.replaceChildren(document.createTextNode(`${message} Your entries are still in this form. `))
+    error.replaceChildren(document.createTextNode(`${message} ${feedback.entriesKept} `))
     const check = document.createElement('a')
     check.href = signIn ? '/signin' : receipt || location.href
     check.target = '_blank'; check.rel = 'noopener'
-    check.textContent = signIn ? 'Sign in in a new tab before retrying.' : 'Check save receipt in a new tab.'
+    check.textContent = signIn ? feedback.signInTab : feedback.receiptTab
     error.append(check)
     if (!feedbackShown) error.focus()
     feedbackShown = true

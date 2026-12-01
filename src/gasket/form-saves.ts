@@ -1,4 +1,5 @@
 // Submission receipts contain outcomes, never submitted fields or authentication material.
+import { englishWorkText, type WorkText } from './work-catalog'
 import type { Bindings } from '../auth.server'
 import type { Actor } from './actor'
 import { insist, newId, now, one, stmt } from './core'
@@ -17,10 +18,10 @@ export async function readSave(env: Bindings, actor: Actor, id: string) {
   insist(row, 'save_receipt_not_found', 404)
   return row as { id: string; action: string; state: string; batches: number; destination: string }
 }
-export function saveMessage(receipt: { state: string; batches: number }) {
-  if (receipt.state === 'saved') return 'Saved. The server confirmed this submission.'
-  if (receipt.state === 'running') return `${receipt.batches} save steps have persisted. This submission is still running; do not retry it.`
-  return receipt.batches ? `${receipt.batches} save steps persisted before the failure. Inspect the saved record before making another change.` : 'Nothing was saved by this submission.'
+export function saveMessage(receipt: { state: string; batches: number }, t: WorkText = englishWorkText) {
+  if (receipt.state === 'saved') return t('receiptSaved')
+  if (receipt.state === 'running') return t('receiptRunning', { count: receipt.batches })
+  return receipt.batches ? t('receiptPartial', { count: receipt.batches }) : t('receiptNone')
 }
 
 /** Include a receipt marker in the same transaction as every successful write.

@@ -33,6 +33,7 @@ import { toolsOf } from './tools'
 import { annotationsOf, imageSize } from './annotations'
 import { resignBlockers, signaturesOf } from './signatures'
 import { workDocuments } from './documents'
+import { englishWorkText, type WorkText } from './work-catalog'
 import { answer, applies, kindOf, stepSummary, type Answer, type ChecklistItem, type StepKind } from './steps'
 
 /** FIELD-009: the door a work order was created through: the web workspace's form door or the JSON API. */
@@ -374,7 +375,7 @@ export type Step = ChecklistItem & { index: number; kind: StepKind; summary: str
 export type WorkView = Row & { requestSources: Awaited<ReturnType<typeof requestSources>>; crew: Awaited<ReturnType<typeof crewOf>>; collaborating: boolean; items: Step[]; meters: Row[]; readings: Row[]; parts: Row[]; timeEntries: Row[]; reservations: Awaited<ReturnType<typeof reservations>>; bom: Awaited<ReturnType<typeof bomOf>> | null; downtime: Row[]; findings: Row[]; evidence: Row[]; reviews: Row[]; decisions: Row[]; control: Row[]; merged: Row[]; origin: Awaited<ReturnType<typeof correctionOrigin>>; comments: Awaited<ReturnType<typeof thread>>; tools: Row[]; signatures: Awaited<ReturnType<typeof signaturesOf>>; documents: Awaited<ReturnType<typeof workDocuments>>; calibration: Row | null; costs: Awaited<ReturnType<typeof workCosts>>; labor: Awaited<ReturnType<typeof laborView>>; fields: Awaited<ReturnType<typeof fieldsOf>>; mine: boolean; missing: string[] }
 
 /** Everything about one work order, for its page and the JSON door. */
-export async function workOrderDetail(env: Bindings, actor: Actor, id: string): Promise<WorkView> {
+export async function workOrderDetail(env: Bindings, actor: Actor, id: string, t: WorkText = englishWorkText): Promise<WorkView> {
   // Work at a location with no asset (PLAN-001) shows the location where an asset's name and place would be.
   const order = await one(env, `SELECT w.*, a.tag AS asset_tag, COALESCE(a.name, w.location) AS asset_name, a.serial AS asset_serial, a.model AS asset_model, COALESCE(a.location, w.location) AS asset_location, a.custodian AS asset_custodian, a.category AS asset_category,
     m.name AS assignee_name, COALESCE((SELECT json_extract(audit.detail,'$.preparedBy.label') FROM gk_audit audit WHERE audit.subject=w.id AND audit.action='workorder.create' ORDER BY audit.seq LIMIT 1),cr.name) AS created_by_name, s.calibration AS calibration_task, s.grace_days, ws.label AS waiting_label, c.name AS checklist_name, r.number AS checklist_revision, r.items_json, s.title AS schedule_title, f.number AS follow_up_of_number, mi.number AS merged_into_number, t.name AS template_name
@@ -386,7 +387,7 @@ export async function workOrderDetail(env: Bindings, actor: Actor, id: string): 
   const evidence = await all(env, 'SELECT e.id, e.item, e.certificate, e.phase, e.taken_on, e.door, e.width, e.height, e.filename, e.media_type, e.size, e.sha256, m.name AS uploaded_by, e.uploaded_at FROM gk_evidence e LEFT JOIN gk_members m ON m.id = e.uploaded_by WHERE e.work_order_id = ? ORDER BY e.uploaded_at', id)
   const exceptions = new Map((await all(env, 'SELECT x.item, x.reason, m.name AS granted_by, x.granted_at FROM gk_step_exceptions x LEFT JOIN gk_members m ON m.id = x.granted_by WHERE x.work_order_id = ?', id)).map(row => [row.item as number, row]))
   const steps = order.items_json ? JSON.parse(order.items_json) as ChecklistItem[] : []
-  const items: Step[] = steps.map((step, index) => ({ ...step, index, kind: kindOf(step), summary: stepSummary(step, steps), result: results.get(index) ?? null, applies: applies(steps, index, results as Map<number, Answer>),
+  const items: Step[] = steps.map((step, index) => ({ ...step, index, kind: kindOf(step), summary: stepSummary(step, steps, t), result: results.get(index) ?? null, applies: applies(steps, index, results as Map<number, Answer>),
     photos: evidence.filter(file => file.item === index && String(file.media_type).startsWith('image/')).length, exception: exceptions.get(index) ?? null }))
   const meters = await all(env, 'SELECT id, name, unit, kind FROM gk_meters WHERE asset_id = ? ORDER BY name', order.asset_id)
   const readings = await all(env, 'SELECT r.value, r.taken_on, g.name AS meter, g.unit, g.kind, m.name AS entered_by FROM gk_readings r JOIN gk_meters g ON g.id = r.meter_id LEFT JOIN gk_members m ON m.id = r.entered_by WHERE r.work_order_id = ? ORDER BY r.taken_on, g.name', id)
@@ -430,7 +431,7 @@ export async function workOrderDetail(env: Bindings, actor: Actor, id: string): 
   const signatures = await signaturesOf(env, order)
   const calibration = order.calibration_task ? { grace_days: order.grace_days, overdue_after: addDays(order.due_date, order.grace_days ?? 0), certificate: evidence.filter(file => file.certificate).at(-1) ?? null } : null
   const timeEntries = await all(env, 'SELECT t.id, t.worked_on, t.minutes, t.note, t.recorded_at, m.name AS recorded_by FROM gk_time_entries t LEFT JOIN gk_members m ON m.id = t.recorded_by WHERE t.work_order_id = ? ORDER BY t.recorded_at, t.id', id)
-  return { ...rest, timeEntries, requestSources:await requestSources(env,actor,id), trigger, tools, signatures, documents: await workDocuments(env, id), calibration, chase, crew, collaborating: crew.collaborating, items, meters, readings, parts, reservations: reserved, bom, downtime, findings, evidence, reviews, decisions, control, merged, origin, comments, costs, labor: await laborView(env, actor, id), fields, mine: order.assignee_id === actor.id, missing: submitBlockers({ items, findings, downtime, unacknowledged: Boolean(origin && !order.acknowledged_at), fields, evidenceRequired: Boolean(order.requires_evidence) && !evidence.length, tools, certificateRequired: Boolean(calibration && !calibration.certificate), resign: resignBlockers(signatures, order.version) }) }
+  return { ...rest, timeEntries, requestSources:await requestSources(env,actor,id), trigger, tools, signatures, documents: await workDocuments(env, id), calibration, chase, crew, collaborating: crew.collaborating, items, meters, readings, parts, reservations: reserved, bom, downtime, findings, evidence, reviews, decisions, control, merged, origin, comments, costs, labor: await laborView(env, actor, id), fields, mine: order.assignee_id === actor.id, missing: submitBlockers({ items, findings, downtime, unacknowledged: Boolean(origin && !order.acknowledged_at), fields, evidenceRequired: Boolean(order.requires_evidence) && !evidence.length, tools, certificateRequired: Boolean(calibration && !calibration.certificate), resign: resignBlockers(signatures, order.version, t) }, t) }
 }
 
 /**
@@ -438,25 +439,25 @@ export async function workOrderDetail(env: Bindings, actor: Actor, id: string): 
  * excepted, block nothing; a photo step needs a photo; a failed or needs-attention step needs its own linked finding,
  * and a number outside its limits a linked finding with follow-up work (FIELD-004).
  */
-export function submitBlockers({ items, findings, downtime, unacknowledged = false, fields = [], evidenceRequired = false, tools = [], certificateRequired = false, resign = [] }: { items: Pick<Step, 'index' | 'text' | 'kind' | 'result' | 'applies' | 'photos' | 'exception'>[]; findings: { item: number | null; follow_up_id?: string | null }[]; downtime: { ended_on: string | null }[]; unacknowledged?: boolean; fields?: { label: string; value: string | null; required: boolean }[]; evidenceRequired?: boolean; tools?: { name: string; identifier: string | null }[]; certificateRequired?: boolean; resign?: string[] }) {
+export function submitBlockers({ items, findings, downtime, unacknowledged = false, fields = [], evidenceRequired = false, tools = [], certificateRequired = false, resign = [] }: { items: Pick<Step, 'index' | 'text' | 'kind' | 'result' | 'applies' | 'photos' | 'exception'>[]; findings: { item: number | null; follow_up_id?: string | null }[]; downtime: { ended_on: string | null }[]; unacknowledged?: boolean; fields?: { label: string; value: string | null; required: boolean }[]; evidenceRequired?: boolean; tools?: { name: string; identifier: string | null }[]; certificateRequired?: boolean; resign?: string[] }, t: WorkText = englishWorkText) {
   const blockers: string[] = []
-  if (unacknowledged) blockers.push('the assignee has not acknowledged this correction')
+  if (unacknowledged) blockers.push(t('needsAck'))
   const owed = items.filter(item => item.applies && !item.exception)
   const missing = owed.filter(item => item.kind !== 'photo' && !item.result).length
-  if (missing) blockers.push(`${missing} checklist item${missing === 1 ? '' : 's'} without a result`)
+  if (missing) blockers.push(t(missing === 1 ? 'missingOne' : 'missingMany', { count: missing }))
   for (const item of owed) {
     const linked = findings.filter(finding => finding.item === item.index)
-    if (item.kind === 'photo' && !item.photos) blockers.push(`step ${item.index + 1} (${item.text}) needs a photo`)
+    if (item.kind === 'photo' && !item.photos) blockers.push(t('needsStepPhoto', { step: item.index + 1, text: item.text }))
     else if (item.kind === 'number' && item.result?.outcome === 'fail' && !linked.some(finding => finding.follow_up_id))
-      blockers.push(`step ${item.index + 1} (${item.text}) is outside its limits and needs a linked finding with follow-up work`)
+      blockers.push(t('needsFollowUp', { step: item.index + 1, text: item.text }))
     else if (item.kind !== 'number' && item.result && item.result.outcome !== 'pass' && !linked.length)
-      blockers.push(`step ${item.index + 1} (${item.text}) ${item.result.outcome === 'fail' ? 'failed' : 'needs attention'} and needs a linked corrective finding`)
+      blockers.push(t('needsFinding', { step: item.index + 1, text: item.text, outcome: t(item.result.outcome === 'fail' ? 'failedOutcome' : 'attentionOutcome') }))
   }
-  if (downtime.some(row => !row.ended_on)) blockers.push('downtime is still open')
-  for (const field of fields) if (field.required && field.value === null) blockers.push(`the required field ${field.label} has no value`)
-  if (evidenceRequired) blockers.push('the template requires a photo or document as evidence')
-  for (const tool of tools) if (!tool.identifier) blockers.push(`record which ${tool.name} was used`)
-  if (certificateRequired) blockers.push('the calibration needs its certificate attached')
+  if (downtime.some(row => !row.ended_on)) blockers.push(t('openDowntime'))
+  for (const field of fields) if (field.required && field.value === null) blockers.push(t('requiredField', { label: field.label }))
+  if (evidenceRequired) blockers.push(t('requiredEvidence'))
+  for (const tool of tools) if (!tool.identifier) blockers.push(t('requiredTool', { name: tool.name }))
+  if (certificateRequired) blockers.push(t('requiredCert'))
   blockers.push(...resign)
   return blockers
 }
