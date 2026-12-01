@@ -4,19 +4,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const root = new URL('../..', import.meta.url).pathname
 const site = join(root, 'dist/site')
 const pages = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? pages(join(dir, entry.name)) : entry.name.endsWith('.html') ? [join(dir, entry.name)] : [])
-const served = path => [path, `${path}.html`, join(path, 'index.html')].some(candidate => existsSync(join(site, candidate)) && !candidate.endsWith('/'))
+const served = path => [path, `${path}.html`, join(path, 'index.html')].some(candidate => statSync(join(site, candidate), { throwIfNoEntry: false })?.isFile())
 const attrs = (html, name) => [...html.matchAll(new RegExp(`\\s${name}="([^"]*)"`, 'gi'))].map(match => match[1].replaceAll('&amp;', '&'))
 
 test('the run site builds, its primary action opens /run, and every link and file it names resolves', () => {
   execFileSync(join(root, 'node_modules/.bin/rer'), ['build', '--site'], { cwd: root, stdio: 'pipe' })
   const home = readFileSync(join(site, 'index.html'), 'utf8')
-  const primaryLink = home.match(/<main\b[^>]*>[\s\S]*?(<a\b[^>]*>)/i)?.[1] ?? ''
+  const content = home.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? ''
+  const primaryLink = content.match(/<a\b[^>]*>/i)?.[0] ?? ''
   assert.equal(attrs(primaryLink, 'href')[0], '/run', 'the first link in the homepage content opens /run')
   assert.doesNotMatch(home, /localhost|127\.0\.0\.1|\bRER_[A-Z]+/, 'the homepage shows no installation data')
   assert.ok(served('run'), '/run is built')

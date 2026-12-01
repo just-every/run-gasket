@@ -4772,7 +4772,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "0a38167efbc2a8394e3c06cf97f81204d6051b2b758e7d2032f942ea934e4871",
+      "sha256": "96f24b6561f35c60b417e296e94d11cba37f67e4bce1df1e9c2ae1caee3c9645",
       "executable": false
     },
     "tests/email-link.mjs": {
@@ -4868,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "9ab544dccf6f638b10e35806f1315e7fd2c677b0382940abc72d9cb7f0bf3f98",
+      "sha256": "b7600a9e3d34f6446ae4dcde9f8ba1417b69a41cebcb5f7b0e0a6222cc412a2c",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -5120,7 +5120,7 @@
       "executable": false
     },
     "tests/site/site.test.mjs": {
-      "sha256": "022e17ed95f0d37893295567fc4ee0bc3a44d81728b2c75469ef4bf4009d07ff",
+      "sha256": "e1d38f9a199412fd5bcb2c9f2d1d62fd88278ee5a132cd60c8d5de58601f722d",
       "executable": false
     },
     "tsconfig.json": {

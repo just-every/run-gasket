@@ -16,6 +16,7 @@ import { searchJourney, retentionJourney } from './search.mjs'
 import { workPdfJourney } from './work-pdf.mjs'
 import { costingJourney } from './work-costing.mjs'
 import { laborJourney } from './labor-costs.mjs'
+import { outcomeJourney } from './outcomes.mjs'
 import { agentRunJourney } from './agent-runs.mjs'
 import { intervalJourney } from './intervals.mjs'
 import { conditionalWorkspaceJourney } from './intervals-browser.mjs'
@@ -48,8 +49,9 @@ import { vendorFollowUpJourney } from './vendor-follow-up.mjs'
 import { now, zone } from './clock.mjs'
 
 // Standalone journeys own their installations; core retains its shared fixture
-// and complete archive reconciliation in their original order. The measured
-// outcomes and company policy journey runs in Verify's agent-door conformance.
+// and complete archive reconciliation in their original order. Verify's
+// agent-door conformance runs the company-policy outcome journey and its
+// application interruption checks. Reports exercises outcomes on the unwrapped Worker.
 const requiredMigrationJourney=()=>genericMigrationJourney({requiredRows:2_000})
 const independent = new Map([
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
@@ -61,7 +63,7 @@ const independent = new Map([
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
-  [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
+  [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
 const shard = process.env.GASKET_FLOWS_SHARD ?? 'all'
@@ -2564,6 +2566,8 @@ try {
   await check('PART-005 reorder policies and BUY-006 per-order and period auto-buy limits', replenishmentJourney)
 
   await check('BUY-006 vendor delivery follow-up', vendorFollowUpJourney)
+
+  await check('AGENT-004 measured reliability outcomes', outcomeJourney)
 
   await check('AGENT-009 granted, budgeted and revocable model runs', agentRunJourney)
 
