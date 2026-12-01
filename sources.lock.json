@@ -4868,7 +4868,7 @@
       "executable": false
     },
     "tests/gasket/contractor-repairs.mjs": {
-      "sha256": "693159ee3926a6b7ce89f5397a0adb2f7c12a5c48c96542fc1e95b67fd6c01a2",
+      "sha256": "0bfd8693acbe42c5f2cfa03ae55e8a2a3f5d8b2dcf8d201b4395f069028d75e8",
       "executable": false
     },
     "tests/gasket/custom-fields.mjs": {

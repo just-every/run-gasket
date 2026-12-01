@@ -63,11 +63,13 @@ async function restoreRepairs(h, instant, unusedLink, sessionPath, foreignSessio
       assert.equal((await restored.raw(unusedLink.pathname + unusedLink.search)).status, 403, 'a live source link is never restored')
       assert.equal((await restored.raw(sessionPath, { cookie: foreignSession })).status, 403, 'a live source session is never restored')
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
+      assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
       assert.deepEqual((await restored.api(`assets/${asset}/history`, signed)).events, history)
       const download = await restored.raw(`/app/contractor-evidence/${evidence}`, { cookie: signed })
       assert.equal(download.status, 200)
       assert.deepEqual(Buffer.from(await download.arrayBuffer()), png)
       const page = await restored.raw(`/app/work/${work}`, { cookie: signed })
+      assert.equal(page.status, 200)
       assert.match(await page.text(), /Earlier submission[\s\S]+1,290/)
     } finally { await restored.close() }
     assert.deepEqual((await archivedRepairRows(target, 'restored.rer')).rows, source.rows, 'every exported repair field reconciles after restore')
