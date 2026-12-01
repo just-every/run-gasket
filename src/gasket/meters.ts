@@ -152,14 +152,24 @@ export async function configureVibrationWatch(env: Bindings, actor: Actor, input
   const alarm = meterNumber(input.text('alarm', { max: 30 }), 'alarm')
   insist(compareMeter(warning, '0') > 0 && compareMeter(warning, alarm) < 0, 'invalid_vibration_thresholds')
   const maxGapMinutes = input.integer('maxGapMinutes', { min: 1, max: 1440 })!
-  await commit(env, [stmt(env, `INSERT INTO gk_vibration_watches (meter_id, source, warning_value, alarm_value, max_gap_minutes, lead_id)
-    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(meter_id) DO UPDATE SET
+  const manualRevision = input.text('manualRevision', { optional: true, max: 100 }) || null
+  const manualSection = input.text('manualSection', { optional: true, max: 200 }) || null
+  insist(Boolean(manualRevision) === Boolean(manualSection), 'vibration_manual_section_required')
+  const currentManual = `SELECT 1 FROM gk_document_revisions r JOIN gk_documents d ON d.id=r.document_id
+    WHERE r.id=? AND d.asset_id=? AND d.kind='manual' AND r.revision=d.current_revision AND (d.expires_on IS NULL OR d.expires_on>?)`
+  const manualArgs = [manualRevision, meter.asset_id, actor.today]
+  if (manualRevision) insist(await one(env, currentManual, ...manualArgs), 'invalid_vibration_manual')
+  await commit(env, [...(manualRevision ? [guard(env, 'vibration_manual_changed', `EXISTS(${currentManual})`, ...manualArgs)] : []),
+    stmt(env, `INSERT INTO gk_vibration_watches (meter_id, source, warning_value, alarm_value, max_gap_minutes, lead_id, manual_revision_id, manual_section)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(meter_id) DO UPDATE SET
     source=excluded.source, warning_value=excluded.warning_value, alarm_value=excluded.alarm_value,
-    max_gap_minutes=excluded.max_gap_minutes, lead_id=excluded.lead_id,
+    max_gap_minutes=excluded.max_gap_minutes, lead_id=excluded.lead_id, manual_revision_id=excluded.manual_revision_id, manual_section=excluded.manual_section,
     enabled=1, revision=revision+1, proposal_id=NULL, warned_on=NULL
     WHERE enabled=0 OR source<>excluded.source OR warning_value<>excluded.warning_value OR alarm_value<>excluded.alarm_value
-    OR max_gap_minutes<>excluded.max_gap_minutes OR lead_id<>excluded.lead_id`, meter.id, source, warning, alarm, maxGapMinutes, actor.id)],
-    { actor: actor.id, action: 'meter.vibration', subject: meter.asset_id, detail: { meter: meter.id, source, warning, alarm, maxGapMinutes, enabled: true } })
+    OR max_gap_minutes<>excluded.max_gap_minutes OR lead_id<>excluded.lead_id
+    OR manual_revision_id IS NOT excluded.manual_revision_id OR manual_section IS NOT excluded.manual_section`,
+    meter.id, source, warning, alarm, maxGapMinutes, actor.id, manualRevision, manualSection)],
+    { actor: actor.id, action: 'meter.vibration', subject: meter.asset_id, detail: { meter: meter.id, source, warning, alarm, maxGapMinutes, manualRevision, manualSection, enabled: true } })
   return { id: meter.id, enabled: true }
 }
 

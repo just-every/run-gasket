@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { localNow } from '../../src/gasket/dates.ts'
 import { now, zone } from './clock.mjs'
-import { harness } from './harness.mjs'
+import { file, harness } from './harness.mjs'
 
 export async function vibrationWarningJourney() {
   const instant = now()
@@ -33,10 +34,20 @@ export async function vibrationWarningJourney() {
       h.api('meter.feed', lead.cookie, { meter: gauge.meter, source, value, takenOn: at(minutes), unit: 'mm/s', ...options })
     await h.api('meter.vibration', tech.cookie, config(main.meter), 403)
     await h.api('meter.vibration', lead.cookie, { ...config(main.meter), warning: '10' }, 400)
+    const manufacturer = 'Pump manufacturer technical library'
+    const manualText = 'Vibration limits: warning 8 mm/s, alarm 10 mm/s.'
+    const addManual = asset => h.api('document.add', lead.cookie, { asset, kind: 'manual', title: 'Pump service manual', source: manufacturer, file: file('manual.txt', manualText, 'text/plain') })
+    const manual = await addManual(main.asset), unrelatedManual = await addManual(gaps.asset)
+    const manualSection = 'Vibration limits, page 13'
+    const watched = { ...config(main.meter), manualRevision: manual.revisionId, manualSection }
+    await h.api('meter.vibration', lead.cookie, { ...watched, manualSection: '' }, 400)
+    assert.equal((await h.api('meter.vibration', lead.cookie, { ...watched, manualRevision: unrelatedManual.revisionId }, 400)).error, 'invalid_vibration_manual')
     const route = `/app/assets/${main.asset}`
     const assetPage = await (await h.raw(route, { cookie: lead.cookie })).text()
     assert.match(assetPage, /Save vibration watch/)
-    assert.equal((await h.submit('meter.vibration', lead.cookie, config(main.meter), route)).searchParams.get('error'), null)
+    assert.match(assetPage, new RegExp(`value="${manual.revisionId}"`))
+    assert.doesNotMatch(assetPage, new RegExp(unrelatedManual.revisionId))
+    assert.equal((await h.submit('meter.vibration', lead.cookie, watched, route)).searchParams.get('error'), null)
     await h.api('meter.vibration', lead.cookie, config(gaps.meter))
     assert.equal((await report(main)).status, 'insufficient_coverage')
 
@@ -87,16 +98,23 @@ export async function vibrationWarningJourney() {
       [first.id, at(-25), '6', 'good'], [second.id, at(-15), '7.4', 'good'], [third.id, at(-5), '8.3', 'good'],
     ])
     assert.deepEqual([evidence.source, evidence.warning, evidence.alarm, evidence.lead.id], [source, '8', '10', lead.id])
+    assert.deepEqual(evidence.manual, {
+      id: manual.revisionId, title: 'Pump service manual', revision: 1, source: manufacturer,
+      sha256: createHash('sha256').update(manualText).digest('hex'), section: manualSection,
+    })
     assert.deepEqual(evidence.repairs.map(row => [row.id, row.work.id]), [[later.downtime, later.workOrder], [earlier.downtime, earlier.workOrder]])
     assert.ok(!evidence.repairs.some(row => row.work.id === other.workOrder))
     assert.deepEqual(await h.api('work', lead.cookie), [], 'ingest left the corrective work held for approval')
 
     const reliabilityPage = await (await h.raw('/app/reliability', { cookie: lead.cookie })).text()
-    for (const item of ['Early vibration warning', 'Insufficient coverage', `/app/proposals#proposal-${proposalId}`, `${route}#reading-${third.id}`])
+    for (const item of ['Early vibration warning', 'Insufficient coverage', `/app/proposals#proposal-${proposalId}`, `${route}#reading-${third.id}`, `/app/documents/${manual.revisionId}`])
       assert.ok(reliabilityPage.includes(item), item)
     const reviewPage = await (await h.raw('/app/proposals', { cookie: owner })).text()
-    for (const item of ['Vibration evidence', 'Comparable repairs', 'Accountable lead', `/app/work/${earlier.workOrder}`, `/app/work/${later.workOrder}`, 'Approve and run'])
+    for (const item of ['Vibration evidence', 'Comparable repairs', 'Accountable lead', `/app/work/${earlier.workOrder}`, `/app/work/${later.workOrder}`, `/app/documents/${manual.revisionId}`, manualSection, 'Approve and run'])
       assert.ok(reviewPage.includes(item), item)
+    const original = await h.raw(`/app/documents/${manual.revisionId}`, { cookie: owner })
+    assert.equal(original.status, 200)
+    assert.equal(await original.text(), manualText)
     assert.match(await (await h.raw(route, { cookie: lead.cookie })).text(), new RegExp(`id="reading-${third.id}"`))
     assert.equal((await h.raw('/api/gasket/reliability')).status, 401)
     assert.equal((await h.raw('/app/reliability', { cookie: tech.cookie })).status, 403)
@@ -118,8 +136,22 @@ export async function vibrationWarningJourney() {
     const next = await submitFeed(main, '8.4', 25)
     assert.ok(next.vibration.proposal && next.vibration.proposal !== proposalId, 'new episode after the watch re-arms')
     const pending = (await h.api('proposals', owner)).find(row => row.id === next.vibration.proposal)
-    await h.api('meter.adjust', lead.cookie, { kind: 'correction', reading: next.id, value: '6.5', reason: 'Verified actual sensor output' })
+    const changed = await h.api('document.revise', lead.cookie, { document: manual.document, revision: 1, source: manufacturer, file: file('manual.txt', `${manualText} Updated inspection notes.`, 'text/plain') })
+    const needsReview = await report(main)
+    assert.deepEqual([needsReview.status, needsReview.manualNeedsReview, needsReview.manual.current, needsReview.proposal], ['early_warning', true, false, null])
     assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: pending.id, hash: pending.payload_hash }, 409)).error, 'proposal_stale')
+    assert.deepEqual((await submitFeed(main, '8.4', 25)).vibration, { status: 'early_warning', proposal: null })
+    assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: pending.id, decision: 'reject', note: 'Review the current manual revision' })).status, 'rejected')
+    await h.api('meter.vibration', lead.cookie, watched, 400)
+    await h.api('meter.vibration', lead.cookie, { ...watched, manualRevision: changed.revisionId })
+    const refreshed = await submitFeed(main, '8.4', 25)
+    assert.ok(refreshed.duplicate && refreshed.vibration.proposal && refreshed.vibration.proposal !== pending.id)
+    const drafts = await h.api('proposals', owner)
+    assert.equal(drafts.find(row => row.id === pending.id).basis.vibration.manual.id, manual.revisionId)
+    const refreshedDraft = drafts.find(row => row.id === refreshed.vibration.proposal)
+    assert.equal(refreshedDraft.basis.vibration.manual.id, changed.revisionId)
+    await h.api('meter.adjust', lead.cookie, { kind: 'correction', reading: next.id, value: '6.5', reason: 'Verified actual sensor output' })
+    assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: refreshedDraft.id, hash: refreshedDraft.payload_hash }, 409)).error, 'proposal_stale')
   } finally {
     await h.close()
   }

@@ -141,7 +141,8 @@ export async function assetDetail(env: Bindings, actor: Actor, id: string) {
   const meters = await Promise.all((await all(env, 'SELECT m.id, m.name, m.unit, m.kind, m.feed_window_hours, m.revision FROM gk_meters m WHERE m.asset_id = ? ORDER BY m.name', id))
     .map(async meter => ({ ...meter, ...await meterView(env, actor, meter.id) })))
   const vibrationWatches = await all(env, `SELECT w.meter_id AS meter, m.name, m.unit, w.source, w.warning_value AS warning,
-    w.alarm_value AS alarm, w.max_gap_minutes AS maxGapMinutes FROM gk_vibration_watches w JOIN gk_meters m ON m.id=w.meter_id
+    w.alarm_value AS alarm, w.max_gap_minutes AS maxGapMinutes, w.manual_revision_id AS manualRevision, w.manual_section AS manualSection
+    FROM gk_vibration_watches w JOIN gk_meters m ON m.id=w.meter_id
     WHERE m.asset_id=? AND w.enabled=1 ORDER BY m.name`, id)
   const versions = await all(env, 'SELECT revision, value_json, changed_by, changed_at FROM gk_asset_versions WHERE asset_id = ? ORDER BY revision DESC', id)
   const sightings = await all(env, 'SELECT outcome, seen_location, note, recorded_by, recorded_at FROM gk_sightings WHERE asset_id = ? ORDER BY recorded_at DESC', id)

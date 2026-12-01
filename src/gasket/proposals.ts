@@ -18,7 +18,7 @@ import { isDate, localNow } from './dates'
 import { canonical } from '../modules/agent-door/policy/document'
 import { fromMilli, meterNumber, toMilli } from './quantity'
 import { assessOutcome, readOutcome } from './outcomes'
-import { verifyVibrationEvidence, vibrationEvidence, vibrationTrend, vibrationWatch, type VibrationEvidence } from './reliability'
+import { verifyVibrationEvidence, vibrationEvidence, vibrationManual, vibrationTrend, vibrationWatch, type VibrationEvidence } from './reliability'
 
 const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge'] as const
 type Kind = typeof KINDS[number]
@@ -123,10 +123,12 @@ export async function stageVibrationWarning(env: Bindings, actor: Actor, meter: 
           stmt(env, 'UPDATE gk_vibration_watches SET proposal_id=NULL, warned_on=NULL WHERE meter_id=?', meter)],
           { actor: actor.id, action: 'meter.vibration.reset', subject: watch.asset, detail: { meter, reading: latest!.id, proposal: watch.proposal } })
       }
-      if (trend.status !== 'early_warning' || watch.proposal || !watch.leadActive)
-        return { status: trend.status, proposal: trend.status === 'early_warning' ? watch.proposal : null }
+      if (trend.status !== 'early_warning') return { status: trend.status, proposal: null }
+      const manual = await vibrationManual(env, watch, actor.today)
+      if (!watch.leadActive || (watch.manualRevision && !manual?.current)) return { status: trend.status, proposal: null }
+      if (watch.proposal) return { status: trend.status, proposal: watch.proposal }
       requireCapability(actor, 'proposal.prepare')
-      const evidence = await vibrationEvidence(env, watch, trend.readings)
+      const evidence = await vibrationEvidence(env, watch, trend.readings, manual?.reference ?? null)
       const draft = await draftProposal(env, actor, 'corrective',
         'Three fresh vibration samples rose into the warning band. A qualified maintainer should verify the reading and inspect the asset. Changes in operating load or sensor mounting could also explain the rise.',
         { asset: watch.asset, title: 'Investigate rising vibration', due: actor.today,

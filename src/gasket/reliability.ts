@@ -88,6 +88,8 @@ interface VibrationWatch {
   leadActive: number
   proposal: string | null
   warnedOn: string | null
+  manualRevision: string | null
+  manualSection: string | null
 }
 
 const VIBRATION_WATCHES = `SELECT w.meter_id AS meter, m.name, m.unit, a.id AS asset, a.tag AS assetTag, a.name AS assetName,
@@ -95,13 +97,26 @@ const VIBRATION_WATCHES = `SELECT w.meter_id AS meter, m.name, m.unit, a.id AS a
   m.feed_window_hours AS feedWindowHours, w.revision, w.lead_id AS lead, p.name AS leadName,
   (p.status='active' AND o.status='active' AND (o.role='owner' OR (p.role='lead' AND EXISTS(
     SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=p.id AND sm.site_id='primary' AND sm.status='active')))) AS leadActive,
-  w.proposal_id AS proposal, w.warned_on AS warnedOn
+  w.proposal_id AS proposal, w.warned_on AS warnedOn, w.manual_revision_id AS manualRevision, w.manual_section AS manualSection
   FROM gk_vibration_watches w JOIN gk_meters m ON m.id=w.meter_id JOIN gk_assets a ON a.id=m.asset_id
   JOIN gk_members p ON p.id=w.lead_id LEFT JOIN oa_operators o ON o.id=p.operator_id
   WHERE w.enabled=1 AND a.retired_at IS NULL`
 
 export const vibrationWatch = (env: Bindings, meter: string) =>
   one<VibrationWatch>(env, `${VIBRATION_WATCHES} AND w.meter_id=?`, meter)
+
+interface VibrationManual { id: string; title: string; revision: number; source: string; sha256: string; section: string }
+
+export async function vibrationManual(env: Bindings, watch: VibrationWatch, day: string) {
+  if (!watch.manualRevision) return null
+  const row = await one<VibrationManual & { current: number }>(env, `SELECT r.id, d.title, r.revision, r.source, r.sha256, ? AS section,
+    (r.revision=d.current_revision AND (d.expires_on IS NULL OR d.expires_on>?)) AS current
+    FROM gk_document_revisions r JOIN gk_documents d ON d.id=r.document_id
+    WHERE r.id=? AND d.asset_id=? AND d.kind='manual'`, watch.manualSection, day, watch.manualRevision, watch.asset)
+  if (!row) return null
+  const { current, ...reference } = row
+  return { reference, current: Boolean(current) }
+}
 
 type VibrationStatus = 'insufficient_coverage' | 'below_warning' | 'no_rising_trend' | 'at_alarm' | 'early_warning'
 interface VibrationTrend {
@@ -148,11 +163,11 @@ async function comparableRepairs(env: Bindings, asset: string, through: string) 
   return []
 }
 
-export async function vibrationEvidence(env: Bindings, watch: VibrationWatch, readings: VibrationReading[]) {
+export async function vibrationEvidence(env: Bindings, watch: VibrationWatch, readings: VibrationReading[], manual: VibrationManual | null) {
   return {
     meter: watch.meter, meterName: watch.name, asset: watch.asset, unit: watch.unit, source: watch.source,
     warning: watch.warning, alarm: watch.alarm, maxGapMinutes: watch.maxGapMinutes, feedWindowHours: watch.feedWindowHours,
-    revision: watch.revision, lead: { id: watch.lead, name: watch.leadName },
+    revision: watch.revision, lead: { id: watch.lead, name: watch.leadName }, ...(manual ? { manual } : {}),
     readings, repairs: await comparableRepairs(env, watch.asset, readings.at(-1)!.takenOn),
   }
 }
@@ -163,6 +178,10 @@ export async function verifyVibrationEvidence(env: Bindings, actor: Actor, propo
   const watch = await vibrationWatch(env, evidence.meter)
   insist(watch?.proposal === proposal && watch.revision === evidence.revision && watch.leadActive &&
     watch.feedWindowHours === evidence.feedWindowHours, 'proposal_stale', 409)
+  if (watch.manualRevision || evidence.manual) {
+    const manual = await vibrationManual(env, watch, actor.today)
+    insist(manual?.current && JSON.stringify(manual.reference) === JSON.stringify(evidence.manual), 'proposal_stale', 409)
+  }
   const current = await vibrationTrend(env, watch, localNow(actor.zone))
   insist(current.status === 'early_warning', 'proposal_stale', 409)
   const cited = await vibrationTrend(env, watch, evidence.readings.at(-1)!.takenOn)
@@ -174,12 +193,13 @@ export async function verifyVibrationEvidence(env: Bindings, actor: Actor, propo
 async function liveVibrationWarnings(env: Bindings, asset: string | null, clock: string) {
   const watches = await all<VibrationWatch>(env, `${VIBRATION_WATCHES}${asset ? ' AND a.id=?' : ''} ORDER BY a.tag, m.name`, ...(asset ? [asset] : []))
   return Promise.all(watches.map(async watch => {
-    const trend = await vibrationTrend(env, watch, clock)
+    const [trend, manual] = await Promise.all([vibrationTrend(env, watch, clock), vibrationManual(env, watch, clock.slice(0, 10))])
+    const manualNeedsReview = Boolean(watch.manualRevision && !manual?.current)
     return {
       meter: watch.meter, meterName: watch.name, asset: { id: watch.asset, tag: watch.assetTag, name: watch.assetName },
       unit: watch.unit, source: watch.source, warning: watch.warning, alarm: watch.alarm, maxGapMinutes: watch.maxGapMinutes,
       lead: { id: watch.lead, name: watch.leadName, active: Boolean(watch.leadActive) },
-      proposal: trend.status === 'early_warning' ? watch.proposal : null, ...trend,
+      manual, manualNeedsReview, proposal: trend.status === 'early_warning' && !manualNeedsReview ? watch.proposal : null, ...trend,
     }
   }))
 }

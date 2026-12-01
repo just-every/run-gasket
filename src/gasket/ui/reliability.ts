@@ -51,6 +51,8 @@ export async function reliabilityPage(env: Bindings, actor: Actor, url: URL) {
     <strong>${VIBRATION_STATUS[row.status]}</strong> · <a href="/app/assets/${row.asset.id}#vibration">${row.asset.tag} ${row.asset.name}</a> · ${row.meterName}
     <span class="gk-sub">${row.reason}</span>
     <span class="gk-sub">${row.source} · Warning ${amount(row.warning, row.unit)} · Alarm ${amount(row.alarm, row.unit)} · Accountable lead: ${row.lead.name}${row.lead.active ? '' : ' (access ended)'}</span>
+    ${row.manual ? h`<span class="gk-sub"><a href="/app/documents/${row.manual.reference.id}">${row.manual.reference.title}, rev ${row.manual.reference.revision} · ${row.manual.reference.section}</a></span>` : ''}
+    ${row.manualNeedsReview ? h`<p>Update the OEM manual reference on the asset before a corrective proposal can be offered.</p>` : ''}
     ${row.readings.length ? h`<ul class="gk-plain-list">${row.readings.map(reading => h`<li><a href="/app/assets/${row.asset.id}#reading-${reading.id}">${showLocal(reading.takenOn)} · ${amount(reading.value, row.unit)}</a>${reading.correction ? ' · Corrected' : reading.quality === 'good' ? '' : ` · ${reading.quality}`}</li>`)}</ul>` : ''}
     ${row.proposal && can(actor, 'proposal.decide') ? h`<p><a href="/app/proposals#proposal-${row.proposal}">Review corrective proposal</a></p>` : ''}
     </li>`)}</ul>`, { id: 'vibration' }) : ''

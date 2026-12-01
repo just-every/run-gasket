@@ -16,6 +16,7 @@ function vibrationEvidenceSection(evidence: VibrationEvidence) {
   return h`<h3>Vibration evidence</h3>
     <p>${evidence.meterName} · ${evidence.source} · Accountable lead: ${evidence.lead.name}</p>
     <p>Warning ${amount(evidence.warning, evidence.unit)} · Alarm ${amount(evidence.alarm, evidence.unit)} · Maximum gap ${evidence.maxGapMinutes} min</p>
+    ${evidence.manual ? h`<p>OEM reference <a href="/app/documents/${evidence.manual.id}">${evidence.manual.title}, rev ${evidence.manual.revision}</a> · ${evidence.manual.section} · ${evidence.manual.source}</p>` : ''}
     <ul class="gk-plain-list">${evidence.readings.map(reading => h`<li><a href="/app/assets/${evidence.asset}#reading-${reading.id}">${showLocal(reading.takenOn)} · ${amount(reading.value, evidence.unit)}</a>${reading.correction ? ' · Corrected' : ''}</li>`)}</ul>
     <h3>Comparable repairs</h3>
     ${evidence.repairs.length ? h`<ul class="gk-plain-list">${evidence.repairs.map(repair => h`<li><a href="/app/work/${repair.work.id}">${woNumber(repair.work.number)} · ${repair.work.title}</a><span class="gk-sub">${repair.failureMode} · ${showLocal(repair.endedOn)}</span></li>`)}</ul>` : h`<p>No pair of completed repairs with a shared failure mode was found on this asset in the prior year.</p>`}
