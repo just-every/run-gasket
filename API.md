@@ -464,12 +464,15 @@ new field to change their meaning. `customfield.retire` takes `id` and `revision
 and archives values. `part.category` takes `part`, its `revision`, `category`
 and any newly required `customValues`. Previously scoped values remain archived.
 
-`GET /api/gasket/search?kind=asset&field={id}&value=R-32` filters scalar values
-or exact array members; `kind=part` uses the same door. Saved views retain these
-filters and recheck record access. The asset register also accepts `field` and
-`value`. `/app/assets.csv`, `/app/parts.csv` and `/app/locations.csv` include
-custom values, units and archived definitions; CSV downloads require the
-existing history-export permission and neutralize spreadsheet formulas.
+`GET /api/gasket/search?kind=asset&field={id}&value=R-32` filters current
+values or exact array members. Use `kind=part` for parts. Yes-or-no fields accept
+`yes`, `no`, `true`, `false`, `1` and `0`. Saved views retain these filters and
+recheck record access. The asset register and CSV downloads use the same
+`field` and `value` match. Omitting `value` shows the selected field on the
+register without filtering rows. `/app/assets.csv`, `/app/parts.csv` and
+`/app/locations.csv` include custom values, units and archived definitions.
+CSV downloads require history-export permission and neutralize spreadsheet
+formulas.
 
 The current organization and current site share this installation's boundary.
 Multiple sites, native apps and custom dashboards inherit field coverage under

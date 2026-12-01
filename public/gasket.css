@@ -327,7 +327,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--gk
 
 /* Buttons: one ultramarine primary per screen; secondaries are white with a hairline. */
 button, .gk-button { font: inherit; font-size: 15px; font-weight: 700; line-height: 20px; border-radius: 10px; padding: 10px 20px; min-height: 44px; border: 1px solid var(--gk-accent); background: var(--gk-accent); color: var(--rer-accent-text); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-button:hover, .gk-button:hover { background: var(--gk-accent-strong); border-color: var(--gk-accent-strong); color: var(--rer-accent-text); }
+button:hover, .gk-button:hover { background: var(--gk-accent-hover, var(--gk-accent-strong)); border-color: var(--gk-accent-hover, var(--gk-accent-strong)); color: var(--rer-accent-text); }
 button.gk-secondary, .gk-button.gk-secondary { background: var(--rer-surface); color: var(--rer-text); border-color: #6c7995; font-weight: 650; }
 button.gk-secondary:hover, .gk-button.gk-secondary:hover { background: var(--gk-accent-soft); color: var(--gk-accent); border-color: var(--gk-accent); }
 button:disabled, button:disabled:hover { background: var(--gk-seg); border-color: var(--gk-hairline); color: var(--rer-muted); cursor: not-allowed; }

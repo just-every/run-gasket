@@ -62,7 +62,7 @@ python3 scripts/with-linux-subreaper.py rer dev --foreground
 ```
 
 If Node required the npm fallback above, use
-`python3 scripts/with-linux-subreaper.py npm exec --yes --package=node@22.20.0 -- rer dev --foreground`.
+`npm exec --yes --package=node@22.20.0 -- python3 scripts/with-linux-subreaper.py rer dev --foreground`.
 Use another terminal to run `rer dev --stop` when finished. The temporary
 setup process and the foreground dev server share the subreaper.
 

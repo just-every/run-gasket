@@ -8,6 +8,39 @@ export type EntityType = 'asset' | 'part' | 'location'
 export async function customFields(env: Bindings, entityType?: string, category?: string | null, includeRetired = false) {
   return all<CustomField>(env, `SELECT * FROM gk_custom_fields WHERE (? IS NULL OR entity_type=?) AND (?=1 OR retired=0) AND (? IS NULL OR scope!='category' OR category=? COLLATE NOCASE) ORDER BY name,id`, entityType ?? null, entityType ?? null, Number(includeRetired), category === undefined ? null : category ?? '', category ?? '')
 }
+
+export function customFieldFilter(params?: URLSearchParams) {
+  return { field: params?.get('field')?.trim() ?? '', value: params?.get('value')?.trim() ?? '' }
+}
+
+// These expressions are supplied by the calling query. Filter values are bound separately.
+export function customFieldMatch(entityType: string, entityId: string, category: string, field: string, value: string) {
+  const number = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ? Number(value) : NaN
+  return {
+    sql: `EXISTS (
+      SELECT 1 FROM gk_custom_values v JOIN gk_custom_fields f ON f.id=v.field_id
+      WHERE v.entity_type=${entityType} AND v.entity_id=${entityId} AND f.id=? AND f.retired=0
+        AND (f.scope!='category' OR f.category=${category} COLLATE NOCASE)
+        AND CASE
+          WHEN json_type(v.value)='array' THEN EXISTS(SELECT 1 FROM json_each(v.value) item WHERE item.value=?)
+          WHEN json_type(v.value)='true' THEN lower(?) IN ('1', 'true', 'yes')
+          WHEN json_type(v.value)='false' THEN lower(?) IN ('0', 'false', 'no')
+          WHEN json_type(v.value) IN ('integer', 'real') THEN json_extract(v.value,'$')=?
+          ELSE CAST(json_extract(v.value,'$') AS TEXT)=?
+        END
+    )`,
+    bindings: [field, value, value, value, Number.isFinite(number) ? number : null, value],
+  }
+}
+
+export async function assetFieldColumn(env: Bindings, field: CustomField) {
+  const rows = await all<{ entity_id: string; value: string }>(env, `SELECT v.entity_id,v.value FROM gk_custom_values v
+    JOIN gk_assets a ON a.id=v.entity_id
+    WHERE v.entity_type='asset' AND v.field_id=? AND (? IS NULL OR a.category=? COLLATE NOCASE)`,
+    field.id, field.category, field.category)
+  return new Map(rows.map(row => [row.entity_id, JSON.parse(row.value)]))
+}
+
 export async function saveCustomField(env: Bindings, actor: Actor, input: Input) {
   requireCapability(actor, 'register.manage')
   const id = input.text('id', { optional: true }) || newId(), existing = await one<CustomField>(env, 'SELECT * FROM gk_custom_fields WHERE id=?', id)

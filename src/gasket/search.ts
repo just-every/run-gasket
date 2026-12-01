@@ -5,6 +5,7 @@ import { can, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, sha256Hex, stmt } from './core'
 import { isDate, localNow, zonedInstant, addDays } from './dates'
 import { ASSET_STATUS } from './assets'
+import { customFieldMatch } from './custom-fields'
 import type { Input } from './input'
 
 const KINDS = ['asset', 'work', 'request', 'procedure', 'part', 'vendor']
@@ -12,7 +13,7 @@ const KEYS = ['kind', 'q', 'tag', 'serial', 'site', 'owner', 'from', 'to', 'stat
 export type SearchFilters = Record<typeof KEYS[number], string>
 export function searchFilters(params: URLSearchParams): SearchFilters {
   const filters = Object.fromEntries(KEYS.map(key => [key, (params.get(key) ?? '').trim()])) as SearchFilters
-  insist(KEYS.every(key => filters[key].length <= 200), 'search_filter_too_long')
+  insist(KEYS.every(key => filters[key].length <= (key === 'value' ? 2000 : 200)), 'search_filter_too_long')
   insist(!filters.kind || KINDS.includes(filters.kind), 'invalid_search_kind')
   insist(!filters.from || isDate(filters.from), 'invalid_from')
   insist(!filters.to || isDate(filters.to), 'invalid_to')
@@ -81,7 +82,12 @@ export async function searchEstate(env: Bindings, actor: Actor, url: URL) {
   if (filters.q) add("instr(lower(COALESCE(title,'')||' '||COALESCE(tag,'')||' '||COALESCE(serial,'')||' '||COALESCE(location,'')),lower(?))>0", filters.q)
   for (const key of ['tag', 'serial', 'owner', 'status'] as const) if (filters[key]) add(`${key}=? COLLATE NOCASE`, filters[key])
   if (filters.site) add('?=? COLLATE NOCASE', filters.site, site?.name ?? '')
-  if (filters.field) add("((kind='work' AND EXISTS(SELECT 1 FROM gk_work_field_values f WHERE f.work_order_id=estate.id AND f.field_id=? AND f.value=?)) OR (kind IN ('asset','part') AND EXISTS(SELECT 1 FROM gk_custom_values f JOIN gk_custom_fields d ON d.id=f.field_id WHERE f.entity_type=estate.kind AND f.entity_id=estate.id AND f.field_id=? AND d.retired=0 AND (CAST(json_extract(f.value,'$') AS TEXT)=? OR (json_type(f.value)='array' AND EXISTS(SELECT 1 FROM json_each(f.value) j WHERE CAST(j.value AS TEXT)=?))))))", filters.field, filters.value, filters.field, filters.value, filters.value)
+  if (filters.field) {
+    const category = "CASE estate.kind WHEN 'asset' THEN (SELECT category FROM gk_assets WHERE id=estate.id) WHEN 'part' THEN (SELECT category FROM gk_parts WHERE id=estate.id) END"
+    const match = customFieldMatch('estate.kind', 'estate.id', category, filters.field, filters.value)
+    add(`((kind='work' AND EXISTS(SELECT 1 FROM gk_work_field_values f WHERE f.work_order_id=estate.id AND f.field_id=? AND f.value=?))
+      OR (kind IN ('asset','part') AND ${match.sql}))`, filters.field, filters.value, ...match.bindings)
+  }
   // D1 stores epoch instants; UTC bounds cover the local-day interval, including DST.
   if (filters.from) add('(CASE WHEN kind=\'work\' THEN due>=? ELSE stamp>=? END)', filters.from, zonedInstant(actor.zone, filters.from + 'T00:00'))
   if (filters.to) add('(CASE WHEN kind=\'work\' THEN due<=? ELSE stamp<? END)', filters.to, zonedInstant(actor.zone, addDays(filters.to, 1) + 'T00:00'))

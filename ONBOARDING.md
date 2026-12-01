@@ -11,7 +11,7 @@ local checkout when trying an example. The sample values and click path for a
 | --- | --- | --- |
 | Installed name and accent | Edit `src/branding.json` before `rer dev`, or supply `APP_NAME` and `PRIMARY_COLOR` to explicit first-time `rer setup`. Use a six-digit hex colour. | Check the Lobby at `/`, `/signin`, the signed-in workspace and any request form. The app uses the existing mark in `public/brand/mark.svg`. |
 | Customer request wording | Under the sidebar’s **Request portals** (`/app/request-portals`), name the portal for the task a customer is there to do. Each portal can have its own question labels under **Site request fields**. | Check the heading, location label and any extra questions using the published request link. A public form requires explicit consent and a published target. |
-| Asset information | Under the sidebar’s **Custom fields** (`/app/settings/fields`), define an asset field and choose its type and scope. Values are saved on ordinary asset creation or editing. | In **Assets**, use **Filter custom fields** and select the field. Leave **Value** blank to display a column for every asset, or enter an exact value to filter it. **Download register CSV** carries the filter and includes field columns. |
+| Asset information | Under the sidebar’s **Custom fields** (`/app/settings/fields`), define an asset field and choose its type and scope. Values are saved on ordinary asset creation or editing. | In **Assets**, use **Filter custom fields** and select the field. Leave **Value** blank to display a column for every asset, or enter an exact value to filter it. For multiple choices, enter one option. For a yes-or-no field, enter **Yes** or **No**. **Download register CSV** carries the filter and includes field columns. |
 | Overdue reminders and escalation | Under the sidebar’s **Notices** (`/app/notices#rule`), approve a **Chase rule** revision as an owner or maintenance lead. | Check the saved revision and wording on Notices. The rule uses calendar days at the site's time zone and creates in-app notices during scheduled processing. |
 
 Set the site label and time zone under the sidebar’s **Site** (`/app/site`).
@@ -37,7 +37,9 @@ and exit codes.
 
 For a spreadsheet or supported CMMS export, open `/app/import` as the
 destination owner, preview the plan, then approve the exact plan and reconcile
-the result. See [Move in from MaintainX](IMPORT.md) for supported exports.
+the result. See [Move in from MaintainX](IMPORT.md) for supported exports and
+[Gasket register downloads](IMPORT.md#gasket-register-downloads) for CSV
+transfer limits.
 Installation archives use `rer import` and the [local recovery
 procedure](RUN-LOCALLY.md#back-up-and-restore-this-installation).
 

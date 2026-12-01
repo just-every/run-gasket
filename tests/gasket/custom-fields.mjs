@@ -29,11 +29,14 @@ export async function customFieldsJourney() {
     await h.api('customvalue.set',owner,{...update,customValues:{[refrigerant]:null}},400)
     await h.api('customvalue.set',owner,{entityType:'part',entityId:part,customValues:{[voltage]:800}},400)
     const serviceNote = 'Check seal + belt & blade'
-    const serviceField = (await define({ name: 'Service note' })).id
-    await h.api('customvalue.set', owner, { entityType: 'asset', entityId: asset, customValues: { [serviceField]: serviceNote } })
-    const kinds=[['multiple','Compatible gases',['R-32','R-410A']],['date','Commissioned','2026-10-20'],['boolean','Isolation fitted',false],['link','Manual','https://example.test/manual']]
+    const manual = 'https://example.test/manual/' + 'a'.repeat(220)
+    const largeField = (await define({ name: 'Cycle estimate', type: 'number', unit: 'cycles' })).id
+    await h.api('customvalue.set', owner, { entityType: 'asset', entityId: asset, customValues: { [largeField]: 1e21 } })
+    const fieldIds = new Map()
+    const kinds=[['text','Service note',serviceNote],['multiple','Compatible gases',['R-32','R-410A']],['date','Commissioned','2026-10-20'],['boolean','Isolation fitted',false],['link','Manual',manual]]
     for(const [type,name,value] of kinds) {
       const id=(await define({name,type,options:type==='multiple'?'R-32,R-410A':undefined})).id
+      fieldIds.set(name, id)
       await h.api('customvalue.set',owner,{entityType:'asset',entityId:asset,customValues:{[id]:value}})
       assert.deepEqual((await h.api(`assets/${asset}`,tech)).customFields.find(f=>f.id===id).value,value)
     }
@@ -46,6 +49,7 @@ export async function customFieldsJourney() {
     assert.deepEqual((await h.api(`assets?field=${refrigerant}&value=R-410A`,tech)).map(r=>r.id),[asset])
     const csv=await (await h.raw(`/app/assets.csv?field=${refrigerant}&value=R-410A`,{cookie:owner})).text()
     assert.ok(csv.includes('Refrigerant type')&&csv.includes('R-410A')&&csv.includes('HVAC-22')&&!csv.includes('CV-12'))
+    const serviceField = fieldIds.get('Service note')
     const selectedColumn = await (await h.raw(`/app/assets?field=${serviceField}`, { cookie: owner })).text()
     assert.match(selectedColumn, /<th scope="col">Service note<\/th>/)
     const allRows = selectedColumn.match(/<tbody>([\s\S]*?)<\/tbody>/)[1]
@@ -58,6 +62,29 @@ export async function customFieldsJourney() {
     const download = filtered.match(/href="(\/app\/assets\.csv\?[^"]+)"/)[1].replace('&amp;', '&')
     const filteredCsv = await (await h.raw(download, { cookie: owner })).text()
     assert.ok(filteredCsv.includes(serviceNote) && filteredCsv.includes('HVAC-22') && !filteredCsv.includes('CV-12'))
+    for (const [name, value, shown] of [['Isolation fitted', 'No', 'No'], ['Isolation fitted', '0', 'No'], ['Compatible gases', 'R-32', 'R-32, R-410A'], ['Manual', manual, manual]]) {
+      const query = new URLSearchParams({ field: fieldIds.get(name), value })
+      assert.deepEqual((await h.api(`assets?${query}`, tech)).map(row => row.id), [asset])
+      assert.deepEqual((await h.api(`search?kind=asset&${query}`, tech)).rows.map(row => row.id), [asset])
+      const markup = await (await h.raw(`/app/assets?${query}`, { cookie: owner })).text()
+      const page = markup.replace(/<\/?g-(?:t|id)>/g, '')
+      assert.ok(page.includes(`data-label="${name}"><div class="gk-cell">${shown}</div></td>`), name)
+      const filtered = await (await h.raw(`/app/assets.csv?${query}`, { cookie: owner })).text()
+      assert.ok(filtered.includes(`"${shown}"`) && filtered.includes('HVAC-22') && !filtered.includes('CV-12'), name)
+    }
+    const wholeRegister = await (await h.raw(`/app/assets.csv?field=${serviceField}&value=`, { cookie: owner })).text()
+    assert.ok(wholeRegister.includes('HVAC-22') && wholeRegister.includes('CV-12'))
+    const largeQuery = new URLSearchParams({ field: largeField, value: '1e+21' })
+    assert.deepEqual((await h.api(`search?kind=asset&${largeQuery}`, tech)).rows.map(row => row.id), [asset])
+    assert.match(await (await h.raw(`/app/assets.csv?${largeQuery}`, { cookie: owner })).text(), /"1e\+21"/)
+    await h.api('spreadsheet.preview', owner, { entity: 'assets', spreadsheet: file('assets.csv', wholeRegister) }, 400)
+    assert.equal((await h.raw(`/api/gasket/assets?${filter}`)).status, 401)
+    assert.equal((await h.raw(`/app/assets.csv?${filter}`)).status, 303)
+    for (const path of ['/api/gasket/assets', '/app/assets', '/app/assets.csv']) {
+      const refused = await h.raw(`${path}?${filter}`, { cookie: owner, headers: { 'X-Gasket-Site': 'another-site' } })
+      assert.equal(refused.status, 404)
+      assert.ok(!(await refused.text()).includes(serviceNote))
+    }
     assert.ok((await (await h.raw('/app/parts.csv',{cookie:owner})).text()).includes('480'))
     assert.equal((await h.raw('/app/assets.csv',{cookie:tech})).status,403)
     const portal=(await h.api('request.portal',owner,{name:'Line 2 faults',fields:[]})).id

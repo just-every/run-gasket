@@ -26,9 +26,12 @@ forest-green accent. Under the sidebar’s **Site** (`/app/site`), save the site
 In the sidebar’s **Request portals** (`/app/request-portals`), create **Report a
 grounds or irrigation issue**. To try the form as a customer on this local
 instance, choose **Anyone with a published label** and confirm public intake.
-Under **Published targets**, publish the location **Cedar Court Offices**.
+Under **Site request fields**, add the optional text question **Where on the
+property is the issue?** Under **Published targets**, choose the **location**
+label type, enter **Cedar Court Offices**, and approve publishing its identity.
 Open its scoped form in a signed-out browser profile. Confirm the portal
-heading, location and Fernleaf branding appear.
+heading, location, extra question and Fernleaf branding appear. Send a sample
+request and check its receipt and the saved request under **Requests**.
 
 ## Track each machine's home crew
 
@@ -54,8 +57,8 @@ Select **Home crew** under **Filter custom fields** and leave **Value** blank.
 All three assets should show their crew in the register. Enter
 `Irrigation & Enhancements` to find only **IRR-03** and use **Download register
 CSV** to export the same selection. For the JSON search, use
-`GET /api/gasket/search` with `kind=asset`, the field ID from the filter's
-selection, and the URL-encoded `value=Irrigation & Enhancements`.
+`GET /api/gasket/search` with `kind=asset`, the ID in the register URL’s
+`field` parameter, and `value=Irrigation+%26+Enhancements`.
 
 ## Escalate missed maintenance before the next route
 

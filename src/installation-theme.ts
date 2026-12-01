@@ -13,11 +13,17 @@ export function installationThemeResponse(request: Request): Response | null {
   const color = branding.primaryColor
   let css = '@import url("/rer-theme.css");\n'
   if (/^#[0-9a-f]{6}$/i.test(color) && color.toLowerCase() !== '#1a40e2') {
+    const text = ink(color)
+    // Keep link and focus colors readable on pale surfaces, even with a very light accent.
+    const maxLinkChannel = 105
+    const brightestChannel = Math.max(...[1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16)))
+    const link = brightestChannel <= maxLinkChannel ? color : `color-mix(in srgb, ${color} ${Math.floor(100 * maxLinkChannel / brightestChannel)}%, #000)`
     css += `:root {
   --rer-accent: ${color};
-  --rer-accent-text: ${ink(color)};
-  --rer-link: color-mix(in srgb, ${color} 65%, #000);
+  --rer-accent-text: ${text};
+  --rer-link: ${link};
   --rer-focus: var(--rer-link);
+  --gk-accent-hover: color-mix(in srgb, ${color} 88%, ${text === '#ffffff' ? '#000' : '#fff'});
   --blue: var(--rer-accent);
   --blue-strong: var(--rer-link);
   --blue-tint: color-mix(in srgb, ${color} 10%, #fff);

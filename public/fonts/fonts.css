@@ -108,7 +108,7 @@ html.rer-themed input:not([type="checkbox"]):not([type="radio"]):not([type="hidd
 html.rer-themed input[type="checkbox"] { accent-color: var(--rer-accent); }
 html.rer-themed button, html.rer-themed .action { display: block; width: 100%; min-height: 48px; border: 0; border-radius: var(--rer-button-radius); background: var(--rer-accent); color: var(--rer-accent-text); font-weight: 700; }
 html.rer-themed button.secondary { background: transparent; color: var(--rer-text); border: 1px solid #6c7995; }
-html.rer-themed button:hover, html.rer-themed .action:hover { background: var(--gk-accent-strong); box-shadow: none; }
+html.rer-themed button:hover, html.rer-themed .action:hover { background: var(--gk-accent-hover, var(--gk-accent-strong)); box-shadow: none; }
 html.rer-themed button.secondary:hover { background: var(--gk-accent-soft); }
 html.rer-themed :focus-visible { outline: 3px solid var(--rer-focus); outline-offset: 2px; }
 /* Finish setup shows the owner as two read-only pairs: plain text, not inputs. */
@@ -129,7 +129,7 @@ html[data-state] .door-card { max-width: 560px; padding: 40px 44px 36px; backgro
 html[data-state] h1 { font-size: 44px; font-weight: 800; letter-spacing: -.035em; }
 html[data-state] .line { font-size: 19px; line-height: 28px; color: var(--rer-muted); }
 html[data-state] .btn { background: var(--rer-accent); box-shadow: none; min-height: 52px; font-size: 17px; }
-html[data-state] .btn:hover { background: var(--gk-accent-strong); }
+html[data-state] .btn:hover { background: var(--gk-accent-hover, var(--gk-accent-strong)); }
 html[data-state] .door-art { height: 34vh; }
 html[data-state] .door-art img { object-fit: contain; object-position: center bottom; }
 @media (max-width: 640px) {
