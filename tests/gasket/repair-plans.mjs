@@ -131,7 +131,7 @@ export async function repairPlanJourney() {
     assert.equal((await proposals()).find(row => row.id === issued.id).basis.parts[0].shortage, '1', 'the bearing already issued to this work covers one unit')
 
     const retired = await change('planning.retire', { kind: 'qualification', member: people.luis, name: 'Bearing repair', reason: 'Replaced training program' })
-    const preview = await h.api(`record-erasure-preview?kind=qualification&id=${retired.id}`, owner)
+    const preview = await h.api(`retention-preview?kind=qualification&id=${retired.id}`, owner)
     assert.equal(preview.eligible, false)
     assert.equal(preview.dependencies.repairPlans, 1)
     assert.equal((await h.api('qualification.erase', owner, { id: retired.id, revision: preview.revision, confirm: true }, 409)).error, 'qualification_retained')
