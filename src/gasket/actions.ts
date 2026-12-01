@@ -73,6 +73,7 @@ import { workFromTemplate } from './template-work'
 import { approveSubstitute, createKit, release, reserve } from './reservations'
 import { reviseBom } from './bom'
 import { applyImport, importAction, previewImport } from './movein/maintainx'
+import { applyFiix, fiixAction, previewFiix } from './movein/fiix-assets'
 import { countPart, createPart, disposeWorkQuarantine, receivePart } from './parts'
 import { setVendorPrice } from './valuation'
 import { decideCountLine, planCount, setCountApproval, submitCount } from './counts'
@@ -268,6 +269,9 @@ export const actions: Record<string, Handler> = {
   'import.preview': (env, actor, input) => previewImport(env, actor, input),
   'import.apply': (env, actor, input) => applyImport(env, actor, input),
   'import.job': (env, actor, input) => importAction(env, actor, input),
+  'fiix.preview': (env, actor, input) => previewFiix(env, actor, input),
+  'fiix.apply': (env, actor, input) => applyFiix(env, actor, input),
+  'fiix.job': (env, actor, input) => fiixAction(env, actor, input),
   'spreadsheet.preview': (env, actor, input) => previewGeneric(env, actor, input),
   'spreadsheet.apply': (env, actor, input) => applyGeneric(env, actor, input),
   'spreadsheet.job': (env, actor, input) => genericAction(env, actor, input),

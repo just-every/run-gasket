@@ -2,6 +2,8 @@
 
 Gasket reads MaintainX's own CSV exports: assets, parts, meter readings and completed work orders. You see a dry run of everything before anything is written, and you can undo a move-in until Gasket records build on it.
 
+Coming from Fiix? Export equipment from the Fiix asset list and upload the CSV under **More → Move in → Move in from Fiix**. [Fiix asset import instructions](../IMPORT.md#fiix-asset-register)
+
 ## 1. Export from MaintainX
 
 In MaintainX, open **Reporting → Export Data** and export as **CSV (Excel)** with all columns:

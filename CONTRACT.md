@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 58 | 37 | 135 |
-| All | 54 | 60 | 37 | 151 |
+| Target and push further | 40 | 59 | 36 | 135 |
+| All | 54 | 61 | 36 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1990,7 +1990,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `MIG-001` | Reviewed, reversible and attributable move-in | target | partial | `src/gasket/movein/maintainx.ts`; `src/gasket/movein/maintainx-work.ts`; `src/gasket/movein/target.ts`; `tests/gasket/flows.mjs` | Reviewed, journaled and idempotent MaintainX register/completed-history import, parent placement and dependency-blocked undo exist; complete provider/entity/file mapping, resumable complete-history extraction and full attribution coverage remain missing. |
 | `MIG-002` | MaintainX complete maintenance migration | target | partial | `src/gasket/movein/maintainx.ts`; `src/gasket/movein/maintainx-work.ts`; `tests/gasket/flows.mjs` | Assets, parts, meter readings and completed work orders (as asset history across date ranges, with MaintainX ID, type, completion, people as text, categories, recurrence and parts/labor/other cost) import through the reviewed move-in; open work, procedure results and PDF details, attachments, PM/procedure/user mappings, phone-only users (ADMIN-014), custom fields (ASSET-009, PLAN-001), vendors, requests, POs, part transactions and time entries are missing. |
 | `MIG-003` | UpKeep complete maintenance migration | target | missing |  | No UpKeep importer, history/file extractor, PM mapping or cutover reconciliation. |
-| `MIG-004` | Fiix complete maintenance migration | target | missing |  | No Fiix report/database/file importer, schema mapping or historical reconciliation. |
+| `MIG-004` | Fiix complete maintenance migration | target | partial | `src/gasket/movein/fiix-assets.ts`; `tests/gasket/fiix-import.mjs` | The reviewed asset-list CSV imports equipment identity and location with row-level rejections, replay and undo. Hierarchy, other records, files and historical reconciliation remain open. |
 | `MIG-005` | Limble complete maintenance migration | target | missing |  | No Limble entity/task importer, original-file/meter extraction or audit mapping. |
 | `MIG-006` | Tractian complete maintenance migration | target | missing |  | No Tractian export/API migration adapter, source manifest or full-history reconciliation. |
 | `MIG-007` | Open-work CSV and Excel migration | target | done | `tests/gasket/generic-migration.mjs` — "genericMigrationJourney": 2,000 open and historical rows through CSV, XLS and XLSX preview; leading-zero identifiers, mixed dates, custom values, explicit asset, user and team mappings, corrected preview errors, bounded apply and durable resume, every accepted native row, replay, unchanged stock and no historical notices; template and import authority refusals; migration screens at 1440 and 390. `tests/gasket/flows.mjs` — "2,000-row spreadsheet migration and source reconciliation", required in the inventory shard with small-fixture refusal. |  |

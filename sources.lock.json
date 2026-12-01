@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "872f392536d1af284f99d84aa6ba49c79605626fe6aa67ce1fe0ba64ba36fb0f",
+      "sha256": "5f29b68f521db51f16799ae6adcdcd22937ed6e215651e40d4d3409c0037fc4e",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "41dfda66522c3c2ca521e74fd95c40a2aa21bb7fcad4e9ea14fad59bb5d1e816",
+      "sha256": "9be1ce03f2ee993814db4ede7187fa52ac840743e6890a7c7b3d417636b882f9",
       "executable": false
     },
     "DEMO.md": {
@@ -232,7 +232,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "66591ebf19b6197fd706cc964c3a5892cf3983b30f370658801e8ec5a41ce47c",
+      "sha256": "7824198f9d987ebd697d75fc57810195827c5e927c108e6a42a9b0a53f021fe2",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -272,7 +272,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "455c0fc144932b63b518cbc41d1531b8af81cf5a9bd62094911d38ade96db94e",
+      "sha256": "bfc287971e26dfc86b2bb5dd21cabe833d564144832303b1807bde56cdf4aa5d",
       "executable": false
     },
     "docs/parts-and-assets.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "IMPORT.md": {
-      "sha256": "13759e8df26fa8da0822b65fb0ec80fed2950097cff98b83d3a783ef5c475b33",
+      "sha256": "fc6abffb1b1e14ed06b091c63238e7e95cc973b3114a9b397eede775c7af1dff",
       "executable": false
     },
     "LICENSE": {
@@ -1432,7 +1432,7 @@
       "executable": false
     },
     "src/gasket/actions.ts": {
-      "sha256": "ce28b62d5c9ccae16897b57d4159a136b2b10bc511eb1394605760cb36a629fb",
+      "sha256": "680ac3f7ead8de02fd658830d96a7722d5906e35b2acf659fa97dbe32f425896",
       "executable": false
     },
     "src/gasket/actor.ts": {
@@ -1676,7 +1676,7 @@
       "executable": false
     },
     "src/gasket/doors.ts": {
-      "sha256": "534a55cfbaeb81a6f3230d0780c34321072eaeb6af6d7e05e0c1a8e06db47d62",
+      "sha256": "ca7b3097c3c3790b42774cbdabd29c32e65ca76498eaa002eaa453c343433727",
       "executable": false
     },
     "src/gasket/exceptions.ts": {
@@ -1700,7 +1700,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "953fc6b9fd6c6bba02af62881d40967fa759f287b1326662bcc488df6f9800d9",
+      "sha256": "6ae21bf24e7f0e1ea61c6e4cfe2e7d91bfec63381ad9731d54ede47c8bba618d",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -1777,6 +1777,10 @@
     },
     "src/gasket/movein/custom-target.ts": {
       "sha256": "bdf4cb8eab24d5464f1ed5d5eaa45d7b3c44e804fcdd8ac8390cc4da83efebf6",
+      "executable": false
+    },
+    "src/gasket/movein/fiix-assets.ts": {
+      "sha256": "f145c0849e263129636c519211185a655861e8c5445214f843ca0a6d9b1dfabb",
       "executable": false
     },
     "src/gasket/movein/generic-extra-native.ts": {
@@ -2243,6 +2247,10 @@
       "sha256": "3881b4f5ca5aac039aa6b43b3128c10cfe2fd3766f303808873b3c658b644bc3",
       "executable": false
     },
+    "src/gasket/ui/fiix-movein.ts": {
+      "sha256": "c09f9ff347b09ddf01faefde7388ae21cc991105d2ec5f7798807485c82b4d50",
+      "executable": false
+    },
     "src/gasket/ui/generic-movein.ts": {
       "sha256": "bd500550f69a86bd97ea1a00cee38655d9cdb3a2c5e7ca1e9afffe06b60d1d9c",
       "executable": false
@@ -2280,7 +2288,7 @@
       "executable": false
     },
     "src/gasket/ui/movein.ts": {
-      "sha256": "c6f056af74b6c9ad493cd2474ac0f6ded45cf7928087c0b3415d81a19c125ab2",
+      "sha256": "faa0648e641c2fb5192e6a850a6eb67257e1406fe6a95015e164bf0af8f200be",
       "executable": false
     },
     "src/gasket/ui/nested.ts": {
@@ -2420,7 +2428,7 @@
       "executable": false
     },
     "src/gasket/views.ts": {
-      "sha256": "610717bb3243a81554fabffed7a86fe051b7eb3c4397baedaf21c60ebae20140",
+      "sha256": "e6c7616a531062d4422b1aa21e458efb94906c209d4110441ce65d8b255076e5",
       "executable": false
     },
     "src/gasket/webhook-signing.ts": {
@@ -4855,12 +4863,20 @@
       "sha256": "59b69689c656e0ab9608c474851746583ab0863bc8d6820f6195cbf4d0c3e085",
       "executable": false
     },
+    "tests/gasket/fiix-import.mjs": {
+      "sha256": "88fd3b09409578937948ceec9a878fc548476ede0b33ceface64357e0e9e157d",
+      "executable": false
+    },
     "tests/gasket/fixtures.mjs": {
       "sha256": "93ea13d471daaa83345e9c4708b70cece072db1aca691f6ba05e6e307b64e9d8",
       "executable": false
     },
+    "tests/gasket/fixtures/fiix-assets.csv": {
+      "sha256": "b79dde3f087aa328645dfd2fb94aeb1cce9a3d13ec5fc98ac43521f31eb983e7",
+      "executable": false
+    },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "0123fdfdc141e34ac54cf3235a758b378429f9416e800a5379ed95ae25973b3c",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {

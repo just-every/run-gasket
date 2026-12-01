@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1748,7 +1748,7 @@ Core · target · **missing**
 
 #### MIG-004 — Fiix complete maintenance migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Move in Fiix page CSV and report CSV/XLSX for users/sites, businesses, assets, parts, task groups, scheduled maintenance, work, meter readings and asset events. Where available, the Enterprise database/SQL ZIP export with uploaded files supplies complete relational history and binaries; authorized API/supported extraction fills permitted source gaps. Map source v5/v6 schemas, codes and custom fields explicitly and keep migrated schedules inactive until approved.
 
@@ -1756,8 +1756,8 @@ Core · target · **missing**
 1. Import a Fiix CSV/report set and an available database/file ZIP through reviewed move-in, including failures, completed tasks and meter timestamps.
 2. Reconcile identities, work steps, PM recurrence, hours, costs and attachment digests; list missing source entitlements and prevent incomplete cutover.
 
-**Evidence.** None.
-**Gap.** No Fiix report/database/file importer, schema mapping or historical reconciliation.
+**Evidence.** `src/gasket/movein/fiix-assets.ts`; `tests/gasket/fiix-import.mjs`
+**Gap.** The reviewed asset-list CSV imports equipment identity and location with row-level rejections, replay and undo. Hierarchy, other records, files and historical reconciliation remain open.
 
 #### MIG-005 — Limble complete maintenance migration
 

@@ -44,6 +44,12 @@ The journal lists every move-in. **Undo** removes everything that move-in create
 
 Asset hierarchy, teams, vendors, depreciation, attachments, custom fields, procedures, PM schedules, open work orders, procedure answers, time entries and IoT meter summaries. Write checklists and schedules in Gasket, count the shelves after moving in, and keep MaintainX read-only until a lead has run one full preventive cycle in Gasket.
 
+## Fiix asset register
+
+In Fiix v5, open **Assets → Equipment**, select the equipment you want, and choose **Export**. Upload the downloaded CSV as-is under **More → Move in → Move in from Fiix** in Gasket. Enter a default location if the export has blank locations, preview the rows, and choose **Apply accepted rows**. The Fiix journal lets an owner or maintenance lead continue a large import or undo an unchanged one. A repeat of the same reviewed file adds no assets. [Fiix export instructions](https://helpdesk.fiixsoftware.com/hc/en-us/articles/5499960764052-Export-and-save-backup-data) · [Fiix CSV example](https://helpdesk.fiixsoftware.com/hc/en-us/articles/212108466-Updating-asset-data)
+
+`Code` becomes the Gasket tag and `Name` becomes the asset name. Gasket also accepts `Asset Code` and `Asset Name`. It carries `Location`, category and serial number when present. Description, make, model, source status and purchasing dates are kept as notes, with the date text preserved as shown by Fiix. Duplicate codes, conflicting tags and incomplete required fields appear in the preview. The original file stays in the private journal. Work, schedules, stock, attachments and asset hierarchy require separate migration. [Fiix equipment fields](https://helpdesk.fiixsoftware.com/hc/en-us/articles/45300093390356-Equipment-details-and-fillable-fields-summary)
+
 ## Generic spreadsheets
 
 **Move in → Import a spreadsheet** publishes CSV, XLS and XLSX templates for assets, parts, locations, preventive schedules and open or completed work. Choose the record type for a single-sheet file. Multi-sheet workbooks use the sheet names `assets`, `parts`, `locations`, `pms` and `work`. Import register records before PMs that reference them; PMs use existing checklists. Source IDs are stable text identifiers. A duplicate ID is rejected rather than merged into a second native record.

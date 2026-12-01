@@ -71,6 +71,7 @@ import { boardPage } from './ui/board'
 import { h } from './ui/html'
 import { page } from './ui/shell'
 import { moveInPage, previewPage } from './ui/movein'
+import { fiixPage, fiixPreviewPage } from './ui/fiix-movein'
 import { genericPreviewPage, reconciliationPage } from './ui/generic-movein'
 import { HEADERS, type SheetKind } from './movein/generic-mapping'
 import { spreadsheetTemplate } from './movein/spreadsheet'
@@ -250,6 +251,7 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     const previews: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
       '/app/parts/catalog-preview': { name: 'catalog.review', run: (bindings,member,input) => catalogPreviewPage(bindings,member,input,url) },
       '/app/move-in/preview': { name: 'movein.review', run: (bindings,member,input) => previewPage(bindings,member,input,url) },
+      '/app/move-in/fiix/preview': { name: 'fiix.review', run: (bindings,member,input) => fiixPreviewPage(bindings,member,input,url) },
       '/app/move-in/spreadsheet-preview': { name: 'spreadsheet.review', run: (bindings,member,input) => genericPreviewPage(bindings,member,input,url) },
     }
     const preview = Object.hasOwn(previews, path) ? previews[path] : undefined
@@ -324,6 +326,7 @@ const pages: Record<string, Page> = {
   languageCatalog:async(env,actor)=>new Response(JSON.stringify(await intakeCompleteness(env,actor),null,2),{headers:{'content-type':['application','json'].join('/'),'cache-control':'private, no-store','content-disposition':'attachment; filename=intake-catalog-completeness.json','x-content-type-options':'nosniff'}}),
   privateManualLink: privateManualLinkPage,
   privateManualFile: (env, actor, url, id) => downloadPrivateManual(env, actor, id, url),
+  fiixMoveIn: fiixPage,
   spreadsheetReconciliation: reconciliationPage,
   spreadsheetTemplate: guarded(actor=>can(actor,'import.run'),async(_env,_actor,_url,id)=>{
     const [kind,format]=id.split('.') as [SheetKind,'csv'|'xls'|'xlsx']
