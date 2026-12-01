@@ -23,7 +23,7 @@ try {
   const css = await h.raw('/installation-theme.css')
   assert.equal(css.status, 200)
   assert.match(css.headers.get('content-type'), /^text\/css/)
-  assert.ok((await css.text()).includes(`--rer-accent: ${profile.primaryColor.toLowerCase()}`))
+  assert.ok((await css.text()).toLowerCase().includes(`--rer-accent: ${profile.primaryColor.toLowerCase()}`))
 
   const { id: field } = await api('customfield.save', office.field)
   const register = await (await app('/app/assets')).text()
