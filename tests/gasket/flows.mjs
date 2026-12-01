@@ -9,6 +9,7 @@ import { genericMigrationJourney } from './generic-migration.mjs'
 import { apiJourney } from './api.mjs'
 import { safetyJourney } from './safety.mjs'
 import { qualificationPlanningJourney, calendarPlanningJourney } from './planning.mjs'
+import { repairPlanJourney } from './repair-plans.mjs'
 import { ruleSourcesJourney } from './rule-sources.mjs'
 import { rulesJourney } from './rules.mjs'
 import { customFieldsJourney } from './custom-fields.mjs'
@@ -60,7 +61,7 @@ const independent = new Map([
   [privateFileLinksJourney, 'automation'],
   [requiredMigrationJourney,'inventory-1'],
   [safetyJourney,'inventory-3'],
-  [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
+  [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'], [repairPlanJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
@@ -110,6 +111,7 @@ try {
   await check('Isolation evidence and portable compliance pack',safetyJourney)
   await check('Qualification expiry and resource booking constraints',qualificationPlanningJourney)
   await check('Calendar capacity, absence and PM due preservation',calendarPlanningJourney)
+  await check('AGENT-002 Fault-to-repair plan and stale approval',repairPlanJourney)
   await check('Custom fields through the register and import doors', customFieldsJourney)
   await check('Site rules through authoring and execution doors', rulesJourney)
   await check('Maintenance rule sources and bounded actions', ruleSourcesJourney)

@@ -3,16 +3,54 @@ import { intervalEvidenceCard } from './interval-evidence'
 import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
 import { all } from '../core'
-import { showDate, showInstant } from '../dates'
-import { proposalList } from '../proposals'
-import { card, field, form, h, hidden, tag } from './html'
+import { showDate, showInstant, showLocal } from '../dates'
+import { proposalList, repairPlanOptions, type RepairPlan } from '../proposals'
+import { stepSummary } from '../steps'
+import { area, card, field, form, h, hidden, select, table, tag } from './html'
 import { page } from './shell'
 
-const KIND: Record<string, string> = { merge: 'Duplicate part merge', interval: 'PM interval change', reassign: 'Reassignment', schedule: 'Preventive schedule', corrective: 'Corrective work order', count: 'Parts count' }
+const KIND: Record<string, string> = { merge: 'Duplicate part merge', interval: 'PM interval change', reassign: 'Reassignment', schedule: 'Preventive schedule', corrective: 'Corrective work order', count: 'Parts count', repair: 'Repair plan' }
 const LABELS: Record<string, string> = { source: 'Duplicate part', canonical: 'Keep as canonical part', reason: 'Merge reason', outcome: 'Outcome comparison', schedule: 'Schedule', from: 'Evidence from', to: 'Evidence through', peers: 'Peer assets', rollbackPlan: 'Rollback plan', rollbackOf: 'Original approval', workOrder: 'Work order', asset: 'Asset', checklist: 'Checklist', title: 'Title', everyDays: 'Every (days)', meter: 'Meter', everyUnits: 'Every (units)', firstDue: 'First due', firstDueMeter: 'First due at', assignee: 'Maintainer', description: 'Details', due: 'Due', part: 'Part', counted: 'Counted', note: 'Note' }
 
+function repairEvidence(id: string, plan: RepairPlan, approved: boolean, actor: Actor) {
+  const { fault, asset, procedure, bom, slot, parts, purchaseDraft } = plan
+  const window = (span: { starts: string; ends: string }) => `${showLocal(span.starts)} to ${showLocal(span.ends)}`
+  return h`<dl class="gk-pairs">
+    <div><dt>Recorded fault</dt><dd><a href="/app/work/${fault.workOrder}">WO-${fault.workNumber}</a> · ${fault.text}${fault.failureMode ? h` · ${fault.failureMode}` : ''}</dd></div>
+    <div><dt>Asset and bill of materials</dt><dd><a href="/app/assets/${asset.id}">${asset.tag} · ${asset.name}</a> · Revision ${bom.revision}</dd></div>
+    <div><dt>Production window</dt><dd>${window(slot.window)} (${slot.zone})</dd></div>
+    <div><dt>Proposed repair slot</dt><dd>${window(slot)} · ${slot.duration} minutes</dd></div>
+    <div><dt>Technician</dt><dd>${slot.technician.name} · ${slot.technician.qualifications.map(q => `${q.qualification} through ${showDate(q.expires)}`).join(', ')}</dd></div>
+    <div><dt>Tools</dt><dd>${slot.tools.map(tool => h`<div>${tool.name} (${tool.identifier}) · calibrated through ${showDate(tool.calibrationDue)}</div>`)}</dd></div>
+    </dl>
+    <details><summary>Procedure · ${procedure.name}, revision ${procedure.revision}</summary>
+      <p><a href="/app/checklists/${procedure.id}">Open procedure revisions</a></p>
+      <ol>${procedure.steps.map(step => h`<li>${step.text}<span class="gk-sub">${stepSummary(step, procedure.steps)}</span></li>`)}</ol>
+    </details>
+    ${table(['BOM part', 'Selected part', 'Needed', 'Available', 'Shortfall'], parts.map(line => [
+      `${line.requested.number} · ${line.requested.name}`, h`<a href="/app/parts/${line.chosen.canonicalId}">${line.chosen.number}</a>`,
+      `${line.quantity} ${line.chosen.unit}`, line.available, line.shortage,
+    ]), 'Repair parts', { wrap: [0, 1] })}
+    ${purchaseDraft ? h`<h3>Purchase request draft</h3><p>${purchaseDraft.reason}</p>
+      <ul>${purchaseDraft.lines.map(line => h`<li>${line.description} · ${line.quantity} ${line.unit}</li>`)}</ul>
+      ${approved && can(actor, 'proposal.decide') ? h`<p><a href="/app/purchasing?repairPlan=${id}#request-purchase">Open draft in Purchasing</a></p>` : ''}` : ''}
+    <p class="gk-sub">Approval records the plan. Confirm parts and book resources through Planning before the repair.</p>`
+}
+
+async function repairForm(env: Bindings, actor: Actor) {
+  if (!can(actor, 'proposal.prepare')) return ''
+  const { findings, procedures } = await repairPlanOptions(env, actor)
+  if (!findings.length || !procedures.length) return card('Draft a repair plan', h`<p>Record an asset finding and publish a repair checklist to draft a plan.</p>`)
+  return card('Draft a repair plan', form('proposal.prepare', '/app/proposals', h`${hidden('kind', 'repair')}
+    ${select('Recorded fault', 'finding', findings.map(item => ({ value: item.id, label: item.label })), '', { blank: 'Choose a finding' })}
+    ${select('Repair procedure', 'checklist', procedures.map(item => ({ value: item.id, label: item.label })), '', { blank: 'Choose a checklist' })}
+    ${field('Required qualification', 'qualification', { attrs: 'maxlength="80"', hint: 'Use the name recorded in Resource settings.' })}
+    <div class="gk-grid">${field('Window starts', 'starts', { type: 'datetime-local' })}${field('Window ends', 'ends', { type: 'datetime-local' })}${field('Repair duration (minutes)', 'durationMinutes', { type: 'number', attrs: 'min="1" max="1439"' })}</div>
+    ${area('Reason for the plan', 'reasoning')}`, 'Draft repair plan', { secondary: true }))
+}
+
 export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
-  const rows = await proposalList(env, actor)
+  const [rows, draft] = await Promise.all([proposalList(env, actor), repairForm(env, actor)])
   // Show the records a proposal names by their business names; the ids stay in Details.
   const [registerNames, workNames, scheduleNames] = await Promise.all([
     all(env, `SELECT id, tag || ' ' || name AS label FROM gk_assets UNION ALL SELECT id, number || ' ' || name FROM gk_parts
@@ -28,7 +66,7 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
   const result = (row: any) => row.kind === 'merge' && row.status === 'approved' ? h`<p><a href="/app/parts/${row.result_id}">Open the canonical part</a></p>` : row.kind === 'reassign' && row.status === 'approved' ? h`<p><a href="/app/work/${row.result_id}">Open the reassigned work order</a></p>` : !['approved', 'applied'].includes(row.status) || !row.result_id ? '' : row.kind === 'corrective' ? h`<p><a href="/app/work/${row.result_id}">Open the work order it raised</a></p>`
     : ['schedule', 'interval'].includes(row.kind) ? h`<p><a href="/app/schedules">${row.kind === 'interval' ? 'See the revised schedule' : 'See the schedule it created'}</a></p>` : h`<p><a href="/app/parts/${row.payload.part}">See the part's count</a></p>`
   const items = rows.map(row => card(KIND[row.kind], h`<p>${row.reasoning}</p>
-    <p class="gk-eyebrow">What it will change</p><dl class="gk-pairs">${Object.entries(row.payload as Record<string, string>).map(([key, value]) => h`<div><dt>${LABELS[key] ?? key}</dt><dd>${show(key, value)}</dd></div>`)}</dl>
+    ${row.kind === 'repair' ? repairEvidence(row.id, row.basis, row.status === 'approved', actor) : h`<p class="gk-eyebrow">What it will change</p><dl class="gk-pairs">${Object.entries(row.payload as Record<string, string>).map(([key, value]) => h`<div><dt>${LABELS[key] ?? key}</dt><dd>${show(key, value)}</dd></div>`)}</dl>`}
     ${row.kind === 'interval' ? intervalEvidenceCard(row, actor) : ''}
     ${row.kind === 'count' && row.basis.quantityDelta !== undefined ? h`<p class="gk-eyebrow">Retained count impact</p>
       <p><a href="/api/gasket/parts/${row.basis.part}/insights">${row.basis.number}: read stock evidence</a></p>
@@ -42,10 +80,11 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
       <details><summary>Source stock movements (${row.basis.movements.length})</summary>${row.basis.movements.map((move: any) => h`<p>${move.kind}: ${move.quantity}, USD ${(move.valueCents / 100).toFixed(2)} · ${showInstant(move.at, actor.zone)} · <a href="/app/parts/${move.part}">Open retained source history</a></p>`)}</details>` : ''}
     <p class="gk-sub">Prepared by ${row.prepared_by_name} · ${showInstant(row.prepared_at, actor.zone)}${row.decided_by_name ? ` · ${row.status === 'approved' ? 'approved' : 'rejected'} by ${row.decided_by_name} ${showInstant(row.decided_at, actor.zone)}` : ''}${row.status === 'applied' ? ' · Applied by company policy; no human approval recorded' : ''}${row.decision_note ? ` · ${row.decision_note}` : ''}</p>
     ${decider && row.status === 'pending' && row.prepared_by !== actor.id ? h`<div class="gk-split">
-      ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'approve')}${hidden('hash', row.payload_hash)}`, 'Approve and run', { secondary: row !== first })}
+      ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'approve')}${hidden('hash', row.payload_hash)}`, row.kind === 'repair' ? 'Approve plan' : 'Approve and run', { secondary: row !== first })}
       ${form('proposal.decide', '/app/proposals', h`${hidden('proposal', row.id)}${hidden('decision', 'reject')}${field('Reason to reject', 'note')}`, 'Reject', { secondary: true })}</div>` : ''}
     ${result(row)}`,
   { extra: tag(row.status === 'pending' ? 'Pending' : row.status === 'approved' ? 'Approved' : row.status === 'applied' ? 'Applied' : 'Rejected') }))
   return page(env, 'Proposals', actor, h`<h1>Proposals</h1><p class="gk-lede">Company policy may allow an authorized corrective proposal to run. Held proposals need a different maintenance lead or owner to approve or reject the exact proposal. Changed source records refuse application.</p>
+    ${draft}
     ${rows.length ? items : h`<div class="gk-empty"><h2>No proposals yet</h2><p>An agent with its own access prepares proposals through Gasket's API.</p></div>`}`, { url })
 }

@@ -4,6 +4,7 @@ import { can, type Actor } from '../actor'
 import { assetList } from '../assets'
 import { workList } from '../work'
 import { purchasing, requisitionDetail } from '../requisitions'
+import { repairPurchaseDraft } from '../proposals'
 import { ITEM_KINDS, supplierDetail, TAX } from '../suppliers'
 import { usd } from '../bad-actors'
 import { showInstant } from '../dates'
@@ -22,18 +23,30 @@ function supplierForm(supplier: any = null) {
 
 export async function purchasingPage(env: Bindings, actor: Actor, url: URL) {
   const data = await purchasing(env), manage = can(actor, 'site.manage')
-  const [assets, work] = await Promise.all([assetList(env, actor), workList(env, actor, new URL('https://local/app'))])
+  const plan = url.searchParams.get('repairPlan')
+  const [assets, work, draft] = await Promise.all([
+    assetList(env, actor), workList(env, actor, new URL('https://local/app')),
+    plan ? repairPurchaseDraft(env, actor, plan) : null,
+  ])
   const queue = card('Buyer queue', data.requests.length ? table(['Request', 'Supplier', 'For', 'Cost center', 'Purchaser', 'Approval'], data.requests.map(row => [
     h`<a href="/app/requisitions/${row.id}">REQ-${row.number}</a><span class="gk-sub">${row.requester}</span>`, h`${row.supplier_name}${!row.supplier_active ? h`<span class="gk-sub">Supplier inactive</span>` : ''}`,
     h`${row.work_order_id ? h`<a href="/app/work/${row.work_order_id}">${woNumber(row.work_number)}</a>` : ''}${row.asset_tag ? h`<span class="gk-sub"><a href="/app/assets/${row.asset_id}">${row.asset_tag}</a> ${row.asset_name}</span>` : ''}`,
     row.cost_center, row.purchaser, tag('Pending approval')]), 'Buyer queue', { wrap: [0, 1, 2, 4] }) : h`<p class="gk-muted">No requisitions yet.</p>`, { id: 'buyer-queue' })
   const suppliers = card('Suppliers', data.suppliers.length ? table(['Supplier', 'Contact', 'Lead time', 'Status'], data.suppliers.map(row => [h`<a href="/app/suppliers/${row.id}">${row.name}</a>`, h`${row.contact}<span class="gk-sub">${row.email}</span>`, `${row.lead_days} days`, tag(row.active ? 'Active' : 'Inactive')]), 'Suppliers', { wrap: [0, 1] }) : h`<p class="gk-muted">No suppliers yet.</p>`)
   const ready = data.suppliers.some(row => row.active) && data.costCenters.some(row => row.active) && data.purchasers.length
+  const workOptions = work.map(row => ({ value: row.id, label: `${woNumber(row.number)} · ${row.title}` }))
+  if (draft && !workOptions.some(option => option.value === draft.workOrder)) {
+    workOptions.unshift({ value: draft.workOrder, label: 'Work linked to the repair plan' })
+  }
+  const lineCount = Math.max(4, draft?.lines.length ?? 0)
   const request = can(actor, 'work.do') ? card('Request a purchase', ready ? form('requisition.request', '/app/requisitions/{id}', h`
     ${select('Supplier', 'supplier', options(data.suppliers.filter(row => row.active)))}${select('Purchaser', 'purchaser', options(data.purchasers))}${select('Cost center', 'costCenter', data.costCenters.filter(row => row.active).map(row => ({ value: row.id, label: `${row.code} · ${row.name}` })))}
-    ${select('Asset', 'asset', assets.filter(row => row.status !== 'retired').map(row => ({ value: row.id, label: `${row.tag} · ${row.name}` })), '', { required: false, blank: 'No asset' })}${select('Work order', 'workOrder', work.map(row => ({ value: row.id, label: `${woNumber(row.number)} · ${row.title}` })), '', { required: false, blank: 'No work order' })}
-    ${area('Why is this needed?', 'reason')}<p class="gk-hint">Add up to four lines here. Quantities allow three decimal places. Requesting does not place an order or authorize spend.</p>
-    ${[0, 1, 2, 3].map(index => h`<fieldset><legend>Line ${index + 1}</legend>${select('Kind', 'kind', kinds)}${field('Description', 'description', { required: index === 0 })}<div class="gk-grid">${field('Quantity', 'quantity', { required: index === 0, attrs: 'inputmode="decimal"' })}${field('Unit', 'unit', { required: index === 0, hint: 'each, hour, job…' })}</div></fieldset>`)}`, 'Submit requisition') : h`<p>The owner needs to add an active supplier and cost center before you can request a purchase.</p>`, { id: 'request-purchase' }) : ''
+    ${select('Asset', 'asset', assets.filter(row => row.status !== 'retired').map(row => ({ value: row.id, label: `${row.tag} · ${row.name}` })), draft?.asset ?? '', { required: false, blank: 'No asset' })}${select('Work order', 'workOrder', workOptions, draft?.workOrder ?? '', { required: false, blank: 'No work order' })}
+    ${area('Why is this needed?', 'reason', { value: draft?.reason })}<p class="gk-hint">Quantities allow three decimal places. Requesting does not place an order or authorize spend.</p>
+    ${Array.from({ length: lineCount }, (_, index) => {
+      const line = draft?.lines[index], required = index === 0
+      return h`<fieldset><legend>Line ${index + 1}</legend>${select('Kind', 'kind', kinds, line ? 'part' : '')}${field('Description', 'description', { required, value: line?.description })}<div class="gk-grid">${field('Quantity', 'quantity', { required, attrs: 'inputmode="decimal"', value: line?.quantity })}${field('Unit', 'unit', { required, hint: 'each, hour, job…', value: line?.unit })}</div></fieldset>`
+    })}`, 'Submit requisition') : h`<p>The owner needs to add an active supplier and cost center before you can request a purchase.</p>`, { id: 'request-purchase' }) : ''
   const centers = card('Cost centers', h`${data.costCenters.length ? table(['Code', 'Name', 'Status'], data.costCenters.map(row => [row.code, row.name, row.active ? 'Active' : 'Inactive']), 'Cost centers', { wrap: [1] }) : h`<p>No cost centers yet.</p>`}${manage ? form('costcenter.save', '/app/purchasing', h`${field('Code', 'code')}${field('Name', 'name')}${checkbox('Active', 'active', true)}<p class="gk-hint">Use an existing code to update its name or active status. Earlier requests keep their link.</p>`, 'Save cost center', { secondary: true }) : ''}`)
   return page(env, 'Purchasing', actor, h`<div class="gk-head"><div><h1>Purchasing</h1><p><a href="/app/purchase-orders">Quotes and purchase orders</a></p><p class="gk-lede">Suppliers and maintenance needs awaiting purchasing approval.</p></div></div>${queue}<div class="gk-columns"><div class="gk-col-main">${suppliers}${manage ? card('Add a supplier', supplierForm()) : ''}${centers}</div><div class="gk-col-side">${request}</div></div>`, { url })
 }

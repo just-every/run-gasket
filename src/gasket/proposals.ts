@@ -6,9 +6,9 @@ import { approveMerge, mergeProposalBasis } from './part-merge'
 // sponsor, without inventing a human approval for autonomous or review dispositions.
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
-import { AUDIT_INSERT, all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
+import { AUDIT_INSERT, all, commit, GasketError, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { Input } from './input'
-import { countPart, partDetail } from './parts'
+import { countPart, partDetail, partList } from './parts'
 import { varianceValue } from './valuation'
 import { createSchedule, scheduleFields } from './schedules'
 import { assign, createCorrective } from './work'
@@ -18,14 +18,87 @@ import { isDate } from './dates'
 import { canonical } from '../modules/agent-door/policy/document'
 import { fromMilli, meterNumber, toMilli } from './quantity'
 import { assessOutcome, readOutcome } from './outcomes'
+import { bomOf } from './bom'
+import { repairSlot } from './planning'
+import type { ChecklistItem } from './steps'
 
-const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge'] as const
+const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge', 'repair'] as const
 type Kind = typeof KINDS[number]
-// Merge proposals are additive: existing outcome foreign keys keep their original parent.
-const proposalTable = (kind: Kind) => kind === 'merge' ? 'gk_merge_proposals' : 'gk_proposals'
+const proposalTable = (kind: Kind) => kind === 'merge' ? 'gk_merge_proposals' : kind === 'repair' ? 'gk_repair_proposals' : 'gk_proposals'
+
+const repairFields = ['finding', 'checklist', 'qualification', 'starts', 'ends', 'durationMinutes'] as const
+const repairFindings = `FROM gk_findings f JOIN gk_work_orders w ON w.id=f.work_order_id
+  JOIN gk_assets a ON a.id=f.asset_id AND a.retired_at IS NULL AND w.asset_id=a.id`
+
+export async function repairPlanOptions(env: Bindings, actor: Actor) {
+  requireCapability(actor, 'proposal.prepare')
+  const [findings, procedures] = await Promise.all([
+    all<{ id: string; label: string }>(env, `SELECT f.id,a.tag || ' · WO-' || w.number || ' · ' || substr(f.text,1,100) AS label
+      ${repairFindings} ORDER BY f.recorded_at DESC,f.id LIMIT 200`),
+    all<{ id: string; label: string }>(env, 'SELECT id,name AS label FROM gk_checklists ORDER BY name,id'),
+  ])
+  return { findings, procedures }
+}
+
+async function repairBasis(env: Bindings, actor: Actor, payload: Record<string, string>) {
+  const [fault, checklist, safety, stock] = await Promise.all([
+    one(env, `SELECT f.id,f.text,f.severity,f.recorded_at,f.follow_up_id,f.work_order_id,
+      code.label AS failure_mode,w.number AS work_number,a.id AS asset_id,a.tag,a.name,a.serial,a.model,a.revision AS asset_revision
+      ${repairFindings} LEFT JOIN gk_codes code ON code.id=f.failure_mode WHERE f.id=?`, payload.finding),
+    one<{ id: string; name: string; revisionId: string; revision: number; items_json: string }>(env, `SELECT c.id,c.name,r.id AS revisionId,r.number AS revision,r.items_json FROM gk_checklists c
+      JOIN gk_checklist_revisions r ON r.id=(SELECT id FROM gk_checklist_revisions WHERE checklist_id=c.id ORDER BY number DESC LIMIT 1)
+      WHERE c.id=?`, payload.checklist),
+    one<{ id: string; revision: number; qualification: string }>(env, 'SELECT id,revision,qualification FROM gk_safety_requirements WHERE checklist_id=? ORDER BY revision DESC LIMIT 1', payload.checklist),
+    partList(env, actor),
+  ])
+  insist(fault, 'fault_not_found', 404)
+  insist(checklist, 'checklist_not_found', 404)
+  const asset = { id: fault.asset_id, tag: fault.tag, name: fault.name, serial: fault.serial, model: fault.model, revision: fault.asset_revision }
+  const bom = await bomOf(env, asset, stock)
+  const compatible = bom?.lines.filter(line => line.fits) ?? []
+  insist(bom && compatible.length, 'repair_bom_required', 409)
+  insist(bom.tools.length, 'repair_bom_tools_required', 409)
+  const input = Input.of(payload), qualification = input.text('qualification', { max: 80 })
+  const qualifications = [...new Map([qualification, ...(safety ? [safety.qualification] : [])].map(name => [name.toLowerCase(), name])).values()]
+  const slot = await repairSlot(env, actor, input, bom.tools, qualifications)
+  insist(slot, 'repair_slot_unavailable', 409)
+  const balance = new Map<string, number>(stock.map(part => [part.id, Math.max(0, part.on_hand - part.reserved)]))
+  const moves = new Map<string, number>(stock.map(part => [part.id, part.seen]))
+  const available = (part: { canonicalId: string }) => balance.get(part.canonicalId) ?? 0
+  const parts = compatible.map(line => {
+    const quantity = toMilli(line.quantity)
+    const chosen = available(line.part) >= quantity ? line.part
+      : line.alternates.find(alternate => alternate.fits && available(alternate.part) >= quantity)?.part ?? line.part
+    const onHand = available(chosen), short = Math.max(0, quantity - onHand)
+    balance.set(chosen.canonicalId, Math.max(0, onHand - quantity))
+    return { requested: line.part, chosen, quantity: line.quantity, available: fromMilli(onHand), shortage: fromMilli(short), stockSequence: moves.get(chosen.canonicalId) ?? 0 }
+  })
+  const purchaseLines = parts.filter(line => line.shortage !== '0').map(line => ({
+    part: line.chosen.canonicalId, description: `${line.chosen.number} · ${line.chosen.name}`, quantity: line.shortage, unit: line.chosen.unit,
+  }))
+  const { items_json, ...procedure } = checklist
+  return {
+    fault: { id: fault.id, workOrder: fault.work_order_id, workNumber: fault.work_number, followUp: fault.follow_up_id, text: fault.text, severity: fault.severity, failureMode: fault.failure_mode, recordedAt: fault.recorded_at },
+    asset, procedure: { ...procedure, steps: JSON.parse(items_json) as ChecklistItem[], safety }, bom: { revision: bom.revision }, slot, parts,
+    purchaseDraft: purchaseLines.length ? { asset: asset.id, workOrder: fault.follow_up_id ?? fault.work_order_id,
+      reason: `Parts shortfall for repair of ${asset.tag}, based on finding on WO-${fault.work_number} and bill of materials revision ${bom.revision}.`, lines: purchaseLines } : null,
+  }
+}
+
+export type RepairPlan = Awaited<ReturnType<typeof repairBasis>>
+
+async function currentRepairBasis(env: Bindings, actor: Actor, payload: Record<string, string>) {
+  try {
+    return await repairBasis(env, actor, payload)
+  } catch (error) {
+    if (error instanceof GasketError && [404, 409].includes(error.status)) throw new GasketError('proposal_stale', 409)
+    throw error
+  }
+}
 
 /** The versions a proposal relies on: if any changes before approval, the proposal is stale. */
 async function basisOf(env: Bindings, kind: Kind, payload: Record<string, string>, actor: Actor) {
+  if (kind === 'repair') return repairBasis(env, actor, payload)
   if (kind === 'merge') return mergeProposalBasis(env, actor, Input.of(payload))
   if (kind === 'interval') return intervalBasis(env, actor, payload)
   if (kind === 'reassign') {
@@ -73,6 +146,7 @@ function payloadOf(kind: Kind, input: Input): Record<string, string> {
     interval: [['schedule', true], ['everyDays', false], ['everyUnits', false], ['from', true], ['to', true], ['peers', true], ['rollbackPlan', true], ['rollbackOf', false], ['outcome', false]],
     merge: [['source', true], ['canonical', true], ['reason', true]],
     reassign: [['workOrder', true], ['assignee', true], ['note', true]],
+    repair: repairFields.map(name => [name, true]),
   }
   const payload: Record<string, string> = {}
   for (const [name, required] of fields[kind]) {
@@ -91,9 +165,10 @@ export async function draftProposal(env: Bindings, actor: Actor, kind: Kind, rea
   if (kind === 'corrective') { insist(isDate(payload.due), 'invalid_due'); insist(await one(env, 'SELECT 1 FROM gk_assets WHERE id = ? AND retired_at IS NULL', payload.asset), 'asset_not_found', 404) }
   if (kind === 'count') toMilli(payload.counted, 'counted', { allowZero: true })
   const basis = await basisOf(env, kind, payload, actor)
-  const json = JSON.stringify(payload), hash = await sha256Hex(json), id = newId()
+  const json = JSON.stringify(payload), basisJson = JSON.stringify(basis), id = newId()
+  const hash = await sha256Hex(kind === 'repair' ? JSON.stringify([json, basisJson]) : json)
   return { id, kind, hash,
-    statement: stmt(env, `INSERT INTO ${proposalTable(kind)} (id, kind, payload_json, payload_hash, basis_json, reasoning, prepared_by, prepared_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, kind, json, hash, JSON.stringify(basis), reasoning, actor.id, now()),
+    statement: stmt(env, `INSERT INTO ${proposalTable(kind)} (id, kind, payload_json, payload_hash, basis_json, reasoning, prepared_by, prepared_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, kind, json, hash, basisJson, reasoning, actor.id, now()),
     audit: { actor: actor.id, action: 'proposal.prepare', subject: id, detail: { kind, hash } } }
 }
 
@@ -102,8 +177,12 @@ export async function prepare(env: Bindings, actor: Actor, input: Input) {
   const kind = input.text('kind', { max: 20 }) as Kind
   insist(KINDS.includes(kind), 'invalid_kind')
   const reasoning = input.text('reasoning', { max: 4000 })
-  const draft = await draftProposal(env, actor, kind, reasoning, input.json('payload') as Record<string, unknown>)
-  await commit(env, [draft.statement], draft.audit)
+  const revision = kind === 'repair' ? await auditRevision(env) : null
+  const payload = kind === 'repair' && input.has('finding')
+    ? Object.fromEntries(repairFields.map(name => [name, input.text(name)]))
+    : input.json('payload') as Record<string, unknown>
+  const draft = await draftProposal(env, actor, kind, reasoning, payload)
+  await commit(env, [...(revision === null ? [] : [auditFence(env, revision)]), draft.statement], draft.audit)
   return { id: draft.id, kind, hash: draft.hash }
 }
 
@@ -182,7 +261,7 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
   }
   insist(input.text('hash', { max: 64 }) === proposal.payload_hash, 'proposal_changed', 409)
   const payload = JSON.parse(proposal.payload_json) as Record<string, string>
-  const basis = await basisOf(env, proposal.kind, payload, actor)
+  const basis = proposal.kind === 'repair' ? await currentRepairBasis(env, actor, payload) : await basisOf(env, proposal.kind, payload, actor)
   // Pending pre-upgrade counts retain their original version-bound contract.
   const retainedBasis = JSON.parse(proposal.basis_json)
   const comparedBasis = proposal.kind === 'count' && !Object.hasOwn(retainedBasis, 'quantityDelta')
@@ -190,8 +269,8 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
   insist(JSON.stringify(comparedBasis) === proposal.basis_json, 'proposal_stale', 409)
   const command = Input.of(proposal.kind === 'count' ? { ...payload, seen: String((basis as { moves: number }).moves) } : payload)
   // The command and the decision commit in one batch: a second approver finds it decided.
-  const also = (resultId: string) => [
-    ...(['reassign', 'interval', 'merge'].includes(proposal.kind) || payload.outcome ? [auditFence(env, revision)] : []),
+  const also = (resultId: string | null) => [
+    ...(['reassign', 'interval', 'merge', 'repair'].includes(proposal.kind) || payload.outcome ? [auditFence(env, revision)] : []),
     ...(proposal.kind === 'corrective' ? correctiveFence(env, proposal) : []),
     guard(env, 'decision_authority_ended', `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?
       AND m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead' AND EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))))`, actor.id),
@@ -199,6 +278,11 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     stmt(env, `UPDATE ${table} SET status = 'approved', decided_by = ?, decided_at = ?, decision_note = ?, result_id = ? WHERE id = ?`, actor.id, now(), note, resultId, proposal.id),
     stmt(env, AUDIT_INSERT, now(), actor.id, actor.id, 'proposal.approve', proposal.id, JSON.stringify({ hash: proposal.payload_hash, result: resultId })),
   ]
+  if (proposal.kind === 'repair') {
+    insist(await sha256Hex(JSON.stringify([proposal.payload_json, proposal.basis_json])) === proposal.payload_hash, 'proposal_changed', 409)
+    await commit(env, also(null), [])
+    return { id: proposal.id, status: 'approved', result: null }
+  }
   const options = { proposal: proposal.id, also }
   const result = proposal.kind === 'merge' ? await approveMerge(env, actor, Input.of({ ...payload, fingerprint: (basis as { fingerprint: string }).fingerprint }), options)
     : proposal.kind === 'interval' ? await applyInterval(env, actor, payload, basis as Awaited<ReturnType<typeof intervalBasis>>, proposal.id, also(payload.schedule))
@@ -207,6 +291,15 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
     : proposal.kind === 'reassign' ? await assign(env, actor, command, options)
     : await countPart(env, actor, command, options)
   return { id: proposal.id, status: 'approved', result: result.id }
+}
+
+export async function repairPurchaseDraft(env: Bindings, actor: Actor, id: string) {
+  requireCapability(actor, 'proposal.decide')
+  const proposal = await one(env, "SELECT payload_json,basis_json FROM gk_repair_proposals WHERE id=? AND status='approved'", id)
+  insist(proposal, 'proposal_not_found', 404)
+  const plan = await currentRepairBasis(env, actor, JSON.parse(proposal.payload_json))
+  insist(JSON.stringify(plan) === proposal.basis_json, 'proposal_stale', 409)
+  return plan.purchaseDraft
 }
 
 /** Only corrective application is exposed here; money and maintenance standards keep their native doors. */
