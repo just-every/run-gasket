@@ -2,6 +2,8 @@
 
 Gasket's first move-in kit reads MaintainX's own CSV exports, by the column names MaintainX documents. It runs on Base's import kit: a dry run that writes nothing, apply bound to the reviewed dry run, a durable journal with the original files retained, re-applying that adds nothing, and an undo that removes exactly one move-in.
 
+For the Limble asset list, see [Move in from Limble](docs/move-in-limble.md).
+
 ## Export from MaintainX
 
 From **Reporting → Export Data**, export as **CSV (Excel)** with all columns:
@@ -57,9 +59,3 @@ Preview writes nothing. It shows accepted native values, rejected rows and retai
 - Locations require a named enabled authenticated portal. Public portals are refused. PMs use the ordinary calendar and crew validators and an explicit `Active` value of yes or no. Importing a schedule does not generate work. Historical consumption is retained as source text: it never issues stock, creates work, or sends a notification.
 
 Original spreadsheets remain in the import kit's private journal. The import, templates and reconciliation require current move-in permission at every door. No delivery provider is used.
-
-## Limble asset register
-
-In Limble, open **Manage Assets** for the location you want to move. Choose **Bulk Actions → Update → List of Assets** and download the current list. In Gasket, open **More → Move in → Move in from Limble** and upload the XLSX or CSV. Enter the original location as the default for rows with no location, then select **Preview Limble assets**. Review the rejected rows before you select **Apply Limble assets**. [Limble’s export instructions](https://help.limblecmms.com/en/articles/8537268-how-to-perform-a-bulk-update)
-
-The Limble asset ID becomes a `LIM-<id>` tag. Gasket imports the name, location, category, serial number and model. Make, parent ID, Up/Down and recognized purchase, installation and warranty dates stay in the notes. Other columns can fill same-named Gasket custom fields and remain in the original file. The import creates asset records. Work orders, schedules and stock need their own move-in. Re-importing an existing asset leaves it as it is. The Limble journal continues unfinished jobs and undoes imports whose assets are still unchanged.

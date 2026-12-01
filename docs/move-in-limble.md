@@ -1,0 +1,5 @@
+# Move in from Limble
+
+In Limble, open **Manage Assets** for the location you want to move. Choose **Bulk Actions → Update → List of Assets** and download the current list. In Gasket, sign in as an owner or maintenance lead, open **More → Move in from Limble**, and upload the XLSX or CSV. Enter the original location as the default for rows with no location. Select **Preview Limble assets**, review the rejected rows, and select **Apply Limble assets**. [Limble’s export instructions](https://help.limblecmms.com/en/articles/8537268-how-to-perform-a-bulk-update)
+
+The Limble asset ID becomes a `LIM-<id>` tag. Gasket imports the name, location, category, serial number and model. Make, parent ID, Up/Down and recognized purchase, installation and warranty dates stay in the notes. Other columns can fill same-named Gasket custom fields and remain in the original file. The import creates asset records. Work orders, schedules and stock need their own move-in. Re-importing an existing asset leaves it unchanged. Use the Limble journal to continue an unfinished job or undo an import whose assets are still unchanged.

@@ -20,6 +20,7 @@ import { outcomeJourney } from './outcomes.mjs'
 import { agentOutcomePolicyJourney } from './agent-outcome-policy.mjs'
 import { agentRunJourney } from './agent-runs.mjs'
 import { intervalJourney } from './intervals.mjs'
+import { limbleMoveInJourney } from './limble-movein.mjs'
 import { conditionalWorkspaceJourney } from './intervals-browser.mjs'
 import { partCatalogJourney } from './part-catalog.mjs'
 // Gasket's first-release clauses (ACCEPTANCE.md GAS-01 to GAS-13), each through
@@ -111,6 +112,7 @@ try {
   await check('Qualification expiry and resource booking constraints',qualificationPlanningJourney)
   await check('Calendar capacity, absence and PM due preservation',calendarPlanningJourney)
   await check('Custom fields through the register and import doors', customFieldsJourney)
+  await check('Limble asset move-in and company isolation', limbleMoveInJourney)
   await check('Site rules through authoring and execution doors', rulesJourney)
   await check('Maintenance rule sources and bounded actions', ruleSourcesJourney)
   await check('GAS-01 site and access', async () => {
