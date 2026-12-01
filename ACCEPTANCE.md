@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1427,7 +1427,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-MAIL-
 
 #### REPORT-007 — Custom dashboards and cross-site comparisons
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Analysts build saved charts/tables over documented measures, dimensions and custom fields, compare normalized sites/assets and drill to permissioned records. Global totals disclose sites and missing data; filters, formulas and report versions are exportable.
 
@@ -1435,8 +1435,8 @@ Core · target · **missing**
 1. Build a cost-per-operating-hour dashboard for two sites, save/share it and remove one site grant.
 2. Inspect recomputed permitted totals, a missing-hours warning and portable measure definitions.
 
-**Evidence.** None.
-**Gap.** No report builder, saved custom charts or site comparisons.
+**Evidence.** `tests/gasket/dashboards-browser.mjs` — dashboardsJourney saves and reopens a personal primary-site dashboard, reconciles PM and downtime charts to fixture work, follows both work-order drill-downs and verifies report access on save and reopen.
+**Gap.** Configurable measures, dimensions and custom fields, dashboard sharing, normalized cross-site comparisons, missing-hours coverage and portable filters, formulas and report versions remain open.
 
 #### REPORT-008 — Maintenance budgets and repair replacement planning
 

@@ -56,7 +56,9 @@ export async function dashboardsPage(env: Bindings, actor: Actor, url: URL, id: 
       ${card('Date range', h`${filters}${save}`)}${saved}
     </div>`}
     <div class="gk-columns gk-columns-even">${pm}${stops}</div>
-    ${card('Measure definitions', h`<dl class="gk-pairs">${MEASURES.map(row => h`
-      <div><dt>${row.name} · v${row.version}</dt><dd>${row.formula}</dd><dd>${row.eventTime}</dd><dd>${row.exclusions}</dd></div>`)}</dl>`)}
+    ${card('Measure definitions', h`<p class="gk-sub">Totals are recalculated from current records each time you open the dashboard.</p>
+    <dl class="gk-pairs">${MEASURES.map(row => h`
+      <div><dt>${row.name} · v${row.version}</dt><dd>${row.formula}
+        <span class="gk-sub">${row.eventTime}</span><span class="gk-sub">${row.exclusions}</span></dd></div>`)}</dl>`)}
   `, { url })
 }
