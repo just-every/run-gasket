@@ -120,6 +120,15 @@ Until first-run completion is stored durably, app routes send the signed-in owne
 to `/setup`; signed-out visitors sign in and return there. Once complete,
 `/setup` opens the app or settings.
 
+### Adapt the workspace and intake
+
+Set `APP_NAME` and `PRIMARY_COLOR` in your setup answers, or save the values
+in `src/branding.json` before first launch. On first sign-in, set the
+maintenance site name and time zone. Under **More**, use **Request portals**
+to set the intake heading and published label wording, **Custom fields** to
+extend the register, and **Notices** to set overdue escalation. For a worked
+configuration, follow the [Atlas Robotics example](examples/atlas-robotics/README.md).
+
 ### Hand off to a second person
 
 Sign in as owner and open **More → People and access** (`/app/access`).

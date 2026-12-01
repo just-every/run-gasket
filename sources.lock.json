@@ -188,7 +188,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "2937ab477dd0fb62f5ebf1c653c027983f7bb65247c1ad1867e30e825d73272d",
+      "sha256": "93e684f795efe9ed4e22a26408880b4404a4fb0fa0304ebd154f230dc2db9d77",
       "executable": false
     },
     "API.md": {
@@ -820,7 +820,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "ceb91929a311e02e549bbc8f5da421c25dea2fdd5365df1e8051cdde502e383b",
+      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
     },
     "openapi.json": {
@@ -1100,7 +1100,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "3351bc9f74d365a6baa74ba076dfcabaa95edff3718c455c2834410e4b6948c6",
+      "sha256": "1eacfc409b6179510d3dbbc56f38575261369645644935478628965d7f8c40d8",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -5132,7 +5132,7 @@
       "executable": false
     },
     "UPGRADING.md": {
-      "sha256": "e9e93256452e2650cbb2a9c9d6bc92962c24f5b30bd4ddcde323271f5827a21f",
+      "sha256": "639210f1733e3caa3550ef1059699293e1c1a1be0f1d37bfad42a448664e92d7",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

@@ -133,8 +133,9 @@ the server and exit. Stop before build or verification.
 owner-account deploy applies declared D1 migrations and checks health. Local
 validation does not establish provider acceptance or remote health.
 
-Read `ONBOARDING.md` before changing the edition-owned answer manifest, branding
-or installer adapter. Keep `rer-setup.json` as the single setup manifest and
+Read [Gasket's adaptation guide](RUN-LOCALLY.md#adapt-the-workspace-and-intake)
+for company settings and `ONBOARDING.md` for the shared installer lifecycle.
+Keep `rer-setup.json` as the single setup manifest and
 preserve the shared RER command path. The owner may change any source, core
 schema, UI, framework or infrastructure. Preserve owner requirements and
 applied migration history; choose any integration method and verify the result.

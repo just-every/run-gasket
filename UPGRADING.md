@@ -20,7 +20,7 @@ git log --oneline --decorate --tags -12
 git show v0.1.3:RELEASE.json
 git diff --name-status v0.1.2..v0.1.3
 git switch -c upgrade/v0.1.3
-git merge --no-commit v0.1.3
+git merge --no-ff --no-commit v0.1.3
 ```
 
 The commands illustrate 0.1.2 to 0.1.3. Substitute your current and target tags
