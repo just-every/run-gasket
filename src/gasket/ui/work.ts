@@ -13,7 +13,7 @@ import { one as nestedOne } from '../core'
 // evidence in the main column, downtime and findings beside them, one primary
 // action in the bottom bar.
 import type { Bindings } from '../../auth.server'
-import { can, type Actor } from '../actor'
+import { can, requireCapability, type Actor } from '../actor'
 import { codeList } from '../codes'
 import { daysBetween, localNow, showClock, showDate, showDay, showInstant, showLocal, showTime } from '../dates'
 import { partList } from '../parts'
@@ -155,7 +155,7 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const generate = assigner ? form('workorders.generate', '/app', '', 'Create due work orders', { secondary: true, layout: 'gk-inline' }) : ''
   const clock = localNow(actor.zone)
   const body = h`<div class="gk-work">
-    <header class="gk-work-head"><div class="gk-work-title"><h1>Work</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today)}</p></div><div class="gk-work-tools">${filters}${generate}</div>
+    <header class="gk-work-head"><div class="gk-work-title"><h1>Work</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today)}</p></div><div class="gk-work-tools">${filters}${generate}${can(actor, 'work.do') ? h`<a class="gk-button gk-secondary" href="/app/work/offline">Offline jobs</a>` : ''}</div>
       <p class="gk-site-clock"><strong class="gk-num">${showClock(clock.slice(11))}</strong><span>${showDay(actor.today)} · ${zoneName(actor.zone)}</span><span>${ZONE_LABELS[actor.zone] ?? actor.zone} site clock</span></p></header>
     <div class="gk-work-main">${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? 'Work orders' : TAB_LABEL[tab]}">${rows.length ? workTable(shown, actor.today, today.exception?.order.id ?? null) : empty}${more}${next}</section></div>
     ${exceptionPanel(actor, today.exception, today.own)}${log}</div>`
@@ -171,6 +171,7 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   const working = w.mine && can(actor, 'work.do') && ['open', 'in_progress', 'returned'].includes(w.status)
   // PLAN-002: collaborators record alongside the accountable assignee, who alone submits.
   const recording = (w.mine || w.collaborating) && can(actor, 'work.do') && ['open', 'in_progress', 'returned'].includes(w.status)
+  const downloadable = working && w.items.some(item => item.kind !== 'photo')
   const reviewing = can(actor, 'work.review') && w.status === 'submitted' && !w.mine
   const ids = h`${hidden('workOrder', w.id)}${hidden('version', w.version)}`
   const post = (action: string, fields: unknown, submit: string, options: { multipart?: boolean; secondary?: boolean; layout?: string } = {}) => form(action, back, h`${ids}${fields}`, submit, options)
@@ -208,7 +209,9 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   const checklist = !w.items.length ? '' : card(`${w.checklist_name}, revision ${w.checklist_revision}`, h`${recording
     ? h`<form method="post" action="/app/do/workorder.results" class="gk-form">${hidden('returnTo', back)}${ids}<ol class="gk-checklist">${w.items.map(stepRecord)}</ol>
       <div class="gk-actions"><button type="submit" class="gk-secondary">Save results</button></div></form>`
-    : table(['Item', 'Result', 'Reading or answer', 'Note', 'Signed off by'], w.items.map(item => [h`${item.text}${stepNote(item)}`, shown(item), item.result?.value ? (item.kind === 'number' ? amount(item.result.value, item.unit!) : item.result.value) : '', item.result?.note ?? '', item.result?.recorded_by ?? '']), 'Checklist results', { wrap: [0, 3] })}${exceptForm}`,
+    : table(['Item', 'Result', 'Reading or answer', 'Note', 'Signed off by'], w.items.map(item => [h`${item.text}${stepNote(item)}`, shown(item), item.result?.value ? (item.kind === 'number' ? amount(item.result.value, item.unit!) : item.result.value) : '', item.result?.note ?? '', item.result?.recorded_by ?? '']), 'Checklist results', { wrap: [0, 3] })}${exceptForm}
+    ${downloadable ? h`<div data-offline-download="${w.id}" hidden><div class="gk-actions"><button type="button" class="gk-secondary">Download checklist for offline use</button>
+      <a href="/app/work/offline?work=${w.id}" hidden>Open offline checklist</a></div><p role="status" class="gk-sub"></p></div>` : ''}`,
   { id: 'checklist', extra: h`<span class="gk-count">${done} of ${owed.length} complete</span>` })
 
   const meters = w.meters
@@ -314,5 +317,16 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
     ${can(actor, 'work.assign') ? h`<details class="gk-details"><summary>Download several work PDFs</summary><form method="get" action="/app/work-reports.zip" class="gk-form">${field('Work order numbers', 'numbers', { value: String(w.number), hint: 'Comma-separated numbers, up to 20. For example: 1, 2, 3.' })}<button type="submit" class="gk-secondary">Download PDFs as ZIP</button></form></details>` : ''}
     <div class="gk-columns"><div class="gk-col-main">${await safetyCard(env,actor,w,back)}${origin}${(w.mine || w.collaborating) && can(actor,'work.do') && w.checklist_revision_id ? await printPackCard(env,actor,{id:w.id,version:w.version,canIssue:recording}) : ''}${requestSourcesCard(w.requestSources)}${task}${missCard}${toolsCard}${checklist}${readings}${timeEntries}${w.bom ? bomCard(w.bom, actor.zone) : ''}${parts}${laborCard(w.labor, actor, { id: w.id, back, recording })}${evidence}${signatures}${workDocumentsCard(w, lead && w.asset_id && ['open', 'in_progress', 'returned'].includes(w.status) ? await all(env, 'SELECT id, title, current_revision FROM gk_documents WHERE asset_id = ? ORDER BY kind, title', w.asset_id) : null, back)}${commentsCard(w.comments, actor, { field: 'workOrder', id: w.id }, back, await mentionable(env, actor))}</div><div class="gk-col-side">${decisions}${crewCard(w, actor, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${chaseCard(w, actor, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${downtime}${lead && ['open', 'in_progress', 'returned', 'submitted'].includes(w.status) ? card('Priority', form('workorder.priority', back, h`${hidden('workOrder', w.id)}${select('Priority', 'priority', PRIORITIES.map(value => ({ value, label: PRIORITY_LABELS[value] })), w.priority)}${field('Reason', 'reason')}`, 'Change priority', { secondary: true }), { id: 'priority' }) : ''}${waitingCard}${fieldsCard}${costCard(w, actor, back)}${findings}${reviews}${assign}${control}
     ${details([['Work order id', w.id], ['Version', w.version], ['Schedule', w.schedule_title ?? '—'], ...(w.trigger ? [['Raised by reading', `${w.trigger.meter} ${w.trigger.value}${w.trigger.unit === 'condition' ? '' : ` ${w.trigger.unit}`}, taken ${showLocal(w.trigger.taken_on)}${w.trigger.provenance === 'feed' ? ` (feed: ${w.trigger.source})` : ''}`] as [string, unknown]] : []), ['Created', showInstant(w.created_at, actor.zone)]])}</div></div>`
-  return page(env, `${woNumber(w.number)} ${w.asset_name}`, actor, h`${equivalent ? card('Satisfied by approved equivalent', h`<p>This occurrence was not performed separately. <a href="/app/work/${equivalent.higher_work}">${woNumber(equivalent.higher_number)}</a> supplies its approved evidence. <a href="/app/programs">Inspect the mapping and occurrence</a>.</p>`) : ''}${body}`, { url, bar: working || reviewing ? bar : undefined })
+  return page(env, `${woNumber(w.number)} ${w.asset_name}`, actor, h`${equivalent ? card('Satisfied by approved equivalent', h`<p>This occurrence was not performed separately. <a href="/app/work/${equivalent.higher_work}">${woNumber(equivalent.higher_number)}</a> supplies its approved evidence. <a href="/app/programs">Inspect the mapping and occurrence</a>.</p>`) : ''}${body}`, { url, bar: working || reviewing ? bar : undefined, script: downloadable ? '/offline-work.js' : undefined })
+}
+
+export async function offlineWorkPage(env: Bindings, actor: Actor) {
+  requireCapability(actor, 'work.do')
+  // This shell is cacheable by the service worker and contains no company, identity or work data.
+  const shell = await page(env, 'Offline jobs', null, h`<div class="gk-offline-work" data-offline-work>
+    <nav class="gk-actions"><a href="/app">Work orders</a><a href="/app/work/offline">Offline jobs</a></nav>
+    <h1>Offline jobs</h1><p role="status">Opening device storage…</p><div data-offline-content></div>
+    <noscript><p>Enable JavaScript to use downloaded checklists.</p></noscript></div>`, { script: '/offline-work.js' })
+  shell.headers.set('x-gasket-offline-shell', '1')
+  return shell
 }

@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 56 | 34 | 144 |
+| Core | 54 | 58 | 32 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 63 | 34 | 151 |
+| Full target | 54 | 65 | 32 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -986,7 +986,7 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001 · Register
 
 #### FIELD-002 — Offline work packs and durable capture
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT-003
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT-003
 
 **Requirement.** Technicians download authorized jobs, procedures, asset history, parts availability snapshots and manuals before losing service. Checklist results, readings, notes, photos, signatures, time and part usage persist through airplane mode, app termination and device restart; unsynced state and stale stock are explicit. New work a technician creates offline (FIELD-009) is a durable draft with a device-local identity that syncs exactly once and receives its server work number on reconnect. Work created offline is recorded with the door `sync` (FIELD-009). Offline checklists keep FIELD-004's typed steps: conditions evaluate on the device, a number's outcome comes from its limits, a step photo stays bound to its step through sync, and the server's submission blockers apply on reconnect. Photos, annotations and signatures captured offline keep FIELD-005's phase, capture time, version binding and stale-signature rule, and record the door `sync`. Manuals in an offline pack are the document revisions pinned on the work (ASSET-003), each with its source and who added it, never a later master.
 
@@ -996,12 +996,12 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001, BASE-INPUT
 3. Verify all bytes/times survive, stock is labeled a snapshot and the app shows what remains unsynced.
 4. The audit records the synced work order's creator and the door `sync` (FIELD-009).
 
-**Evidence.** None.
-**Gap.** No offline database, job packs, durable outbox or offline evidence capture.
+**Evidence.** `tests/gasket/offline-work.mjs` — offlineWorkJourney at 390px downloads an assigned job and its pinned procedure, edits typed answers and notes offline, reopens after reload and tab close, and syncs a checklist-linked meter reading at its original site-local capture time.
+**Gap.** The mobile web workspace captures check, option, numeric and text answers with step notes, including readings from steps linked to asset meters. Native device restart qualification, asset history, manuals, stock snapshots, standalone meter readings, photos, signatures, time, part usage and offline work creation remain open.
 
 #### FIELD-003 — Reconnection, conflicts and device revocation
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
 
 **Requirement.** Reconnect sync is resumable and idempotent with per-record results. Server-side assignment, stock, meter and review versions remain authoritative; conflicting offline changes need a visible resolution and never disappear. Revoked users/devices cannot upload. Device-local expiry and wipe disclosure belong to FIELD-010. Work created offline whose creator's create-work right or access ended before it syncs is refused at sync with a visible per-record reason that stays on the device and in the lead's view (FIELD-009).
 
@@ -1010,8 +1010,8 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-INPUT-001
 2. Inspect one accepted movement, visible conflict and retained draft; revoke a device and verify refused upload.
 3. Create work in airplane mode, revoke the creator's create-work right before reconnecting, sync, and see the work refused with a visible reason that stays on the device and the lead's view (FIELD-009).
 
-**Evidence.** None.
-**Gap.** No offline sync, conflict resolution, device access policy or queued-write revocation.
+**Evidence.** `tests/gasket/offline-work.mjs` — offlineWorkJourney drops an accepted reply and verifies one results audit and one meter reading after replay. A conflicting job edit or incompatible server counter reading leaves the draft available after reload.
+**Gap.** The checklist outbox replays while the downloaded job is open. Interactive reconciliation, device grants and revocation, offline stock, resumable evidence uploads, and offline work creation and refusal history remain open.
 
 #### FIELD-004 — Typed checklists and required evidence
 
@@ -1023,8 +1023,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001 · Rules D-
 1. Publish a checklist with conditional temperature and photo steps, fail a limit and try to submit with missing required evidence through phone and API.
 2. Inspect blocked submission, linked finding and retained step revision.
 
-**Evidence.** `tests/gasket/flows.mjs` — "FIELD-004 typed checklists and required evidence"
-**Gap.** A public-door journey native app and offline typed steps, conditions, step photos and submission blockers is missing. The cited journeys show web/API typed results, limits, exceptions and findings.
+**Evidence.** `tests/gasket/flows.mjs` — "FIELD-004 typed checklists and required evidence"; `tests/gasket/offline-work.mjs` — offlineWorkJourney verifies browser conditions and inclusive limits, replays through the pinned revision, and verifies that a synced failed limit still blocks submission.
+**Gap.** Native checklist capture and offline step photos remain open. Submission and supervisor exceptions use the online workspace.
 
 #### FIELD-005 — Photos, annotations and signatures
 

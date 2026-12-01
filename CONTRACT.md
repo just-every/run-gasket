@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 61 | 34 | 135 |
-| All | 54 | 63 | 34 | 151 |
+| Target and push further | 40 | 63 | 32 | 135 |
+| All | 54 | 65 | 32 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1934,9 +1934,9 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `PM-008` | Scheduler health and automation controls | target | partial | `tests/gasket/automation.mjs` — "automationJourney"; `tests/gasket/planning.mjs` — "qualificationPlanningJourney" | A public-door journey interrupting a running PM job across a due slot and reconciling catch-up is missing. The cited journeys show pause/resume, stale/concurrent catch-up, no-write preview and job lineage; connector recovery does not interrupt a PM job. |
 | `PM-009` | Nested and coordinated preventive programs | target | done | `tests/gasket/nested.mjs` — "nestedJourney" |  |
 | `FIELD-001` | iOS and Android technician app | target | missing |  | No native app packages, supported-device policy or native push/deep links. |
-| `FIELD-002` | Offline work packs and durable capture | target | missing |  | No offline database, job packs, durable outbox or offline evidence capture. |
-| `FIELD-003` | Reconnection, conflicts and device revocation | target | missing |  | No offline sync, conflict resolution, device access policy or queued-write revocation. |
-| `FIELD-004` | Typed checklists and required evidence | target | partial | `tests/gasket/flows.mjs` — "FIELD-004 typed checklists and required evidence" | A public-door journey native app and offline typed steps, conditions, step photos and submission blockers is missing. The cited journeys show web/API typed results, limits, exceptions and findings. |
+| `FIELD-002` | Offline work packs and durable capture | target | partial | `tests/gasket/offline-work.mjs` — offlineWorkJourney at 390px downloads an assigned job and its pinned procedure, edits typed answers and notes offline, reopens after reload and tab close, and syncs a checklist-linked meter reading at its original site-local capture time. | The mobile web workspace captures check, option, numeric and text answers with step notes, including readings from steps linked to asset meters. Native device restart qualification, asset history, manuals, stock snapshots, standalone meter readings, photos, signatures, time, part usage and offline work creation remain open. |
+| `FIELD-003` | Reconnection, conflicts and device revocation | target | partial | `tests/gasket/offline-work.mjs` — offlineWorkJourney drops an accepted reply and verifies one results audit and one meter reading after replay. A conflicting job edit or incompatible server counter reading leaves the draft available after reload. | The checklist outbox replays while the downloaded job is open. Interactive reconciliation, device grants and revocation, offline stock, resumable evidence uploads, and offline work creation and refusal history remain open. |
+| `FIELD-004` | Typed checklists and required evidence | target | partial | `tests/gasket/flows.mjs` — "FIELD-004 typed checklists and required evidence"; `tests/gasket/offline-work.mjs` — offlineWorkJourney verifies browser conditions and inclusive limits, replays through the pinned revision, and verifies that a synced failed limit still blocks submission. | Native checklist capture and offline step photos remain open. Submission and supervisor exceptions use the online workspace. |
 | `FIELD-005` | Photos, annotations and signatures | target | partial | `tests/gasket/flows.mjs` — "FIELD-005 photos, annotations and revision-bound signatures" | A public-door journey offline signatures and original-file synchronization is missing. The cited journeys show online annotations, originals, signature revisions and required re-signing. |
 | `FIELD-006` | Wrench time, labor and contractor costs | target | done | `tests/gasket/labor-costs.mjs` — "laborJourney"; `tests/gasket/work-costing.mjs` — "costingJourney" |  |
 | `FIELD-007` | Crew completion and independent review | target | done | `tests/gasket/flows.mjs` — "FIELD-007 crew completion and independent review" |  |

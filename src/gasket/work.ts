@@ -179,8 +179,8 @@ export async function recordResults(env: Bindings, actor: Actor, input: Input) {
   return { id: order.id }
 }
 
-/** Shared validation and atomic effects for ordinary and authenticated paper entry. */
-export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row) {
+/** Shared validation and atomic effects for online, offline and authenticated paper entry. */
+export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row, { offline = false } = {}) {
   insist(order.checklist_revision_id, 'no_checklist', 409)
   const revision = await one(env, 'SELECT items_json FROM gk_checklist_revisions WHERE id = ?', order.checklist_revision_id)
   const steps = JSON.parse(revision!.items_json) as ChecklistItem[], count = steps.length
@@ -196,26 +196,31 @@ export async function resultStatements(env: Bindings, actor: Actor, input: Input
   const statements: D1PreparedStatement[] = [], recorded: { item: number; outcome: string; value?: string; note: string | null }[] = []
   for (const [item, step] of steps.entries()) {
     if (!outcomes[item] && !values[item]) continue
+    if (offline) insist(kindOf(step) !== 'photo', 'step_requires_online_entry', 409, { step: item + 1 })
     insist(applies(steps, item, answers), 'step_not_applicable', 409, { step: item + 1 })
     const given = answer(step, outcomes[item], values[item])
+    const capturedAt = offline && step.meter ? input.integer(`capturedAt-${item}`, { min: 1, max: now(), optional: true }) : null
+    // A note on a previously answered meter step may change without adding another reading.
+    if (offline && step.meter && capturedAt === null) insist(answers.get(item)?.value === given.value, 'offline_meter_time_required')
     answers.set(item, given)
     const note = notes[item].slice(0, 1000) || null
     statements.push(
       stmt(env, 'INSERT INTO gk_results (work_order_id, item, outcome, value, note, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(work_order_id, item) DO UPDATE SET outcome = excluded.outcome, value = excluded.value, note = excluded.note, recorded_by = excluded.recorded_by, recorded_at = excluded.recorded_at', order.id, item, given.outcome, given.value, note, actor.id, now()),
       stmt(env, 'INSERT INTO gk_result_log (work_order_id, item, outcome, value, note, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)', order.id, item, given.outcome, given.value, note, actor.id, now()))
-    if (step.meter) {
+    if (step.meter && (!offline || capturedAt !== null)) {
       insist(order.asset_id, 'no_asset', 409)
       const meter = await one(env, 'SELECT * FROM gk_meters WHERE asset_id = ? AND name = ? COLLATE NOCASE', order.asset_id, step.meter)
       insist(meter, 'step_meter_not_found', 409, { step: item + 1, meter: step.meter })
       insist(meter.unit === step.unit, 'step_meter_unit_differs', 409, { step: item + 1, meter: meter.unit, step_unit: step.unit })
-      statements.push(...(await readingStatements(env, actor, meter, given.value!, { takenOn: localNow(actor.zone), workOrder: order.id, provenance: 'manual', source: null, quality: 'good' })).statements)
+      const takenOn = localNow(actor.zone, capturedAt ?? undefined)
+      statements.push(...(await readingStatements(env, actor, meter, given.value!, { takenOn, workOrder: order.id, provenance: 'manual', source: null, quality: 'good' })).statements)
     }
     recorded.push({ item, outcome: given.outcome, ...(given.value !== null ? { value: given.value } : {}), note })
   }
   insist(recorded.length, 'invalid_outcome')
   // PM-004: results the checklist's failure rule covers raise their correction in the same batch.
   const correction = await correctionStatements(env, actor, order, recorded)
-  return { statements: [...statements, ...correction.statements], recorded, audits: [{ actor: actor.id, action: 'workorder.results', subject: order.id, detail: { recorded, statusChanged: order.status !== 'in_progress' } }, ...correction.audits] }
+  return { statements: [...statements, ...correction.statements], recorded, audits: [{ actor: actor.id, action: 'workorder.results', subject: order.id, detail: { recorded, statusChanged: order.status !== 'in_progress', ...(offline ? { door: 'sync' } : {}) } }, ...correction.audits] }
 }
 
 export async function addEvidence(env: Bindings, actor: Actor, input: Input, door: Door) {

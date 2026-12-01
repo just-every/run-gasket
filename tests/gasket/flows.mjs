@@ -1,3 +1,4 @@
+import { offlineWorkJourney } from './offline-work.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { fiixImportJourney } from './fiix-import.mjs'
 import { messagesJourney } from './messages.mjs'
@@ -71,6 +72,7 @@ const independent = new Map([
   [conditionalWorkspaceJourney, 'workspace'],
   [fiixImportJourney, 'inventory-1'],
   [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
+  [offlineWorkJourney, 'workspace'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
 const shard = process.env.GASKET_FLOWS_SHARD ?? 'all'
@@ -107,6 +109,7 @@ const unzip = buffer => {
 }
 
 try {
+  await check('FIELD-002 offline work checklist and conflict retention', offlineWorkJourney)
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Fiix asset CSV move-in', fiixImportJourney)
   await check('Retained direct messages and participant authority', messagesJourney)

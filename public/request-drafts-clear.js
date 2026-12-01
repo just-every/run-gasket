@@ -10,7 +10,12 @@
   open.onsuccess=()=>{
     const db=open.result,tx=db.transaction('drafts','readwrite');
     tx.objectStore('drafts').clear();
-    tx.oncomplete=()=>{db.close();channel?.close();location.replace('/signin');};
+    tx.oncomplete=()=>{
+      db.close();
+      const clear=indexedDB.deleteDatabase('gasket-offline-work');
+      clear.onsuccess=()=>{channel?.close();location.replace('/signin');};
+      clear.onerror=clear.onblocked=failed;
+    };
     tx.onerror=tx.onabort=()=>{db.close();failed();};
   };
 })();
