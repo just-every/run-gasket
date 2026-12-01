@@ -114,6 +114,9 @@ attribution. Use a fresh sign-in for every person. Supply a later archive
 with `--journal /absolute/path/to/later.rer` when restoring across known
 erasures. This protection depends on keeping and supplying the later archive.
 Gasket's archive commands operate on local state.
+In a Linux container that leaves exited workers unreaped, run the archive
+commands under a [child subreaper](RUN-LOCALLY.md#launch-with-one-command) so
+the CLI can report the reason for a refused restore.
 
 As owner, open **More → Automation** (`/app/automation`). Compare the recovered
 record counts, sample asset and work IDs, and original attachment digests with
