@@ -83,9 +83,18 @@ export async function requestDetail(env:Bindings,actor:Actor,id:string) {
   return can(actor, 'work.assign') ? triageRequestDetail(env, actor, id) : myRequestDetail(env, actor, id)
 }
 
+export const REQUEST_LIFECYCLE_JOINS = `LEFT JOIN gk_work_orders w ON w.id=r.work_order_id
+  LEFT JOIN gk_requests root ON root.id=r.duplicate_of AND root.erased_at IS NULL`
+export const REQUEST_ACCEPTS_REPLIES = `r.erased_at IS NULL AND r.status NOT IN ('declined','abandoned')
+  AND COALESCE(root.status,'') NOT IN ('declined','abandoned')
+  AND COALESCE(w.status,'') NOT IN ('closed','cancelled')`
+
 export async function triageRequestDetail(env:Bindings,actor:Actor,id:string) {
   triager(actor)
-  const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,w.status AS work_status,(SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.id=?`,id)
+  const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,w.status AS work_status,(${REQUEST_ACCEPTS_REPLIES}) AS reply_open,
+    (SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person
+    FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id
+    ${REQUEST_LIFECYCLE_JOINS} WHERE r.id=?`,id)
   insist(row,'request_not_found',404)
   const {submission_key:_,fingerprint:__,...safe}=row
   return {...safe,answers:JSON.parse(row.answers_json),form:JSON.parse(row.form_json),
@@ -98,16 +107,17 @@ export const canFollowRequests = (actor: Actor) => actor.role !== 'agent' && !ac
 export const DEFAULT_COMPLETION_SUMMARY = 'Maintenance work for this report was completed and approved.'
 
 const requesterColumns = `r.id,r.number,r.status,r.description,r.created_at,t.name AS target,
-  w.status AS work_status,w.waiting_status,w.closed_at,
+  root.status AS root_status,w.status AS work_status,w.waiting_status,w.closed_at,
   EXISTS(SELECT 1 FROM gk_request_events e WHERE e.request_id=r.id AND e.kind IN ('assess','ask_details','approve','duplicate')) AS acknowledged`
 const requesterFrom = `FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id
-  LEFT JOIN gk_work_orders w ON w.id=r.work_order_id`
+  ${REQUEST_LIFECYCLE_JOINS}`
 
 function requesterStatus(row: Row) {
-  if (row.status === 'declined' || row.status === 'abandoned' || row.work_status === 'cancelled') return 'Declined'
+  const status = row.root_status ?? row.status
+  if (status === 'declined' || status === 'abandoned' || row.work_status === 'cancelled') return 'Declined'
   if (row.work_status === 'closed') return 'Resolved'
-  if (row.status === 'needs_details' || (row.waiting_status && ['open','in_progress','returned'].includes(row.work_status))) return 'Waiting'
-  if (row.status === 'approved' || row.work_status) return 'Planned'
+  if (status === 'needs_details' || (row.waiting_status && ['open','in_progress','returned'].includes(row.work_status))) return 'Waiting'
+  if (status === 'approved' || row.work_status) return 'Planned'
   return row.acknowledged ? 'Acknowledged' : 'Submitted'
 }
 
@@ -119,9 +129,13 @@ export async function myRequests(env: Bindings, actor: Actor) {
 
 export async function myRequestDetail(env: Bindings, actor: Actor, id: string) {
   insist(canFollowRequests(actor), 'forbidden', 403)
+  // Late duplicates can use the outcome already shared for this work at approval.
+  // Private review reasons and conversation messages never supply a summary.
   const row = await one(env, `SELECT ${requesterColumns},
     r.contact,r.urgency,r.version,r.answers_json,r.form_json,
-    (SELECT e.text FROM gk_request_events e WHERE e.request_id=r.id AND e.kind='completion_summary' ORDER BY e.seq DESC LIMIT 1) AS summary
+    (SELECT e.text FROM gk_requests source JOIN gk_request_events e ON e.request_id=source.id
+      WHERE source.work_order_id=w.id AND source.erased_at IS NULL AND e.kind='completion_summary' AND e.at=w.closed_at
+      ORDER BY (source.id=r.id) DESC,e.seq DESC LIMIT 1) AS summary
     ${requesterFrom} WHERE r.id=? AND r.requester_id=? AND r.erased_at IS NULL`, id, actor.id)
   insist(row, 'forbidden', 403)
   const status = requesterStatus(row)

@@ -1,10 +1,10 @@
 // Lead decisions retain every report and original file. Duplicate groups have
 // one root, never chains; all linking/conversion decisions use version guards.
 import type { Bindings } from '../auth.server'
-import { can, type Actor } from './actor'
+import { can, capabilitySql, humanSessionSql, type Actor } from './actor'
 import { all, AUDIT_INSERT, commit, guard, insist, now, one, stmt } from './core'
 import { Input } from './input'
-import { canFollowRequests, requestPhoto, storeRequestPhoto, triageRequestDetail, triager } from './requests'
+import { canFollowRequests, REQUEST_ACCEPTS_REPLIES, REQUEST_LIFECYCLE_JOINS, requestPhoto, storeRequestPhoto, triageRequestDetail, triager } from './requests'
 import { createCorrective, doorOf } from './work'
 
 export async function triageRequest(env:Bindings,actor:Actor,input:Input) {
@@ -37,10 +37,10 @@ export async function triageRequest(env:Bindings,actor:Actor,input:Input) {
 export async function replyToRequest(env:Bindings,actor:Actor,input:Input) {
   insist(canFollowRequests(actor), 'forbidden', 403)
   const id = input.text('request')
-  const r = await one(env, `SELECT r.id,r.requester_id,r.status,r.version,w.status AS work_status
-    FROM gk_requests r LEFT JOIN gk_work_orders w ON w.id=r.work_order_id WHERE r.id=? AND r.erased_at IS NULL`, id)
+  const r = await one(env, `SELECT r.requester_id,r.status,r.version,(${REQUEST_ACCEPTS_REPLIES}) AS reply_open
+    FROM gk_requests r ${REQUEST_LIFECYCLE_JOINS} WHERE r.id=? AND r.erased_at IS NULL`, id)
   insist(r?.requester_id && (r.requester_id===actor.id || can(actor,'work.assign')), 'forbidden', 403)
-  insist(!['declined','abandoned'].includes(r.status) && !['closed','cancelled'].includes(r.work_status), 'request_not_open', 409)
+  insist(r.reply_open, 'request_not_open', 409)
   const version = input.integer('version',{min:1}), text = input.text('text',{optional:true,max:2000})
   insist(r.version===version,'stale',409)
   const photo = await requestPhoto(input, 'photo', true)
@@ -54,9 +54,13 @@ export async function replyToRequest(env:Bindings,actor:Actor,input:Input) {
   const requester = r.requester_id === actor.id
   const suppliedDetails = requester && r.status === 'needs_details'
   const kind = requester ? (suppliedDetails ? 'details_supplied' : 'requester_message') : 'triage_message'
+  const session = humanSessionSql(actor)
+  const triage = capabilitySql(actor.sessionId, 'work.assign')
   await commit(env, [
-    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_requests r LEFT JOIN gk_work_orders w ON w.id=r.work_order_id
-      WHERE r.id=? AND r.version=? AND (w.status IS NULL OR w.status NOT IN ('closed','cancelled')))`, id, version),
+    guard(env, 'access_ended', session.sql, ...session.params),
+    ...(requester ? [] : [guard(env, 'forbidden', triage.sql, ...triage.params)]),
+    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_requests r ${REQUEST_LIFECYCLE_JOINS}
+      WHERE r.id=? AND r.version=? AND ${REQUEST_ACCEPTS_REPLIES})`, id, version),
     stmt(env, 'UPDATE gk_requests SET status=?,version=version+1 WHERE id=?', suppliedDetails ? 'new' : r.status, id),
     stmt(env, 'INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,?,?,?,?)', id, kind, text, actor.id, now()),
     ...(photo ? [storeRequestPhoto(env, id, photo, true)] : []),

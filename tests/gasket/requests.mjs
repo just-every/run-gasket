@@ -326,6 +326,9 @@ export async function requestTriageJourney() {
     assert.ok((await detail(root)).timeline.some(e=>e.kind==='duplicate_linked'))
     await h.api('request.triage',cookie.lead,{request:root,version:(await detail(root)).version,decision:'duplicate',canonical:elsewhere,reason:'Cannot turn a root with children into a duplicate'},409)
     await decide(root,'approve',{reason:'Confirmed bearing fault; repair is authorized for scheduling',impact:'stopped'})
+    const duplicateView=await h.api(`requests/${duplicate}`,cookie.other)
+    assert.equal(duplicateView.requesterStatus,'Planned','the linked fault is planned before work conversion')
+    assert.ok(!JSON.stringify(duplicateView).includes(root),'the requester view hides the original report ID')
     assert.equal((await h.api('requests?criticality=critical&urgency=high&impact=stopped',cookie.lead)).find(r=>r.id===root).impact,'stopped')
     await decide(third,'decline',{reason:'Explained: this report describes the already scheduled cosmetic repair'})
     assert.equal((await detail(third)).status,'declined');assert.match((await detail(third)).timeline.at(-1).text,/Explained/)
@@ -498,6 +501,18 @@ export async function requesterJourney() {
     await h.api('request.reply',cookie.tech,{request:request.id,version:closed.version,text:'After resolution'},409)
     const otherList=await (await h.raw('/app/my-requests',{cookie:cookie.other})).text()
     assert.ok(otherList.includes(other.description) && !otherList.includes(payload.description))
+    const lateDescription='Same motor fault reported after repair'
+    await post({...payload,submissionKey:randomUUID(),description:lateDescription},cookie.other)
+    const late=(await h.api('requests',cookie.lead)).find(row=>row.description===lateDescription)
+    await h.api('request.triage',cookie.lead,{
+      request:late.id,version:late.version,decision:'duplicate',canonical:request.id,reason:'Private linking rationale',
+    })
+    const lateView=await h.api(`requests/${late.id}`,cookie.other)
+    assert.equal(lateView.requesterStatus,'Resolved')
+    assert.deepEqual(lateView.completion,closed.completion,'a late duplicate gets the explicitly shared work outcome')
+    for(const privateText of [payload.description,reply,internalReview,'Private linking rationale',request.id,work]) {
+      assert.ok(!JSON.stringify(lateView).includes(privateText),`the late duplicate hides ${privateText}`)
+    }
     const otherPath=`requests/${other.id}`
     const otherDetail=()=>h.api(otherPath,cookie.other)
     for(const filename of ['first.png','second.png']) {
