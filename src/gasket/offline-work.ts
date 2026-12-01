@@ -70,7 +70,7 @@ export async function enrollOfflineDevice(env: Bindings, actor: Actor, request: 
 type Device = { id: string; session_expires_at: number }
 type Download = { work_order_id: string; work_version: number; expires_at: number; receipt_hash: string | null; accepted_version: number | null }
 type ChecklistResult = { item: number; outcome: string; value: string | null; note: string | null }
-const assignedWork = `w.status IN ${OPEN} AND (w.assignee_id=? OR EXISTS(
+const assignedWork = `(w.assignee_id=? OR EXISTS(
   SELECT 1 FROM gk_collaborators c WHERE c.work_order_id=w.id AND c.member_id=? AND c.removed_at IS NULL))`
 
 function liveDevice(actor: Actor, proof: string) {
@@ -126,7 +126,7 @@ export async function downloadOfflineWork(env: Bindings, actor: Actor, request: 
     'SELECT item,outcome,value,note FROM gk_results WHERE work_order_id=? ORDER BY item', order.id)
   const id = newId(), downloadedAt = Date.now(), expiresAt = Math.min(device.session_expires_at, downloadedAt + OFFLINE_HOURS * 3_600_000)
   await commit(env, [fence(),
-    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND ${assignedWork})`,
+    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND w.status IN ${OPEN} AND ${assignedWork})`,
       order.id, order.version, actor.id, actor.id),
     stmt(env, 'DELETE FROM gk_offline_downloads WHERE device_id=? AND expires_at<=?', device.id, downloadedAt),
     stmt(env, 'INSERT INTO gk_offline_downloads (id,device_id,work_order_id,work_version,expires_at) VALUES (?,?,?,?,?)', id, device.id, order.id, order.version, expiresAt)], [])
@@ -160,7 +160,11 @@ export async function syncOfflineWork(env: Bindings, actor: Actor, request: Requ
     insist(!input.present('decisions'), 'invalid_offline_resolution')
   }
   const digest = await sha256Hex(JSON.stringify(resolution ? { ...edits, ...resolution } : edits))
-  const receipt = (kept: Download) => {
+  const receipt = async (kept: Download) => {
+    // Closed work can still acknowledge the original write, but only to its crew.
+    const authority = live()
+    insist(await one(env, `SELECT 1 FROM gk_work_orders w WHERE w.id=? AND ${assignedWork}
+      AND EXISTS(SELECT 1 ${authority.sql})`, kept.work_order_id, actor.id, actor.id, ...authority.params), 'not_your_work', 403)
     insist(kept.receipt_hash === digest, 'offline_download_already_synced', 409)
     return { id: kept.work_order_id, version: kept.accepted_version }
   }
@@ -186,7 +190,7 @@ export async function syncOfflineWork(env: Bindings, actor: Actor, request: Requ
     const audit = { door: 'sync', device: device.id, download: id, ...(resolution ? { resolution } : {}) }
     await commit(env, [fence(),
       guard(env, 'offline_download_unavailable', `EXISTS(SELECT 1 FROM gk_offline_downloads WHERE id=? AND device_id=? AND expires_at>? AND receipt_hash IS NULL)`, id, device.id, Date.now()),
-      guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND ${assignedWork})`, order.id, expected, actor.id, actor.id),
+      guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND w.status IN ${OPEN} AND ${assignedWork})`, order.id, expected, actor.id, actor.id),
       ...(plan ? [...touch(env, order), ...plan.statements] : []),
       stmt(env, 'UPDATE gk_offline_downloads SET receipt_hash=?,accepted_version=? WHERE id=?', digest, version, id)],
     plan ? plan.audits.map(event => event.action === 'workorder.results'
@@ -209,7 +213,7 @@ export async function syncOfflineWork(env: Bindings, actor: Actor, request: Requ
         FROM gk_results r WHERE r.work_order_id=w.id) AS results
       FROM gk_work_orders w JOIN gk_offline_downloads x ON x.work_order_id=w.id
       WHERE x.id=? AND x.device_id=? AND x.expires_at>? AND x.receipt_hash IS NULL
-        AND w.version>? AND ${assignedWork}
+        AND w.version>? AND w.status IN ${OPEN} AND ${assignedWork}
         AND EXISTS(SELECT 1 ${authority.sql})`,
     id, device.id, Date.now(), expected, actor.id, actor.id, ...authority.params)
     if (conflict) throw new GasketError('offline_checklist_conflict', 409, {

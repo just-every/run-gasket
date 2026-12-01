@@ -152,7 +152,9 @@ export async function offlineWorkJourney() {
     let sent
     await two.route('**/api/gasket/offline/sync', async route => {
       sent = route.request().postDataJSON()
-      await route.continue()
+      const response = await route.fetch()
+      await route.abort()
+      assert.equal(response.status(), 200)
     }, { times: 1 })
     const revoked = await h.submit('offline.device.revoke', owner, { device: lostDevice }, '/app/settings/devices')
     assert.equal(revoked.searchParams.has('error'), false)
@@ -165,6 +167,16 @@ export async function offlineWorkJourney() {
     assert.equal(await settings.getByRole('heading', { name: /Lost tablet inspection/ }).count(), 0)
     assert.equal(await savedDownloads(settings), 0)
     assert.equal((await upload(settings, lostPack, 'Queued on the lost browser')).status, 401)
+    await two.getByText(/Sync could not be confirmed/).waitFor()
+    await b.setOffline(true)
+    await two.reload()
+    await two.getByText(/Waiting for the server to confirm these edits/).waitFor()
+    const awaiting = two.getByRole('group', { name: 'Inspect the guard' }).getByLabel('Note')
+    assert.equal(await awaiting.isEnabled(), false, 'the submitted draft stays locked until its receipt is recovered')
+    assert.equal(await awaiting.inputValue(), 'Accepted from the active browser')
+    const retried = two.waitForRequest('**/api/gasket/offline/sync')
+    await b.setOffline(false)
+    assert.deepEqual((await retried).postDataJSON(), sent)
     await two.getByText(/^Synced\./).waitFor()
     assert.equal((await detail(lost)).version, beforeLost.version)
     assert.deepEqual((await detail(lost)).items, beforeLost.items)
@@ -372,6 +384,16 @@ export async function checklistConflictJourney() {
     assert.deepEqual(final.items, kept.items, 'keeping every server answer adds no checklist write')
     const resolved = await h.api('audit?action=workorder.resolve', owner)
     assert.equal(resolved.rows.filter(row => JSON.parse(row.detail).download === serverPack.id).length, 1)
+
+    const removedPack = await download(two, h, work)
+    await h.api('workorder.collaborate', owner, { workOrder: work, member: collaborator.id, remove: 'yes' })
+    for (const data of [payload, { download: removedPack.id, outcome: ['pass', ''], value: ['', ''], note: ['Removed collaborator', ''] }]) {
+      const response = await two.request.post(`${h.origin}/api/gasket/offline/sync`, {
+        headers: { origin: h.origin }, data,
+      })
+      assert.deepEqual([response.status(), await response.json()], [403, { error: 'not_your_work' }])
+    }
+    assert.deepEqual((await detail()).items, final.items, 'losing a work assignment prevents both comparison and receipt replay')
     console.log('FIELD-003 two offline browsers retained drafts, compared server revisions, and saved mixed and server-only resolutions exactly once')
   } finally {
     await browser?.close()

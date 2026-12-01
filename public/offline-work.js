@@ -220,7 +220,7 @@
   }
 
   function checklist(record) {
-    const { pack, pending, accepted, issue, conflict, resolution } = record;
+    const { pack, pending, accepted, issue, conflict, resolution, sent } = record;
     const edits = pending ?? accepted;
     const card = element('section', '', 'gk-card');
     const link = element('a', 'Open current work');
@@ -234,6 +234,7 @@
     card.append(element('h3', `${pack.checklist} · revision ${pack.checklistRevision}`));
     const feedback = element('p', issue || (resolution ? 'Resolution saved on this browser. Waiting to sync.'
       : conflict ? 'Work changed on the server. Your queued edits are still saved here.'
+      : sent ? 'Waiting for the server to confirm these edits. Retry sync to recover the confirmation.'
       : pending ? 'Edits saved on this browser. Waiting to sync.'
       : accepted ? 'Synced. Download current work to make another offline edit.' : 'Ready for offline edits.'));
     feedback.setAttribute('role', 'status');
@@ -300,10 +301,12 @@
       }
     }
     conditions();
-    if (accepted) for (const { input, note } of answers) { if (input) input.disabled = note.disabled = true; }
+    const editable = !accepted && !sent;
+    if (!editable) for (const { input, note } of answers) { if (input) input.disabled = note.disabled = true; }
     form.addEventListener('input', () => { editing = true; conditions(); });
     form.addEventListener('submit', event => {
       event.preventDefault();
+      if (!editable) return;
       const queued = { outcome: [], value: [], note: [], capturedAt: [] };
       for (const { field, input, note, check, prior, base, capturedAt } of answers) {
         const value = input?.value.trim() || '';
@@ -322,7 +325,7 @@
       const kept = save({ pack, pending: queued }, record);
       void refresh(kept ? '' : 'This download changed in another tab or expired. Review it before saving again.');
     });
-    if (!accepted) {
+    if (editable) {
       const saveButton = element('button', 'Save checklist edits');
       saveButton.type = 'submit';
       actions.prepend(saveButton);
@@ -362,9 +365,18 @@
       if (binding() !== libraryDevice) { lock(); return; }
       show(read(), message);
       if (!checkConnection || !online || editing) return;
-      for (const record of read().filter(canSync)) {
+      for (let record of read().filter(canSync)) {
         if (locked) return;
         if (binding() !== libraryDevice) { lock(); return; }
+        if (editing) break;
+        // If the server commits but the reply is lost, retries must send the
+        // same answers. Persist the lock before sending anything to the server.
+        if (!record.sent) {
+          const sending = { ...record, sent: true };
+          if (!save(sending, record)) continue;
+          record = sending;
+          show(read(), message);
+        }
         try {
           const { pack, pending, conflict, resolution } = record;
           await request('sync', { download: pack.id, ...pending, ...resolution });
@@ -381,7 +393,7 @@
           } else if (error.code === 'offline_checklist_conflict') {
             save({ pack: record.pack, pending: record.pending, conflict: error.detail }, record);
           } else if (error.status >= 400 && error.status < 500 && error.status !== 429) {
-            save({ ...record, issue: issues[error.code] || 'Sync was refused. These edits are still saved here.' }, record);
+            save({ ...record, sent: false, issue: issues[error.code] || 'Sync was refused. These edits are still saved here.' }, record);
           } else {
             message = 'Sync could not be confirmed. The queued edits are still saved here.';
           }
