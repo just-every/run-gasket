@@ -811,6 +811,10 @@
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "executable": false
     },
+    "migrations/core/0115_vibration_watches.sql": {
+      "sha256": "4ccd9f8dde687280ab9f346568764d5b53f8abed1225a2699c5482b0fef82696",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -1432,7 +1436,7 @@
       "executable": false
     },
     "src/gasket/actions.ts": {
-      "sha256": "ce28b62d5c9ccae16897b57d4159a136b2b10bc511eb1394605760cb36a629fb",
+      "sha256": "112643640ca2fa3df1d3e7a5089ae291476a52bd3e03d92ca109d31aa472b5a6",
       "executable": false
     },
     "src/gasket/actor.ts": {
@@ -1524,7 +1528,7 @@
       "executable": false
     },
     "src/gasket/assets.ts": {
-      "sha256": "6dbfd419faa563c6e5fdc457fc8ccb82ccd20785897eda37db920a84a29dbfbc",
+      "sha256": "0b568a673716551a02284f6e575a630c1d63b4ac024c78d03052421d02fe0cd2",
       "executable": false
     },
     "src/gasket/attachment-erasure.ts": {
@@ -1760,7 +1764,7 @@
       "executable": false
     },
     "src/gasket/meters.ts": {
-      "sha256": "dd1bf5dbf00c309d0b5515984456a5c994d2c290fed9ac5ccdeabdf0574b9c1d",
+      "sha256": "1f54032a89800bd09b01810f26bdc813ac809903a213ac8147968521dc70e56c",
       "executable": false
     },
     "src/gasket/metric-definitions.ts": {
@@ -1900,7 +1904,7 @@
       "executable": false
     },
     "src/gasket/proposals.ts": {
-      "sha256": "4ef9917684e6d7d42adae3b49fa4c46bfbab088e5ed7f0a3f644052d33c92f34",
+      "sha256": "cd6dca23b705cfd17e50909855863d6f88331216d1fde1e54c66d307527ac387",
       "executable": false
     },
     "src/gasket/purchase-authority.ts": {
@@ -1964,7 +1968,7 @@
       "executable": false
     },
     "src/gasket/reliability.ts": {
-      "sha256": "fe83b5ff758473abd2f5cecff7c4d37bd7eaa58805acf6b46b0768ab74abffca",
+      "sha256": "2ccd9f36c67ba4f7415de5177946278a67dde385d3a9d1f3d4321db9308c94a5",
       "executable": false
     },
     "src/gasket/replenishment-metrics.ts": {
@@ -2164,7 +2168,7 @@
       "executable": false
     },
     "src/gasket/ui/assets.ts": {
-      "sha256": "b3ebfffa91b6a922a697ffc90fc8383baabc618c64ff244c95c85d3f9da5acc0",
+      "sha256": "36a4d24a084bf6adb5f50cdb337eb3caddabf48d9eb3d9261cdddb8d585abed2",
       "executable": false
     },
     "src/gasket/ui/automation.ts": {
@@ -2316,7 +2320,7 @@
       "executable": false
     },
     "src/gasket/ui/proposals.ts": {
-      "sha256": "10891dc409a0f3192680d0d9d1b2cc19448a8866d3ac759dbab87d6ee5753094",
+      "sha256": "ae4b950a13c21530b4329516a3cd03c20252097e1acbed1d65487e7258fbadeb",
       "executable": false
     },
     "src/gasket/ui/purchase-approval.ts": {
@@ -2340,7 +2344,7 @@
       "executable": false
     },
     "src/gasket/ui/reliability.ts": {
-      "sha256": "b8233a9f326f77fdd8ad1a68157526a2da81fdafdf00e242b51a5a91d2c645d8",
+      "sha256": "0a8030cd4a40d733daec7d5f33b2670ca6ff7e644748f8728754254b099a48fc",
       "executable": false
     },
     "src/gasket/ui/replenishment.ts": {
@@ -2380,7 +2384,7 @@
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "2a3cd1ca4634b6d47ecfe11e871579105e6a2c2e79c78c482f21c9e4b92dfd23",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {

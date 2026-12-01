@@ -6,7 +6,7 @@
 // fire preventive work or take a counter backwards; it stays visible, flagged.
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
-import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
+import { all, commit, GasketError, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { isLocalTime, localNow, minutesBetween } from './dates'
 import type { Input } from './input'
 import { addMeter, compareMeter, meterNumber } from './quantity'
@@ -118,11 +118,69 @@ export async function feedReading(env: Bindings, actor: Actor, input: Input) {
   const takenOn = takenOnFrom(input, actor, 'takenOn')
   // PM-002: a repeated delivery (same feed, source time and value) is the reading already kept, not a second one.
   const value = valueFor(meter, input.text('value', { max: 30 }))
-  const repeat = await one(env, "SELECT id, quality FROM gk_readings WHERE meter_id = ? AND provenance = 'feed' AND source = ? AND taken_on = ? AND value = ?", meter.id, source, takenOn, value)
-  if (repeat) return { id: repeat.id, meter: meter.id, quality: repeat.quality, normalized: (await meterState(env, meter.id)).readings.find(row => row.id === repeat.id)!.normalized, duplicate: true }
+  const matching = "SELECT id, quality FROM gk_readings WHERE meter_id = ? AND provenance = 'feed' AND source = ? AND taken_on = ? AND value = ?"
+  const args = [meter.id, source, takenOn, value]
+  const repeated = async (repeat: Row) => ({ id: repeat.id, meter: meter.id, source, quality: repeat.quality,
+    normalized: (await meterState(env, meter.id)).readings.find(row => row.id === repeat.id)!.normalized, duplicate: true })
+  const repeat = await one(env, matching, ...args)
+  if (repeat) return repeated(repeat)
   const kept = await readingStatements(env, actor, meter, value, { takenOn, workOrder: null, provenance: 'feed', source, quality: declared })
-  await commit(env, kept.statements, { actor: actor.id, action: 'meter.feed', subject: meter.asset_id, detail: { meter: meter.id, reading: kept.id, value: kept.value, takenOn, source, quality: kept.quality } })
-  return { id: kept.id, meter: meter.id, quality: kept.quality, normalized: kept.normalized, duplicate: false }
+  try {
+    await commit(env, [guard(env, 'feed_already_kept', `NOT EXISTS(${matching})`, ...args), ...kept.statements],
+      { actor: actor.id, action: 'meter.feed', subject: meter.asset_id, detail: { meter: meter.id, reading: kept.id, value: kept.value, takenOn, source, quality: kept.quality } })
+  } catch (error) {
+    if (!(error instanceof GasketError) || error.code !== 'feed_already_kept') throw error
+    return repeated((await one(env, matching, ...args))!)
+  }
+  return { id: kept.id, meter: meter.id, source, quality: kept.quality, normalized: kept.normalized, duplicate: false }
+}
+
+export async function configureVibrationWatch(env: Bindings, actor: Actor, input: Input) {
+  requireCapability(actor, 'register.manage')
+  insist(!actor.service, 'service_scope_forbidden', 403)
+  const meter = await liveMeter(env, input.text('meter', { max: 100 }))
+  insist(meter.kind === 'gauge', 'vibration_requires_gauge')
+  const disabled = input.flag('disabled')
+  if (disabled) {
+    await commit(env, [stmt(env, `UPDATE gk_vibration_watches
+      SET enabled=0, revision=revision+1, proposal_id=NULL, warned_on=NULL WHERE meter_id=? AND enabled=1`, meter.id)],
+      { actor: actor.id, action: 'meter.vibration', subject: meter.asset_id, detail: { meter: meter.id, enabled: false } })
+    return { id: meter.id, enabled: false }
+  }
+  const source = input.text('source', { max: 120 })
+  const warning = meterNumber(input.text('warning', { max: 30 }), 'warning')
+  const alarm = meterNumber(input.text('alarm', { max: 30 }), 'alarm')
+  insist(compareMeter(warning, '0') > 0 && compareMeter(warning, alarm) < 0, 'invalid_vibration_thresholds')
+  const maxGapMinutes = input.integer('maxGapMinutes', { min: 1, max: 1440 })!
+  await commit(env, [stmt(env, `INSERT INTO gk_vibration_watches (meter_id, source, warning_value, alarm_value, max_gap_minutes, lead_id)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(meter_id) DO UPDATE SET
+    source=excluded.source, warning_value=excluded.warning_value, alarm_value=excluded.alarm_value,
+    max_gap_minutes=excluded.max_gap_minutes, lead_id=excluded.lead_id,
+    enabled=1, revision=revision+1, proposal_id=NULL, warned_on=NULL
+    WHERE enabled=0 OR source<>excluded.source OR warning_value<>excluded.warning_value OR alarm_value<>excluded.alarm_value
+    OR max_gap_minutes<>excluded.max_gap_minutes OR lead_id<>excluded.lead_id`, meter.id, source, warning, alarm, maxGapMinutes, actor.id)],
+    { actor: actor.id, action: 'meter.vibration', subject: meter.asset_id, detail: { meter: meter.id, source, warning, alarm, maxGapMinutes, enabled: true } })
+  return { id: meter.id, enabled: true }
+}
+
+export interface VibrationReading {
+  id: string
+  takenOn: string
+  receivedAt: number
+  value: string
+  recordedValue: string
+  quality: string
+  correction: string | null
+}
+
+/** Three latest observations plus one to detect conflicting values at the oldest sample time. */
+export async function vibrationReadings(env: Bindings, meter: string, source: string, through: string) {
+  return all<VibrationReading>(env, `SELECT r.id, r.taken_on AS takenOn, r.entered_at AS receivedAt,
+    COALESCE(j.value,r.value) AS value, r.value AS recordedValue, r.quality, j.id AS correction
+    FROM gk_readings r LEFT JOIN gk_meter_adjustments j ON j.id=(
+      SELECT id FROM gk_meter_adjustments WHERE reading_id=r.id AND kind='correction' ORDER BY recorded_at DESC, id DESC LIMIT 1)
+    WHERE r.meter_id=? AND r.provenance='feed' AND r.source=? AND r.taken_on<=?
+    ORDER BY r.taken_on DESC, r.entered_at DESC, r.id DESC LIMIT 4`, meter, source, through)
 }
 
 /** Declares how late this meter's feed readings may arrive before they are kept as stale; readings already kept keep their quality. */

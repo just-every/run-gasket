@@ -8,13 +8,17 @@ import { codeList } from '../codes'
 import { all } from '../core'
 import { showDate, showInstant, showLocal } from '../dates'
 import { reliability } from '../reliability'
-import { card, checkbox, field, form, h, select, table, tag, woNumber } from './html'
+import { amount, card, checkbox, field, form, h, select, table, tag, woNumber } from './html'
 import { page } from './shell'
 
 const one = (value: number | null, unit: string) => value === null ? '—' : `${value.toFixed(1)} ${unit}`
 const pct = (value: number | null) => value === null ? '—' : `${value.toFixed(1)}%`
 const work = (row: { id: string; number: number; title: string } | null) => row ? h`<a href="/app/work/${row.id}">${woNumber(row.number)}</a> ${row.title}` : h`<span class="gk-muted">No work order</span>`
 const kind = (row: { planned: boolean; failureMode: { label: string } | null }) => row.planned ? 'Planned stop' : `Failure${row.failureMode ? `: ${row.failureMode.label}` : ', not classified'}`
+const VIBRATION_STATUS = {
+  insufficient_coverage: 'Insufficient coverage', below_warning: 'Below warning band', no_rising_trend: 'No rising trend',
+  at_alarm: 'At alarm', early_warning: 'Early vibration warning',
+}
 
 export async function reliabilityPage(env: Bindings, actor: Actor, url: URL) {
   const r = await reliability(env, actor, url)
@@ -43,6 +47,13 @@ export async function reliabilityPage(env: Bindings, actor: Actor, url: URL) {
   const coverage = card('Operating time', r.assets.length ? table(['Asset', 'Hour meter', 'Covered', 'Operating', 'Unknown', 'MTBF'], r.assets.map(row => [`${row.tag} ${row.name}`, row.meter ?? h`<span class="gk-muted">None</span>`,
     row.from ? h`${showLocal(row.from)}<span class="gk-sub">to ${showLocal(row.to)}</span>` : h`<span class="gk-muted">No readings</span>`, one(row.operatingHours, 'h'), one(row.unknownHours, 'h'), one(row.mtbfHours, 'h')]), 'Operating time by asset', { wrap: [0] }) : h`<p class="gk-muted">No asset has an hour meter reading or a stop in this period.</p>`, { id: 'coverage' })
   const definitions = card('Definitions', h`<dl class="gk-pairs">${r.definitions.map(row => h`<div><dt>${row.term}</dt><dd>${row.text}</dd></div>`)}</dl>`, { id: 'definitions' })
+  const vibration = r.vibrationWarnings.length ? card('Live vibration warnings', h`<ul class="gk-plain-list">${r.vibrationWarnings.map(row => h`<li>
+    <strong>${VIBRATION_STATUS[row.status]}</strong> · <a href="/app/assets/${row.asset.id}#vibration">${row.asset.tag} ${row.asset.name}</a> · ${row.meterName}
+    <span class="gk-sub">${row.reason}</span>
+    <span class="gk-sub">${row.source} · Warning ${amount(row.warning, row.unit)} · Alarm ${amount(row.alarm, row.unit)} · Accountable lead: ${row.lead.name}${row.lead.active ? '' : ' (access ended)'}</span>
+    ${row.readings.length ? h`<ul class="gk-plain-list">${row.readings.map(reading => h`<li><a href="/app/assets/${row.asset.id}#reading-${reading.id}">${showLocal(reading.takenOn)} · ${amount(reading.value, row.unit)}</a>${reading.correction ? ' · Corrected' : reading.quality === 'good' ? '' : ` · ${reading.quality}`}</li>`)}</ul>` : ''}
+    ${row.proposal && can(actor, 'proposal.decide') ? h`<p><a href="/app/proposals#proposal-${row.proposal}">Review corrective proposal</a></p>` : ''}
+    </li>`)}</ul>`, { id: 'vibration' }) : ''
   return page(env, 'Reliability', actor, h`<h1>Reliability</h1><p class="gk-lede">${r.asset ? `${r.asset.tag} ${r.asset.name}` : r.site ?? 'The site'}: ${showDate(r.from)} to ${showDate(r.to)}, from ${showLocal(r.window.start)} to ${showLocal(r.window.end)}.</p>${filters}${tiles}
-    <div class="gk-columns"><div class="gk-col-main">${samples}${coverage}${pareto}${repeats}${failures}${planned}</div><div class="gk-col-side">${correct}${definitions}</div></div>`, { url })
+    <div class="gk-columns"><div class="gk-col-main">${vibration}${samples}${coverage}${pareto}${repeats}${failures}${planned}</div><div class="gk-col-side">${correct}${definitions}</div></div>`, { url })
 }

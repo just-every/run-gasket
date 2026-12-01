@@ -6,7 +6,7 @@ import { approveMerge, mergeProposalBasis } from './part-merge'
 // sponsor, without inventing a human approval for autonomous or review dispositions.
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
-import { AUDIT_INSERT, all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
+import { AUDIT_INSERT, all, commit, GasketError, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { Input } from './input'
 import { countPart, partDetail } from './parts'
 import { varianceValue } from './valuation'
@@ -14,10 +14,11 @@ import { createSchedule, scheduleFields } from './schedules'
 import { assign, createCorrective } from './work'
 import { assigneeFits } from './crew'
 import { auditFence, auditRevision, followUpCase } from './agent-follow-up'
-import { isDate } from './dates'
+import { isDate, localNow } from './dates'
 import { canonical } from '../modules/agent-door/policy/document'
 import { fromMilli, meterNumber, toMilli } from './quantity'
 import { assessOutcome, readOutcome } from './outcomes'
+import { verifyVibrationEvidence, vibrationEvidence, vibrationTrend, vibrationWatch, type VibrationEvidence } from './reliability'
 
 const KINDS = ['schedule', 'corrective', 'count', 'reassign', 'interval', 'merge'] as const
 type Kind = typeof KINDS[number]
@@ -84,13 +85,14 @@ function payloadOf(kind: Kind, input: Input): Record<string, string> {
 }
 
 /** A validated proposal as one insert and its audit entry, so a caller can commit it inside its own guarded batch. */
-export async function draftProposal(env: Bindings, actor: Actor, kind: Kind, reasoning: string, raw: Record<string, unknown>) {
+export async function draftProposal(env: Bindings, actor: Actor, kind: Kind, reasoning: string, raw: Record<string, unknown>, vibration?: VibrationEvidence) {
   const payload = payloadOf(kind, Input.of(raw))
   // Validate now so the approver sees a proposal that would run today.
   if (kind === 'schedule') await scheduleFields(env, Input.of(payload))
   if (kind === 'corrective') { insist(isDate(payload.due), 'invalid_due'); insist(await one(env, 'SELECT 1 FROM gk_assets WHERE id = ? AND retired_at IS NULL', payload.asset), 'asset_not_found', 404) }
   if (kind === 'count') toMilli(payload.counted, 'counted', { allowZero: true })
-  const basis = await basisOf(env, kind, payload, actor)
+  const source = await basisOf(env, kind, payload, actor)
+  const basis = vibration ? { ...source, vibration } : source
   const json = JSON.stringify(payload), hash = await sha256Hex(json), id = newId()
   return { id, kind, hash,
     statement: stmt(env, `INSERT INTO ${proposalTable(kind)} (id, kind, payload_json, payload_hash, basis_json, reasoning, prepared_by, prepared_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, kind, json, hash, JSON.stringify(basis), reasoning, actor.id, now()),
@@ -107,6 +109,38 @@ export async function prepare(env: Bindings, actor: Actor, input: Input) {
   return { id: draft.id, kind, hash: draft.hash }
 }
 
+/** Ingest may stage a held draft. One watch links to one proposal until the feed returns below the warning band. */
+export async function stageVibrationWarning(env: Bindings, actor: Actor, meter: string, source: string) {
+  for (let attempt = 0; ; attempt++) {
+    const revision = await auditRevision(env)
+    const watch = await vibrationWatch(env, meter)
+    if (!watch || watch.source !== source) return null
+    const trend = await vibrationTrend(env, watch, localNow(actor.zone))
+    const latest = trend.readings.at(-1)
+    try {
+      if (trend.status === 'below_warning' && watch.warnedOn && latest!.takenOn > watch.warnedOn) {
+        await commit(env, [auditFence(env, revision),
+          stmt(env, 'UPDATE gk_vibration_watches SET proposal_id=NULL, warned_on=NULL WHERE meter_id=?', meter)],
+          { actor: actor.id, action: 'meter.vibration.reset', subject: watch.asset, detail: { meter, reading: latest!.id, proposal: watch.proposal } })
+      }
+      if (trend.status !== 'early_warning' || watch.proposal || !watch.leadActive)
+        return { status: trend.status, proposal: trend.status === 'early_warning' ? watch.proposal : null }
+      requireCapability(actor, 'proposal.prepare')
+      const evidence = await vibrationEvidence(env, watch, trend.readings)
+      const draft = await draftProposal(env, actor, 'corrective',
+        'Three fresh vibration samples rose into the warning band. A qualified maintainer should verify the reading and inspect the asset. Changes in operating load or sensor mounting could also explain the rise.',
+        { asset: watch.asset, title: 'Investigate rising vibration', due: actor.today,
+          description: `Review ${watch.name} on ${watch.assetTag} with ${watch.leadName}. Verify the sensor mounting and operating conditions, then inspect the equipment under the site's safety procedure.` }, evidence)
+      await commit(env, [auditFence(env, revision), draft.statement,
+        stmt(env, 'UPDATE gk_vibration_watches SET proposal_id=?, warned_on=? WHERE meter_id=?', draft.id, latest!.takenOn, meter)],
+        { ...draft.audit, detail: { ...draft.audit.detail, origin: 'vibration_watch', meter, lead: watch.lead, readings: trend.readings.map(reading => reading.id) } })
+      return { status: trend.status, proposal: draft.id }
+    } catch (error) {
+      if (!(error instanceof GasketError) || error.code !== 'stale' || attempt === 3) throw error
+    }
+  }
+}
+
 /** Resolve only an existing corrective proposal; no caller-supplied payload reaches work creation. */
 export async function correctiveProposal(env: Bindings, actor: Actor, id: string, hash: string, revision: number, completed = false) {
   requireCapability(actor, 'proposal.decide')
@@ -119,7 +153,7 @@ export async function correctiveProposal(env: Bindings, actor: Actor, id: string
   const payload = JSON.parse(proposal.payload_json) as Record<string, string>, basis = JSON.parse(proposal.basis_json)
   insist(basis.asset === payload.asset && basis.assetRevision === revision, 'proposal_changed', 409)
   // Outcome investigations have additional source dependencies owned by AGENT-004.
-  insist(!payload.outcome, 'proposal_kind_unsupported', 409)
+  insist(!payload.outcome && !basis.vibration, 'proposal_kind_unsupported', 409)
   const asset = await one(env, 'SELECT id,revision,retired_at FROM gk_assets WHERE id=?', basis.asset)
   insist(asset && !asset.retired_at, 'asset_not_found', 404)
   if (!completed) {
@@ -182,16 +216,19 @@ export async function decide(env: Bindings, actor: Actor, input: Input) {
   }
   insist(input.text('hash', { max: 64 }) === proposal.payload_hash, 'proposal_changed', 409)
   const payload = JSON.parse(proposal.payload_json) as Record<string, string>
-  const basis = await basisOf(env, proposal.kind, payload, actor)
   // Pending pre-upgrade counts retain their original version-bound contract.
   const retainedBasis = JSON.parse(proposal.basis_json)
+  const vibration: VibrationEvidence | undefined = retainedBasis.vibration
+  if (vibration) await verifyVibrationEvidence(env, actor, proposal.id, vibration)
+  const currentBasis = await basisOf(env, proposal.kind, payload, actor)
+  const basis = vibration ? { ...currentBasis, vibration } : currentBasis
   const comparedBasis = proposal.kind === 'count' && !Object.hasOwn(retainedBasis, 'quantityDelta')
     ? { part: (basis as any).part, partRevision: (basis as any).partRevision, moves: (basis as any).moves } : basis
   insist(JSON.stringify(comparedBasis) === proposal.basis_json, 'proposal_stale', 409)
   const command = Input.of(proposal.kind === 'count' ? { ...payload, seen: String((basis as { moves: number }).moves) } : payload)
   // The command and the decision commit in one batch: a second approver finds it decided.
   const also = (resultId: string) => [
-    ...(['reassign', 'interval', 'merge'].includes(proposal.kind) || payload.outcome ? [auditFence(env, revision)] : []),
+    ...(['reassign', 'interval', 'merge'].includes(proposal.kind) || payload.outcome || vibration ? [auditFence(env, revision)] : []),
     ...(proposal.kind === 'corrective' ? correctiveFence(env, proposal) : []),
     guard(env, 'decision_authority_ended', `EXISTS(SELECT 1 FROM gk_members m JOIN oa_operators o ON o.id=m.operator_id WHERE m.id=?
       AND m.status='active' AND o.status='active' AND (o.role='owner' OR (m.role='lead' AND EXISTS(SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))))`, actor.id),
@@ -217,6 +254,7 @@ export async function correctiveApplication(env: Bindings, actor: Actor, input: 
   insist(proposal.kind === 'corrective', 'unsupported_proposal_kind', 409)
   insist(input.text('hash', { max: 64 }) === proposal.payload_hash, 'proposal_changed', 409)
   const payload = JSON.parse(proposal.payload_json) as Record<string, string>
+  insist(!JSON.parse(proposal.basis_json).vibration, 'proposal_kind_unsupported', 409)
   if (completed && proposal.status === 'approved' && proposal.result_id) return { proposal, payload, basis: JSON.parse(proposal.basis_json) }
   insist(proposal.status === 'pending', 'already_decided', 409)
   const basis = await basisOf(env, 'corrective', payload, actor)
