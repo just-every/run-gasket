@@ -1437,10 +1437,6 @@
       "sha256": "decbd8619e40c741708b49639d54282bd19edc4581a782b240d96a423ad47f01",
       "executable": false
     },
-    "scripts/reap-local.py": {
-      "sha256": "11da8aea40e1a1cebb53cdcb1c168888f12abadb02a47129b346c9b5fbbeb8c1",
-      "executable": false
-    },
     "scripts/verify-app.mjs": {
       "sha256": "9ab7a690ef61c9ca80f67d7e0884bb626d59e62cbc37bb68ed0875a02c1ad743",
       "executable": false
