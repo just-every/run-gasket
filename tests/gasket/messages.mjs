@@ -141,8 +141,8 @@ export async function messagesJourney() {
     const forbidden=(await h.api('conversation.start',cookies.tech,{member:people.other})).id
     await assertNoContent(await h.raw(`/api/gasket/conversations/${forbidden}`,{cookie:cookies.lead}))
     await assertNoContent(await h.raw(`/app/messages/${forbidden}`,{cookie:cookies.lead}))
-    await messagesBrowser(h,cookies,id)
     const teamThread = await teamMessages(h, owner, cookies, people, id)
+    await messagesBrowser(h,cookies,id,teamThread)
 
     // A process restart retains original messages, timestamps and each read marker.
     const beforeRestart=await h.api(`conversations/${id}`,cookies.lead)
@@ -247,6 +247,7 @@ async function teamMessages(h, owner, { lead, tech }, people, direct) {
   const read = await h.submit('conversation.read', tech, { conversation: id, through: technicianThread.messages[0].seq }, page)
   assert.equal(read.searchParams.get('notice'), 'Saved.')
   assert.equal((await list(tech)).unread, 0)
+  assert.equal((await h.api(api, tech)).read_seq, technicianThread.messages[0].seq)
   assert.match(await workspace(page, tech), /All messages read\./)
   const reply = send(id, 'I will verify the load.')
   const sent = await h.api('message.send', tech, reply)
@@ -254,6 +255,17 @@ async function teamMessages(h, owner, { lead, tech }, people, direct) {
   await h.api('message.send', tech, { ...reply, conversation: direct }, 409)
   assert.equal((await list(lead)).unread, 1, 'read markers are personal')
   assert.equal((await list(tech)).unread, 0)
+
+  const { id: otherTeam } = await h.api('team.create', owner, { name: 'Mechanical Maintenance', trade: 'Mechanical', member: [people.tech] })
+  const { id: otherThread } = (await h.api('conversations', tech)).find(row => row.team_id === otherTeam)
+  const privateUpdate = send(otherThread, 'Check the bearing on the next round.')
+  const { message: otherMessage } = await h.api('message.send', tech, privateUpdate)
+  assert.ok(!(await h.api('conversations', lead)).some(row => row.id === otherThread))
+  assert.ok(!(await workspace('/app/messages', lead)).includes(otherThread))
+  assert.ok(!(await workspace(`/app/messages/${otherThread}`, lead, 404)).includes(privateUpdate.body))
+  await h.api(`conversations/${otherThread}`, lead, undefined, 404)
+  await h.api('message.send', tech, { ...privateUpdate, conversation: id }, 409)
+  await h.api('conversation.read', tech, { conversation: id, through: otherMessage.seq }, 409)
 
   await h.api('team.member', owner, { team, member: people.tech, remove: true })
   const whileAway = 'Follow-up test scheduled after removal.'
@@ -273,7 +285,9 @@ async function teamMessages(h, owner, { lead, tech }, people, direct) {
 
   await h.api('team.member', owner, { team, member: people.tech })
   await checkListed(tech, true)
-  assert.deepEqual((await h.api(api, tech)).messages, [], 'rejoining preserves the boundary around the absence')
+  const rejoined = await h.api(api, tech)
+  assert.deepEqual(rejoined.messages, [], 'rejoining preserves the boundary around the absence')
+  assert.equal(rejoined.read_seq, 0, 'a former membership read marker is outside the new window')
   assert.ok(!(await workspace(page, tech)).includes(whileAway))
   await h.api('message.send', tech, reply, 409)
   await h.api('conversation.read', tech, forbiddenRead, 409)
@@ -285,7 +299,7 @@ async function teamMessages(h, owner, { lead, tech }, people, direct) {
   return id
 }
 
-async function messagesBrowser(h,cookies,id) {
+async function messagesBrowser(h,cookies,id,teamThread) {
   const { chromium }=await import('@playwright/test')
   const browser=await chromium.launch({headless:true,...(process.env.GASKET_CHROMIUM?{executablePath:process.env.GASKET_CHROMIUM}:{}),args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
   try {
@@ -319,6 +333,17 @@ async function messagesBrowser(h,cookies,id) {
       const small=await page.locator('main').evaluate(el=>[...el.querySelectorAll('p,label,button,textarea,time')].some(node=>parseFloat(getComputedStyle(node).fontSize)<13))
       assert.equal(small,false,'conversation text is readable')
       if(directory)await page.screenshot({path:`${directory}/messages-thread-${width}.png`,fullPage:true})
+      if (width === 390) {
+        await page.getByRole('main').getByRole('link', { name: 'Messages', exact: true }).click()
+        await page.getByRole('link', { name: 'Electrical Maintenance', exact: true }).click()
+        await page.getByRole('heading', { name: 'Electrical Maintenance', exact: true, level: 1 }).waitFor()
+        await page.getByText('Load test begins at the next shift.', { exact: true }).waitFor()
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'the team thread fits a phone')
+        await page.getByRole('button', { name: 'Mark read', exact: true }).click()
+        await page.getByRole('status').filter({ hasText: 'All messages read.' }).waitFor()
+        assert.equal((await h.api(`conversations/${teamThread}`, cookies.tech)).unread, 0)
+        if (directory) await page.screenshot({ path: `${directory}/messages-team-${width}.png`, fullPage: true })
+      }
       await context.close()
     }
   } finally {await browser.close()}

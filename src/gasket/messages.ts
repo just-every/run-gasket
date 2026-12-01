@@ -23,7 +23,7 @@ const canSend = `(c.team_id IS NOT NULL OR (${humanMemberSql('m')}))`
 const messageAfter = 'COALESCE(tm.message_after_seq,0)'
 const identity = 'c.id,c.created_at,m.id AS person_id,m.name AS person,c.team_id,c.team'
 const threadKey = (alias: 'x' | 'r') => `${alias}.conversation_id=COALESCE(c.team_id,c.id) AND ${alias}.is_team=(c.team_id IS NOT NULL)`
-const reads = `LEFT JOIN gk_thread_reads r ON ${threadKey('r')} AND r.member_id=viewer.id`
+const reads = `LEFT JOIN gk_thread_reads r ON ${threadKey('r')} AND r.member_id=viewer.id AND r.read_seq>${messageAfter}`
 const visibleMessages = `${threadKey('x')} AND x.seq>${messageAfter}`
 
 export async function messagePeople(env: Bindings, actor: Actor) {

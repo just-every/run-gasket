@@ -799,7 +799,7 @@ erasure until reconciled; the application does not guess which person owns them.
 
 This PLAN-008 slice supports retained text for direct pairs and maintenance teams at the operational primary site. Current human session and primary-site membership are checked at every door and again within each write batch. Direct conversations are private to the fixed pair. When a participant's access ends, the remaining participant can read the retained history. Sending to the ended person is refused.
 
-Every maintenance team has one conversation. Current team members can list, open, send and mark messages read from the start of their current team membership. Removal closes the thread to that person immediately. Rejoining starts a new visibility window. Owners access conversations under the same participation rules.
+Every maintenance team has one conversation. Current team members can list, open, send and mark messages read from the start of their current team membership. Removal closes the thread to that person immediately. Rejoining starts a new visibility window with a read marker of zero. Owners access conversations under the same participation rules.
 
 - `GET /api/gasket/message-people` supplies eligible people without private contacts.
 - `GET /api/gasket/conversations` supplies the caller's conversations with visible message and unread totals. Team conversations have `team_id` and `team` fields, with null `person_id` and `person`. Direct conversations have `person_id` and `person`, with null team fields.
