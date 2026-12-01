@@ -30,5 +30,5 @@ export async function receivingPanel(env: Bindings, actor: Actor, order: any) {
       <dl><dt>Expiry date</dt><dd>${line.expires_on || 'Not recorded'}</dd><dt>Delivered</dt><dd>${line.quantity}</dd><dt>Usable</dt><dd>${line.usable}</dd><dt>Quarantine</dt><dd>${line.quarantine}</dd><dt>Returned to supplier</dt><dd>${line.returned}</dd><dt>Landed delivery value</dt><dd>${usd(line.value_cents)}</dd></dl>
       ${line.events?.length ? table(['Event', 'From', 'Quantity', 'Reason', 'Who', 'When'], line.events.map((event: any) => [event.kind, event.source, event.quantity, event.reason, event.actor_name, showInstant(event.at, actor.zone)]), 'Inspection and supplier-return history', { wrap: [3, 4] }) : ''}
       ${manage ? form('receipt.inspect', destination, h`${hidden('receiptLine', line.id)}${select('Inspection action', 'kind', [{ value: 'release', label: 'Release quarantine to usable stock' }, { value: 'return', label: 'Return goods to supplier' }])}${select('Source stock', 'source', [{ value: 'quarantine', label: 'Quarantine' }, { value: 'usable', label: 'Usable' }])}${field('Quantity', 'quantity', { attrs: 'inputmode="decimal"' })}${area('Inspection or return reason', 'reason')}`, 'Record inspection', { secondary: true }) : ''}</details>`)}
-  `))}`
+  `, { id: `receipt-${receipt.id}` }))}`
 }

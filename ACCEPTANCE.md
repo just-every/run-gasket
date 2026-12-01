@@ -1337,8 +1337,8 @@ Core · target · **partial**
 1. Draft, approve, partially receive and bill POs from two vendors, then download a monthly purchasing report.
 2. Reconcile commitments, actuals, late quantities and exception age to source documents.
 
-**Evidence.** `src/gasket/purchase-report.ts`; `src/gasket/vendor-follow-up.ts`; `src/gasket/receiving.ts`; `tests/gasket/spend.mjs`; `tests/gasket/vendor-follow-up.mjs`; `tests/gasket/receiving.mjs`
-**Gap.** Source-linked purchasing commitments, releases/emergencies, open/late delivery lines and receipt/quarantine quantities exist; consolidated monthly purchasing downloads, actual bills/financial IDs, vendor quality/lead-time aggregation, approval/exception age and complete site/asset/cost-center reconciliation remain absent.
+**Evidence.** `src/gasket/purchase-report.ts`; `tests/gasket/vendor-scorecard.mjs` — "vendorScorecardJourney"; `tests/gasket/spend.mjs`; `tests/gasket/vendor-follow-up.mjs`; `tests/gasket/receiving.mjs`
+**Gap.** Vendor follow-up has a monthly vendor scorecard and CSV with lead times, late receipts, quarantine/return flags and links to the retained PO and receipt. Source-linked commitments, releases/emergencies and open/late delivery lines also exist. Consolidated monthly spend downloads, actual bills/financial IDs, approval/exception age and complete site/asset/cost-center reconciliation remain absent.
 
 ### Costs, reliability and management reporting
 

@@ -47,6 +47,7 @@ import { nestedJourney } from './nested.mjs'
 import { purchasingJourney } from './purchasing.mjs'
 import { agentFollowUpJourney } from './agent-follow-up.mjs'
 import { vendorFollowUpJourney } from './vendor-follow-up.mjs'
+import { vendorScorecardJourney } from './vendor-scorecard.mjs'
 import { now, zone } from './clock.mjs'
 
 // Standalone journeys own their installations; core retains its shared fixture
@@ -62,7 +63,7 @@ const independent = new Map([
   [safetyJourney,'inventory-3'],
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
-  [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
+  [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'], [vendorScorecardJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
   [outcomeJourney, 'reports'], [agentOutcomePolicyJourney, 'workspace'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
@@ -2567,6 +2568,7 @@ try {
   await check('PART-005 reorder policies and BUY-006 per-order and period auto-buy limits', replenishmentJourney)
 
   await check('BUY-006 vendor delivery follow-up', vendorFollowUpJourney)
+  await check('BUY-008 monthly vendor scorecard and CSV', vendorScorecardJourney)
 
   await check('AGENT-004 measured reliability outcomes', outcomeJourney)
   await check('AGENT-004 company-policy outcome investigations', agentOutcomePolicyJourney)

@@ -35,6 +35,7 @@ import { partMergePage } from './ui/part-merge'
 import { partPhoto } from './part-photos'
 import { replenishmentPage } from './ui/replenishment'
 import { receiptEvidence } from './receiving'
+import { vendorScorecardCsv } from './purchase-report'
 import { vendorFollowUpPage } from './ui/vendor-follow-up'
 // Gasket's public doors: /app pages, /app/do/ACTION form posts, /api/gasket
 // JSON and evidence downloads. Every request resolves the signed-in member
@@ -355,6 +356,7 @@ const pages: Record<string, Page> = {
   partMerge:(env,actor,url)=>partMergePage(env,actor,url),
   partPhoto:(env,actor,_url,id)=>partPhoto(env,actor,id),
   vendorFollowUp: (env,actor,url) => vendorFollowUpPage(env,actor,url),
+  vendorScorecardCsv: async (env,actor,url) => new Response(await vendorScorecardCsv(env,actor,url), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="vendor-scorecard.csv"', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }),
   replenishment: (env,actor,url) => replenishmentPage(env,actor,url),
   receiptEvidence: (env,actor,_url,id) => receiptEvidence(env,actor,id),
   metrics: (env,actor,url) => metricsPage(env,actor,url),

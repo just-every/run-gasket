@@ -1,8 +1,11 @@
 // BUY-003: obligations and explicit exceptions; no inferred bill or actual spend.
 import type { Bindings } from '../auth.server'
 import { requireCapability, type Actor } from './actor'
-import { all, now, one } from './core'
+import { cell } from './audit'
+import { all, insist, now, one } from './core'
+import { daysBetween, isDate, today as siteDay } from './dates'
 import { currentPolicySql } from './purchase-policy'
+import { SUBMITTED } from './vendor-follow-up'
 
 export async function spendReport(env:Bindings,actor:Actor) {
   requireCapability(actor,'work.review')
@@ -21,4 +24,118 @@ export async function spendReport(env:Bindings,actor:Actor) {
     return {...policy,budgetCents:policy.budget_cents,committedCents,remainingCents:policy.budget_cents-committedCents,overrunCents:Math.max(0,committedCents-policy.budget_cents),sources:sources.map(row=>({revisionId:row.revision_id,order:row.order_id,number:row.number,revision:row.revision,amountCents:row.amount_cents,bookedOn:row.booked_on,sourceDoor:`/api/gasket/purchase-orders/${row.order_id}`}))}
   }),commitments,excludedCommitments:excluded,draftsWithoutCompletedAuthority:drafts,emergencies:emergencies.map(row=>({...row,budgetImpact:JSON.parse(row.budget_impact)})),releases,
     policy:'Commitments are approved current revisions and retained sent revisions, each once, less explicit independent releases. Unsent superseded revisions cease to be obligations. Booking uses the original authorization day in the site time zone. No receipts, bills or posted actuals are inferred.'}
+}
+
+interface ReceiptSource {
+  supplier_id: string
+  vendor: string
+  order_id: string
+  number: number
+  revision: number
+  promised_on: string
+  submitted_at: number | null
+  receipt_id: string
+  external_id: string
+  created_at: number
+  line_id: string
+  line_index: number
+  bin: string
+  lot: string
+  serial: string
+  quarantined: number
+  returned: number
+}
+
+interface ScorecardReceipt {
+  vendor: string
+  orderNumber: number
+  orderUrl: string
+  revision: number
+  receiptUrl: string
+  reference: string
+  receivedOn: string
+  promisedOn: string
+  submittedOn: string | null
+  leadDays: number | null
+  lateDays: number
+  flagged: { id: string; label: string; quarantined: boolean; returned: boolean }[]
+}
+
+export async function vendorScorecard(env: Bindings, actor: Actor, url: URL) {
+  requireCapability(actor, 'board.read')
+  const month = url.searchParams.get('month') ?? actor.today.slice(0, 7)
+  const firstDay = `${month}-01`
+  insist(isDate(firstDay), 'invalid_scorecard_month')
+  const start = new Date(`${firstDay}T00:00:00Z`), next = new Date(start)
+  next.setUTCMonth(next.getUTCMonth() + 1)
+  const dayMs = 86_400_000
+  // Bound the query in UTC, then check the exact site-local receipt date.
+  const sources = await all<ReceiptSource>(env, `SELECT r.supplier_id,json_extract(v.snapshot,'$.supplier.name') AS vendor,
+    r.order_id,p.number,v.revision,json_extract(v.snapshot,'$.deliveryOn') AS promised_on,s.claimed_at AS submitted_at,
+    r.id AS receipt_id,r.external_id,r.created_at,l.id AS line_id,l.line_index,l.bin,l.lot,l.serial,
+    l.quarantine_milli>0 AS quarantined,
+    EXISTS(SELECT 1 FROM gk_receipt_events e WHERE e.receipt_line_id=l.id AND e.kind='return') AS returned
+    FROM gk_receipts r JOIN gk_receipt_lines l ON l.receipt_id=r.id
+    JOIN gk_purchase_orders p ON p.id=r.order_id JOIN gk_purchase_revisions v ON v.id=r.revision_id
+    LEFT JOIN gk_purchase_sends s ON s.revision_id=v.id AND s.state IN ${SUBMITTED} AND s.claimed_at<=r.created_at
+    WHERE r.created_at>=? AND r.created_at<? ORDER BY r.supplier_id,r.created_at,r.seq,l.line_index,l.seq`,
+  start.getTime() - dayMs, next.getTime() + dayMs)
+  const byVendor = new Map<string, Map<string, ScorecardReceipt>>()
+  for (const row of sources) {
+    const receivedOn = siteDay(actor.zone, row.created_at)
+    if (!receivedOn.startsWith(`${month}-`)) continue
+    let receipts = byVendor.get(row.supplier_id)
+    if (!receipts) byVendor.set(row.supplier_id, receipts = new Map())
+    let receipt = receipts.get(row.receipt_id)
+    if (!receipt) {
+      const submittedOn = row.submitted_at === null ? null : siteDay(actor.zone, row.submitted_at)
+      const orderUrl = `/app/purchase-orders/${row.order_id}`
+      receipt = {
+        vendor: row.vendor, orderNumber: row.number, orderUrl, revision: row.revision,
+        receiptUrl: `${orderUrl}#receipt-${row.receipt_id}`, reference: row.external_id,
+        receivedOn, promisedOn: row.promised_on, submittedOn,
+        leadDays: submittedOn === null ? null : daysBetween(submittedOn, receivedOn),
+        lateDays: Math.max(0, daysBetween(row.promised_on, receivedOn)), flagged: [],
+      }
+      receipts.set(row.receipt_id, receipt)
+    }
+    if (row.quarantined || row.returned) {
+      const label = [`Line ${row.line_index + 1}`, row.bin, row.lot, row.serial].filter(Boolean).join(' · ')
+      receipt.flagged.push({ id: row.line_id, label, quarantined: Boolean(row.quarantined), returned: Boolean(row.returned) })
+    }
+  }
+  const vendors = [...byVendor].map(([id, records]) => {
+    const receipts = [...records.values()].map(receipt => ({
+      ...receipt,
+      quarantinedLines: receipt.flagged.filter(line => line.quarantined).length,
+      returnedLines: receipt.flagged.filter(line => line.returned).length,
+    }))
+    const leadTimes = receipts.flatMap(receipt => receipt.leadDays === null ? [] : [receipt.leadDays])
+    return {
+      id, name: receipts.at(-1)!.vendor, receipts,
+      lateReceipts: receipts.filter(receipt => receipt.lateDays > 0).length,
+      averageLeadDays: leadTimes.length ? (leadTimes.reduce((sum, days) => sum + days, 0) / leadTimes.length).toFixed(2) : null,
+      leadSamples: leadTimes.length,
+      quarantinedLines: receipts.reduce((sum, receipt) => sum + receipt.quarantinedLines, 0),
+      returnedLines: receipts.reduce((sum, receipt) => sum + receipt.returnedLines, 0),
+      flaggedLines: receipts.reduce((sum, receipt) => sum + receipt.flagged.length, 0),
+    }
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  return { month, vendors }
+}
+
+export async function vendorScorecardCsv(env: Bindings, actor: Actor, url: URL) {
+  const { month, vendors } = await vendorScorecard(env, actor, url)
+  const columns = ['Month', 'Vendor ID', 'Vendor', 'PO', 'PO revision', 'Receipt', 'Received on', 'Promised on', 'Submitted on',
+    'Lead days', 'Days late', 'Quarantined lines', 'Returned lines', 'Flagged lines',
+    'Quarantined receipt line IDs', 'Returned receipt line IDs', 'Order URL', 'Receipt URL']
+  const rows = vendors.flatMap(vendor => vendor.receipts.map(receipt => [
+    month, vendor.id, receipt.vendor, `PO-${receipt.orderNumber}`, receipt.revision, receipt.reference,
+    receipt.receivedOn, receipt.promisedOn, receipt.submittedOn, receipt.leadDays, receipt.lateDays,
+    receipt.quarantinedLines, receipt.returnedLines, receipt.flagged.length,
+    receipt.flagged.filter(line => line.quarantined).map(line => line.id).join(' '),
+    receipt.flagged.filter(line => line.returned).map(line => line.id).join(' '),
+    new URL(receipt.orderUrl, url).href, new URL(receipt.receiptUrl, url).href,
+  ]))
+  return [columns, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }

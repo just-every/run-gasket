@@ -80,6 +80,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/part-photos/([\\w-]+)$','partPhoto'],
   ['^/app/parts/merge$','partMerge'],
   ['^/app/vendor-follow-up$', 'vendorFollowUp'],
+  ['^/app/vendor-follow-up\\.csv$', 'vendorScorecardCsv'],
   ['^/app/replenishment$', 'replenishment'],
   ['^/app/receipt-evidence/([\\w-]+)$', 'receiptEvidence'],
   ['^/app/spend-policy$', 'spendPolicy'],
