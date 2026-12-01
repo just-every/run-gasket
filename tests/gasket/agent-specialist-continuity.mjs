@@ -91,6 +91,18 @@ export default async function specialistContinuity() {
     const maintenance = async () => ({ assets: await h.api('assets', owner), work: await h.api('work', owner), procedures: await h.api('checklists', owner), audit: await h.api('audit', owner) })
     const assetArgs = specialists.map((_, i) => ({ tag: `synthetic-gasket-${i}`, name: `Synthetic specialist pump ${i}`, location: 'Workshop', idempotency_key: randomUUID() }))
     const beforeSetup = await maintenance()
+    // No signed envelope names the company yet, so its tokens are refused outright.
+    for (const [i, sponsor] of specialists.entries()) {
+      const name = 'gasket.assets.create'
+      const unbound = await h.raw('/mcp', { headers: { Authorization: `Bearer ${await token(sponsor)}`, 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/call', 'Mcp-Name': name },
+        body: { jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name, arguments: assetArgs[i] } } })
+      assert.equal(unbound.status, 401)
+      assert.match(unbound.headers.get('www-authenticate') ?? '', /resource_metadata=/)
+      await unbound.body?.cancel()
+      assert.deepEqual(await maintenance(), beforeSetup, 'a token before the company is bound changes no maintenance facts or native audit')
+    }
+    console.log('PROBE SURFACE-007 unbound: MCP create before any company envelope -> 401 with a resource-metadata challenge and no maintenance effects')
+    await policy(null)
     for (const [i, sponsor] of specialists.entries()) {
       assert.equal(code(await tool(sponsor, 'gasket.assets.create', assetArgs[i])), 'policy_unset')
       assert.deepEqual(await maintenance(), beforeSetup, 'an unanswered company policy changes no maintenance facts or native audit')

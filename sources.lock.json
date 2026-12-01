@@ -4824,7 +4824,7 @@
       "executable": false
     },
     "tests/gasket/agent-specialist-continuity.mjs": {
-      "sha256": "193ef315bea140de73cd6d0a05a76de9149e3260901a34b83ddaacec9ae103d7",
+      "sha256": "315501e0b9a7437dc12c42e556103449bcf349a40a9d43c705dff8fa79603213",
       "executable": false
     },
     "tests/gasket/agent-stock-browser.mjs": {
