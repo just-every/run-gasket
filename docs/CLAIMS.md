@@ -20,7 +20,7 @@ A claim is done when every clause behind it is done, missing when every one is m
 | 12 | Calendar, meter and route schedules create work overnight and chase overdue work to completion. | `PM-001` partial; `PM-002` done; `ASSET-008` partial; `PM-006` done; `AGENT-005` partial | partial |
 | 13 | A scan reports a leak with evidence and becomes linked corrective work. | `REQ-002` partial; `REQ-003` done; `FIELD-009` partial | partial |
 | 14 | The bill goes to QuickBooks once it matches the delivery. | `BUY-004` done; `BUY-005` missing; `INT-003` missing | partial |
-| 15 | The agent reads invoice lines and retains the recorded purchasing decision. | `AGENT-008` missing; `BUY-003` done; `BUY-005` missing | partial |
+| 15 | The agent reads invoice lines and retains the recorded purchasing decision. | `AGENT-008` partial; `BUY-003` done; `BUY-005` missing | partial |
 | 16 | Signed work preserves procedure, original evidence, parts and labor cost, and independent review. | `FIELD-004` partial; `FIELD-005` partial; `FIELD-006` done; `REPORT-001` done; `FIELD-007` done | partial |
 | 17 | Backlog hours and assets down are visible before first shift. | `GAS-10` partial; `REPORT-004` done | partial |
 | 18 | The monthly PDF/CSV pack arrives with source-linked PM, downtime, MTTR, MTBF and Pareto measures. | `REPORT-002` done; `REPORT-003` done; `REPORT-004` done; `REPORT-005` done; `REPORT-006` partial; `ADMIN-002` partial | partial |

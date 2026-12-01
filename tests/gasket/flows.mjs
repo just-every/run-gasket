@@ -38,6 +38,7 @@ import { installation } from './installation.mjs'
 import { automationJourney, connectorJourney } from './automation.mjs'
 import { pmInterruptionJourney } from './pm-interruption.mjs'
 import { replenishmentJourney } from './replenishment.mjs'
+import { purchasingDocumentsJourney } from './purchasing-documents-browser.mjs'
 import { receivingJourney } from './receiving.mjs'
 import { workReturnsJourney } from './work-returns.mjs'
 import { purchaseOrdersJourney } from './purchase-orders.mjs'
@@ -2563,6 +2564,7 @@ try {
   await check('PART-003 damaged work returns and retained value', workReturnsJourney)
 
   await check('BUY-004 partial receiving, inspection and returns', async () => { await receivingJourney(h,cookie) })
+  await check('AGENT-008 local purchasing documents and reviewed drafts', async () => { await purchasingDocumentsJourney(h,cookie) })
 
   await check('PART-005 reorder policies and BUY-006 per-order and period auto-buy limits', replenishmentJourney)
 

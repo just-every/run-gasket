@@ -1,3 +1,5 @@
+import { billSource } from './supplier-bills'
+import { supplierBillPage, supplierBillsPage } from './ui/supplier-bills'
 import { printPackPage, printPreviewPage, printSheetPage } from './ui/print-packs'
 import { paperOriginal, printPackPdf } from './print-packs'
 import { printError, printText } from './print-catalog'
@@ -356,6 +358,9 @@ const pages: Record<string, Page> = {
   partPhoto:(env,actor,_url,id)=>partPhoto(env,actor,id),
   vendorFollowUp: (env,actor,url) => vendorFollowUpPage(env,actor,url),
   replenishment: (env,actor,url) => replenishmentPage(env,actor,url),
+  supplierBills: guarded(actor => can(actor, 'site.manage'), supplierBillsPage),
+  supplierBill: guarded(actor => can(actor, 'site.manage'), supplierBillPage),
+  supplierBillSource: guarded(actor => can(actor, 'site.manage'), (env, _actor, _url, id) => billSource(env, id)),
   receiptEvidence: (env,actor,_url,id) => receiptEvidence(env,actor,id),
   metrics: (env,actor,url) => metricsPage(env,actor,url),
   spendPolicy: (env,actor,url) => spendPolicyPage(env,actor,url),

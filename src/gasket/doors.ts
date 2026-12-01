@@ -82,6 +82,8 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/vendor-follow-up$', 'vendorFollowUp'],
   ['^/app/replenishment$', 'replenishment'],
   ['^/app/receipt-evidence/([\\w-]+)$', 'receiptEvidence'],
+  ['^/app/supplier-bills$', 'supplierBills'], ['^/app/supplier-bills/([\\w-]+)$', 'supplierBill'],
+  ['^/app/supplier-bill-sources/([\\w-]+)$', 'supplierBillSource'],
   ['^/app/spend-policy$', 'spendPolicy'],
   ['^/app/metrics$', 'metrics'],
   ['^/app/programs$', 'nested'],

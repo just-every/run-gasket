@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1949,7 +1949,7 @@ Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 
 #### AGENT-008 — Extract source-linked purchasing documents
 
-Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012 · Rules D-1
+Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012 · Rules D-1
 
 **Requirement.** The agent reads supplier quotes, invoices, POs and packing-slip photos or PDFs to prepare part/vendor matches, pack conversions, prices, taxes and receipt/bill lines with highlighted source regions and confidence. Ambiguous matches remain visible. Creating a draft carries standard; binding a purchase or bill carries money and commitment, decided by company policy. Physical delivery is evidenced by stores rather than inferred from a document.
 
@@ -1957,8 +1957,8 @@ Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 1. Upload a skewed packing slip and invoice with a new vendor part, mismatched unit pack and tax.
 2. Inspect highlighted source matches and exceptions; under the held company policy correct and approve bill creation, and inspect unchanged inventory until stores records physical receipt.
 
-**Evidence.** None.
-**Gap.** No document extraction, confidence/source-region matching or reviewed purchasing-document creation.
+**Evidence.** `tests/gasket/purchasing-documents-browser.mjs` — purchasingDocumentsJourney: reads a skewed packing-slip photo and scanned invoice PDF in the browser, reviews highlighted OCR fields, resolves uncertain supplier and stock matches and pack/tax exceptions, retains the corrected bill draft and original, and verifies stock moves only after stores separately records delivery.
+**Gap.** English PNG/JPEG and PDF extraction is available for packing slips and invoices. Quote and PO extraction, agent-door policy execution, binding bill approval and accounting handoff remain open.
 
 #### AGENT-009 — Accountable agent execution and measurable value
 
