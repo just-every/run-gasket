@@ -29,6 +29,10 @@ CREATE TRIGGER gk_guard_available BEFORE INSERT ON gk_guard WHEN NEW.ok IS NOT 1
 BEGIN SELECT RAISE(ABORT,'gasket_guard_insufficient_available'); END;
 CREATE TRIGGER gk_guard_source_stock BEFORE INSERT ON gk_guard WHEN NEW.ok IS NOT 1 AND NEW.code='source_stock_unavailable'
 BEGIN SELECT RAISE(ABORT,'gasket_guard_source_stock_unavailable'); END;
+-- Keep named refusals from the other migrations even when this trigger runs first.
 CREATE TRIGGER gk_guard_other BEFORE INSERT ON gk_guard WHEN NEW.ok IS NOT 1 AND NEW.code NOT IN
- ('stale','insufficient_stock','return_exceeds_issue','insufficient_available','source_stock_unavailable')
+ ('stale','insufficient_stock','return_exceeds_issue','insufficient_available','source_stock_unavailable',
+  'supplier_inactive','automation_changed','intake_rate_limited','portal_changed','label_retired','retention_hold',
+  'contractor_recipient_is_member','external_repair_exists','external_repair_requires_acceptance','invoice_already_recorded',
+  'checklist_sources_changed','checklist_draft_published')
 BEGIN SELECT RAISE(ABORT,'gasket_guard_failed'); END;

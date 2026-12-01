@@ -350,7 +350,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "511447a981e60048bfaa7c470734987ed8fa8d751113248bd38e331adc389729",
+      "sha256": "9c52b02d6ea4eea362e876c5f735aec30024cb87a6f9b80191badb3fd836f2f7",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -930,7 +930,7 @@
       "executable": false
     },
     "migrations/core/0136_reservation_picks.sql": {
-      "sha256": "7950502aac203218eead6288b1f8cd495430cadcc137c06682b9a5571dbb235e",
+      "sha256": "7a25e398a541a9cfad5c0e3f3767eadf5451921e9496baf15c8657367f81914e",
       "executable": false
     },
     "migrations/core/0137_request_email.sql": {
