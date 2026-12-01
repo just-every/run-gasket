@@ -626,8 +626,12 @@ export async function requesterJourney() {
     assert.equal(closed.completion.summary,summary)
     assert.equal(closed.completion.at,(await h.api(workPath,cookie.owner)).closed_at)
     const html=await page.locator('main').innerHTML(), json=JSON.stringify(closed)
+    const existingLink = await h.raw(staffPath,{cookie:cookie.tech})
+    assert.equal(existingLink.status,200,'existing links remain available to the original requester')
+    const existingHtml = await existingLink.text()
+    assert.ok(existingHtml.includes(summary))
     for(const secret of [work,other.description,assessment,internalWork,internalAsset,internalReview,'Private scheduling details']) {
-      assert.ok(!html.includes(secret) && !json.includes(secret),`requester view keeps ${secret} private`)
+      assert.ok(!html.includes(secret) && !existingHtml.includes(secret) && !json.includes(secret),`requester view keeps ${secret} private`)
     }
     const originalPath=`/app/request-files/${closed.files[0].id}`
     for(const path of [myPath,staffPath,originalPath,photoPath,triagePhotoPath]) {

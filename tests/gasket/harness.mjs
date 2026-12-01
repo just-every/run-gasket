@@ -6,14 +6,14 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { emittedWorker } from '../emitted-worker.mjs'
 import { offset } from './clock.mjs'
-import { installation as newInstallation } from './installation.mjs'
+import { migratedInstallation } from './installation.mjs'
 
 export async function harness({ vars, bindings = {}, installation, clockOffset = offset, clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate } = {}) {
   const secret = () => randomBytes(32).toString('base64url')
   vars ??= { OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: secret(), SETUP_TOKEN: secret() }
   vars = { ...vars, ...bindings }
   const owned = !installation
-  if (owned) { installation = await newInstallation(); await installation.migrate() }
+  if (owned) installation = await migratedInstallation()
   const worker = await emittedWorker(vars, { installation: installation.root, offset: clockOffset, instant: clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate }), origin = worker.origin
   /** Stops the Worker and keeps the installation's data; close also removes an installation made here. */
   let stopped = false

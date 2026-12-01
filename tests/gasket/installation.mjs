@@ -3,7 +3,8 @@
 // emitted Worker runs on. GAS-11 exports one with `rer export` and restores the
 // archive into an empty one with `rer import`.
 import { execFile } from 'node:child_process'
-import { copyFile, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises'
+import { rmSync } from 'node:fs'
+import { copyFile, cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,7 @@ import { promisify } from 'node:util'
 
 const checkout = fileURLToPath(new URL('../../', import.meta.url))
 const exec = promisify(execFile)
+const state = '.wrangler/state'
 // The scratch installation is its own root: a parent rer operation's lock token (rer verify passes one down) names this checkout, not it.
 const { RER_LOCAL_OPERATION: _parent, ...environment } = process.env
 const run = async (command, args, cwd) => {
@@ -28,8 +30,30 @@ export async function installation() {
   await symlink(join(checkout, 'node_modules'), join(root, 'node_modules'))
   return {
     root,
-    migrate: () => run(join(checkout, 'node_modules/.bin/wrangler'), ['d1', 'migrations', 'apply', 'foundation', '--local', '--persist-to', '.wrangler/state', '--config', 'wrangler.jsonc'], root),
+    migrate: () => run(join(checkout, 'node_modules/.bin/wrangler'), ['d1', 'migrations', 'apply', 'foundation', '--local', '--persist-to', state, '--config', 'wrangler.jsonc'], root),
     rer: (...args) => run(join(checkout, 'node_modules/.bin/rer'), [...args, '--cwd', root, '--non-interactive'], root),
     remove: () => rm(root, { recursive: true, force: true }),
+  }
+}
+
+let baseline
+async function migratedBaseline() {
+  const clean = await installation()
+  // The baseline only ever sees the migration command. Each journey gets its
+  // own copy before starting a Worker, including journeys with two companies.
+  process.once('exit', () => rmSync(clean.root, { recursive: true, force: true }))
+  await clean.migrate()
+  return join(clean.root, state)
+}
+
+export async function migratedInstallation() {
+  const source = await (baseline ??= migratedBaseline())
+  const target = await installation()
+  try {
+    await cp(source, join(target.root, state), { recursive: true })
+    return target
+  } catch (error) {
+    await target.remove()
+    throw error
   }
 }

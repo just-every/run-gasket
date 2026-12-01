@@ -81,6 +81,7 @@ function limbleTargets(importer: string, version: string): D1ImportContext['stor
 }
 
 interface AssetTarget { id: string; tag: string; level: Level; retired_at: number | null }
+type AssetClaim = { artifactHash: string; sourceHash: string; valueHash: string }
 interface ImportRow {
   row: number
   id: string
@@ -95,7 +96,7 @@ interface ImportRow {
 
 // Visit each parent chain once. Put a same-file parent before its children so
 // both forward checkpoints and reverse checkpoints respect the foreign key.
-function orderRows(rows: ImportRow[], existing: Map<string, AssetTarget>, claimed: Map<string, { artifactHash: string; valueHash: string }>) {
+function orderRows(rows: ImportRow[], existing: Map<string, AssetTarget>, claimed: Map<string, AssetClaim>) {
   const byId = new Map(rows.filter(row => !row.outcome.rejection).map(row => [row.id, row]))
   const ordered: ImportRow[] = []
   const done = new Set<ImportRow>()
@@ -163,7 +164,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   const tags = new Map([...existing.values()].map(asset => [asset.tag.toLowerCase(), asset.id]))
   const claimed = new Map((await all<{ target_id: string; record_json: string }>(env,
     "SELECT target_id,record_json FROM ik_provenance WHERE destination=? AND target_kind='asset' AND reversed=0", destination))
-    .map(row => [row.target_id, JSON.parse(row.record_json) as { artifactHash: string; valueHash: string }]))
+    .map(row => [row.target_id, JSON.parse(row.record_json) as AssetClaim]))
   const seen = new Set<string>()
   const rows: ImportRow[] = []
 
@@ -171,6 +172,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     const row = sheet.rowNumbers?.[index + 1] ?? index + 2, id = cells[idColumn]?.trim() ?? ''
     const get = (name: string) => cells[column(name) ?? -1]?.trim() ?? ''
     const payload = Object.fromEntries(cells.flatMap((cell, i) => header[i] ? [[header[i], cell]] : []))
+    const payloadHash = sha256(canonicalJson(payload))
     const targetId = assetId(id), tag = `LIM-${id}`
     const parentValue = get('Parent Asset ID')
     const parent = /^0+$/.test(parentValue) ? '' : parentValue
@@ -183,6 +185,8 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       insist(!seen.has(id), `Duplicate Limble asset ID ${id}`)
       seen.add(id)
       insist(!cells.some((cell, i) => cell.trim() && !header[i]), 'Row has values without column headings')
+      insist(!prior || prior.sourceHash === payloadHash,
+        `Limble asset ${id} was already imported with different source values. Review changes on the existing Gasket asset.`)
       if (!prior || prior.artifactHash === hash) {
         insist(!parent || validId(parent), 'Parent Asset ID must be a numeric Limble asset ID')
         insist(name && name.length <= 160, 'Asset Name is required and must be at most 160 characters')
@@ -199,17 +203,17 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         const value = { tag, name, location, serial, model, category, custodian: null, criticality: criticality.key,
           level, parentId: parent ? assetId(parent) : null, notes: notes || null,
           ...(Object.keys(customValues).length ? { customValues } : {}) }
-        if (!prior || prior.valueHash === sha256(canonicalJson(value))) {
-          const effect: TargetEffect = { targetKind: 'asset', targetId, value }
-          outcome = { effects: [effect] }
-        }
+        insist(!prior || prior.valueHash === sha256(canonicalJson(value)),
+          `Limble asset ${id} was already imported with a different mapping. Review changes on the existing Gasket asset.`)
+        const effect: TargetEffect = { targetKind: 'asset', targetId, value }
+        outcome = { effects: [effect] }
       }
     } catch (error) {
       if (!(error instanceof GasketError)) throw error
       outcome = { effects: [], rejection: error.code }
     }
     rows.push({ row, id, parent, level, name, location, outcome, alreadyImported: Boolean(prior),
-      source: { namespace, kind: 'asset', sourceId: '', payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: hash,
+      source: { namespace, kind: 'asset', sourceId: '', payload, payloadHash, artifactHash: hash,
         location: { artifact: file.filename, pointer: sheet.name, row } } })
   }
 

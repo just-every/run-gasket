@@ -109,7 +109,9 @@ export async function limbleMoveInJourney() {
         '740227,"Reducer, line 4",Assembly,000311,740211',
       ].join('\r\n')
       const later = await company.api('limble.preview', owner, { assets: file('later-asset-list.csv', laterCsv) })
-      assert.deepEqual(later.accepted.map(row => row.alreadyImported), [true, false])
+      assert.deepEqual(later.accepted.map(row => [row.tag, row.alreadyImported]), [['LIM-740227', false]])
+      assert.deepEqual(later.rejected.map(row => row.row), [2])
+      assert.match(later.rejected[0].reason, /already imported with different source values/)
       const laterJob = await company.api('limble.apply', owner, applyInput(later))
       assert.equal(laterJob.state, 'completed')
       const withNew = await company.api('assets', owner)
@@ -118,6 +120,7 @@ export async function limbleMoveInJourney() {
       const reducer = withNew.find(asset => asset.tag === 'LIM-740227')
       assert.deepEqual([reducer.name, reducer.location, reducer.serial], ['Reducer, line 4', 'Assembly', '000311'])
       assert.equal(reducer.parent_id, compressor.id)
+      assert.deepEqual(await company.api('limble.apply', owner, applyInput(later)), laterJob)
 
       const refusal = await company.api('limble.job', lead, { job: job.job, action: 'undo' }, 409)
       assert.equal(refusal.error, 'undo_blocked')

@@ -184,7 +184,7 @@ async function runApply(context: D1ImportContext, job: string, checkpoint: numbe
   try {
     return { job, state: (await applyD1ImportBatches(job, context)).state }
   } catch (error) {
-    if (!(error instanceof Error) || !/IMPORT_ATOMIC_GUARD|gasket_guard_failed|UNIQUE constraint failed/.test(error.message)) throw error
+    if (!(error instanceof Error) || !/IMPORT_ATOMIC_GUARD|TARGET_REVISION_CONFLICT|gasket_guard_failed|UNIQUE constraint failed/.test(error.message)) throw error
     const latest = await readD1ImportJob(job, context)
     if (latest.state === 'completed' || (latest.state === 'applying' && latest.checkpoint > checkpoint)) return { job, state: latest.state }
     throw new GasketError('fiix_destination_changed', 409)
