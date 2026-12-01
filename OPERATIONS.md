@@ -43,15 +43,8 @@ is suppressed and nothing is captured. Treat a printed `RER_OPEN` URL as a
 credential: it signs in as the owner. Private settings are
 kept in `.dev.vars` with mode 0600 and are not copied into build output.
 
-Local export creates a private archive with an integrity receipt and explicit
-exclusions. The foundation has no product-domain tables or background jobs; an
-edition's archive contains the supported domain tables and resources that its
-adapter declares. Owner/auth, bookkeeping, private settings and
-transient runtime state are excluded. Import validates and restores atomically
-into an empty destination; confirmed reset preserves export archives. Run setup
-after restore to establish a fresh owner. Each first-party seed verifies local
-export/import/export equivalence across its supported resources. Remote transfer
-is available only when the adapter declares complete resource coverage.
+See [Back up and restore Gasket](#back-up-and-restore-gasket) for the local
+archive procedure. For a seed upgrade, follow [UPGRADING.md](UPGRADING.md).
 
 Preserve ambiguous state and applied migration history. Never place a remote
 credential, owner secret or local resource ID in source. A schema change needs
@@ -80,12 +73,53 @@ Agent runs (More, Agent runs) stay off until the installation has `AI_ENABLED` s
 Managed hosting supplies the RER mail relay URL, sender and private credential. Assisted hosting collects the selected provider's sender and private key; Cloudflare also requires its account ID. Configure a verified sender before sending production sign-in mail. Local development continues to suppress mail.
 
 
-After a successful local archive command, open Settings, then Automation to
-inspect the completed backup time, backup age and recovered snapshot time.
-Keep the archive itself safe: a receipt does not prove the file is still present.
-After a restore, compare original attachment digests and accepted records with
-the source archive, then use Confirm restore drill. The server checks product
-record counts and records the owner's explicit attestation. A failed or merely
-staged import does not become a successful restore receipt or drill. Resume
-individual PM schedules and automation rules only after this reconciliation;
-rotate connector signing keys before deliberately reconnecting receivers.
+## Back up and restore Gasket
+
+Use a register CSV such as `/app/assets.csv` for spreadsheets or a handoff to
+another system. Use the installation archive for recovery. The archive
+inventories portable D1 tables and R2 originals, including maintenance records,
+custom fields, audit attribution, portal and site settings, and member accounts.
+Keep the company Git commit and private runtime configuration with the archive
+in protected storage. Source branding, private settings, sessions, sign-in
+tokens, connector signing keys and usable service credentials are outside the
+portable backup. Gasket archives contain private business and personal data.
+
+On the source checkout, stop the app and capture the backup. Use a new
+filename for each recovery point. Keep the source checkout and data available
+during the drill.
+
+```sh
+rer dev --stop
+rer preview --stop
+rer export --output exports/gasket-before-upgrade.rer
+git rev-parse HEAD
+sha256sum exports/gasket-before-upgrade.rer
+```
+
+Use a separate, clean clone of the company repository at the saved commit
+(or the candidate commit when rehearsing an upgrade). From that checkout:
+
+```sh
+rer install
+rer import --input /absolute/path/to/gasket-before-upgrade.rer --yes
+rer setup --owner-email owner@example.com
+rer dev
+```
+
+Keep the destination empty until import. Running setup or opening the app
+first can create owner or product rows that block restore. Use the original
+owner mailbox in setup because the archive preserves durable account IDs and
+attribution. Use a fresh sign-in for every person. Supply a later archive
+with `--journal /absolute/path/to/later.rer` when restoring across known
+erasures. This protection depends on keeping and supplying the later archive.
+Gasket's archive commands operate on local state.
+
+As owner, open **More → Automation** (`/app/automation`). Compare the recovered
+record counts, sample asset and work IDs, and original attachment digests with
+the source and the archive, then choose **Confirm restore drill**. The server
+checks product counts and records the owner's attestation. A receipt records a
+completed operation. Keep and verify the archive separately.
+
+Review each restored PM schedule and automation rule before resuming it.
+Connector subscriptions come back paused and require new signing keys.
+Service credentials and delegated resource grants require deliberate reissue.

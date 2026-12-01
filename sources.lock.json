@@ -168,7 +168,7 @@
       "executable": false
     },
     ".gitignore": {
-      "sha256": "468465668a38f7e86737a2bd67973078c1663eff5c8fbf8314e06f7d285836f8",
+      "sha256": "3328b77d409f001cca6d628db30e05df6a8a9af5a140f4c85e9688a0b514613a",
       "executable": false
     },
     ".node-version": {
@@ -824,7 +824,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "3ae556281142dcb05ca9262c0a78a148921f5bb7e05c49b9fd8e823b5e80f3b5",
+      "sha256": "6f8905b675618d6bfff014a289314ad3fa2313ad97a3ccb3b590350b87cb87ea",
       "executable": false
     },
     "package.json": {
@@ -1068,7 +1068,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "bde8297119769af72d9fafc078a7415869e6dd141156a3c58e350b23a0f94174",
+      "sha256": "a44c7e7e1f2f6a3da2c74a08a222c870dc7ffe6714f3384c6add14ed742d5f59",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1092,7 +1092,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "c820551e30a5b378d1c322c15f1099df0dd3c2e9874c35e8f41e56bfda04918f",
+      "sha256": "94107c8f42aa51d363ea7aaa39198f70676be28c86da0258aa1b016a7788181a",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -5117,6 +5117,10 @@
     },
     "tsconfig.json": {
       "sha256": "722b028ab0c49191f72308e69f2079d3a62cd6489d0405de50f97ded2f9a4c08",
+      "executable": false
+    },
+    "UPGRADING.md": {
+      "sha256": "a5c81f24efc0c0f4c6a54a64d2641e560065e7b6f4fd8e9dadaabf399899257c",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
