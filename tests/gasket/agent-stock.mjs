@@ -13,7 +13,7 @@ import { installation } from './installation.mjs'
 // This exercises the same Wrangler migration command an owner runs, not a schema mock.
 async function migrationProof() {
   const old = await installation()
-  const migrations = ['migrations/core/0070_merge_proposals.sql', 'migrations/core/0115_repair_proposals.sql', 'migrations/core/0116_repair_requisitions.sql']
+  const migrations = ['migrations/core/0070_merge_proposals.sql', 'migrations/core/0128_repair_proposals.sql', 'migrations/core/0129_repair_requisitions.sql']
   const run = promisify(execFile)
   const sql = async command => JSON.parse((await run(join(old.root,'node_modules/.bin/wrangler'),
     ['d1','execute','foundation','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc','--json','--command',command],

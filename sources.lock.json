@@ -178,7 +178,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "37d8afafeccc75028974c43643c1665e7b83addd4d9fb27129b80fa1a02e5013",
+      "sha256": "8ed734d4729e1c1dd5a50118d3d2f6163a467c825743e963ed32cd571f9ccbfc",
       "executable": false
     },
     "agent-surface.json": {
@@ -210,7 +210,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "bdd28065aa75fbf74d697d76cf185c3444e2b2f2d24cad56f584f98634047cb0",
+      "sha256": "ac92bfdc9f6b174e737784417e58262f87e9ca6b1542ce0aba5ff7e5cf644703",
       "executable": false
     },
     "DEMO.md": {
@@ -5134,7 +5134,7 @@
       "executable": false
     },
     "tests/gasket/agent-stock.mjs": {
-      "sha256": "06964691ee1e7ea5cee2feebdb163521581547eed5bf6d9790a7107725f177a3",
+      "sha256": "e54fdb08af6eaabf10a8b0840ec50c18fb07b805bcf00ed329284e708328b7ba",
       "executable": false
     },
     "tests/gasket/agent-work-parity.mjs": {
@@ -5190,7 +5190,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "527763971cd9143c0c8a2893ad6fe153f4808c08be7ece58f80c9f13ae928dcb",
+      "sha256": "2020be705f694b583c469e9f260bc6bf7623614a87bd4b6913cb85ccf44b0ac1",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
