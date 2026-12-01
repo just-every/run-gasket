@@ -5,21 +5,20 @@ MaintainX** (`/app/move-in`). See [IMPORT.md](IMPORT.md) for the supported
 exports and review steps. Installation archives use the
 [fresh-restore procedure](OPERATIONS.md#back-up-and-restore-gasket).
 
-Start a published seed with one line:
-`npx -y @runeditrun/rer dev just-every/<repo>`, for example
-`npx -y @runeditrun/rer dev just-every/run-inkwell`. It clones the seed into
-`./<repo>`, installs its dependencies, sets up a local owner and starts the app.
+Outside a checkout, start Gasket with
+`npx -y @runeditrun/rer dev just-every/run-gasket`. It clones the seed into
+`./run-gasket`, installs its dependencies, sets up a local owner and starts the app.
 The clone has every commit and release tag (file contents arrive as a checkout
 needs them), so `git checkout <tag>` adopts an older release.
-To set up without starting, use `npx -y @runeditrun/rer setup just-every/<repo>`.
+To set up without starting, use `npx -y @runeditrun/rer setup just-every/run-gasket`.
 Without Node 22 or later, the [RER installer](https://runeditrun.com) runs the
-same line: `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/<repo>`.
+same line: `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-gasket`.
 It installs `rer` in `~/.local/bin` with its own Node and edits no shell
 profile: when `~/.local/bin` is not on PATH for new terminals, its install step
 ends with the one command that adds it for your shell (for zsh:
 `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && export PATH="$HOME/.local/bin:$PATH"`);
-run it once. To start the seed again later, run `cd <repo> && rer dev` (the
-folder is the repository name). `npm install -g @runeditrun/rer` is another way to
+run it once. To start the seed again later, run `cd run-gasket && rer dev`.
+`npm install -g @runeditrun/rer` is another way to
 install `rer`. The installer's Node stays private to `rer`: it puts no `node`,
 `npm` or `npx` on PATH. First-party commands fetch and verify
 the exact pnpm version declared in `package.json` when it is missing, using

@@ -32,8 +32,8 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 
 This guide ships with a composed, runnable foundation edition. To install for a
 real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+edition's checkout root. `rer` runs project verbs with the version of
+`@runeditrun/rer` pinned in this checkout's `package.json`.
 
 ```sh
 rer install
@@ -94,6 +94,9 @@ rer import --input exports/installation.rer --yes
 rer deploy
 rer describe
 ```
+
+Before running verification on a fresh machine, install the
+[pinned Chromium build](RUN-LOCALLY.md#install-for-a-real-owner).
 
 Reset removes declared local data and settings. Import requires an empty
 destination and explicit confirmation. Read `RUN-LOCALLY.md` for supported

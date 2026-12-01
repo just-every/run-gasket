@@ -11,14 +11,17 @@ import { all } from '../core'
 import { card, field, form, h, hidden, raw, select, table, tag, woNumber, type Html } from './html'
 import { SETTINGS, page } from './shell'
 
-// US time zones first; a site saved in another zone keeps it as an option.
+// Keep the common US choices first and preserve saved IANA aliases.
 const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu', 'UTC']
+const WORLD_ZONES = Intl.supportedValuesOf('timeZone')
 export const ZONE_LABELS: Record<string, string> = { 'America/New_York': 'Eastern (New York)', 'America/Chicago': 'Central (Chicago)', 'America/Denver': 'Mountain (Denver)', 'America/Phoenix': 'Arizona (Phoenix, no daylight saving)', 'America/Los_Angeles': 'Pacific (Los Angeles)', 'America/Anchorage': 'Alaska (Anchorage)', 'Pacific/Honolulu': 'Hawaii (Honolulu)', UTC: 'UTC' }
 
 export async function sitePage(env: Bindings, actor: Actor, url: URL, { first = false } = {}) {
   const current = await site(env)
+  const zone = current?.timezone ?? 'America/New_York'
+  const zones = [...new Set([...ZONES, zone, ...WORLD_ZONES])].map(value => ({ value, label: ZONE_LABELS[value] ?? value.replaceAll('_', ' ') }))
   const intro = first ? h`<div class="gk-first"><h1>Set up your site</h1><p class="gk-lede">Name the site whose equipment Gasket keeps, and its time zone. Due dates, readings and downtime use this clock.</p></div>` : h`<h1>Site</h1>`
-  const siteCard = card('Site', form('site.configure', first ? '/app/assets' : '/app/site', h`${field('Site name', 'name', { value: current?.name ?? '' })}${select('Time zone', 'timezone', [...ZONES, ...(current?.timezone && !ZONES.includes(current.timezone) ? [current.timezone] : [])].map(zone => ({ value: zone, label: ZONE_LABELS[zone] ?? zone.replace('_', ' ') })), current?.timezone ?? 'America/New_York')}${field('PM lead time (days)', 'leadDays', { type: 'number', value: String(current?.lead_days ?? 7), attrs: 'min="0" max="90"', hint: 'How many days before its due date the scheduler issues preventive work.' })}`, first ? 'Save and register equipment' : 'Save'), { id: 'site' })
+  const siteCard = card('Site', form('site.configure', first ? '/app/assets' : '/app/site', h`${field('Site name', 'name', { value: current?.name ?? '' })}${select('Time zone', 'timezone', zones, zone)}${field('PM lead time (days)', 'leadDays', { type: 'number', value: String(current?.lead_days ?? 7), attrs: 'min="0" max="90"', hint: 'How many days before its due date the scheduler issues preventive work.' })}`, first ? 'Save and register equipment' : 'Save'), { id: 'site' })
   // FIELD-009: the owner turns the technician (maintainer) create-work right off or on for this site.
   const technicians = current ? card('Technician-created work', h`<p>${current.technician_create_work ? 'Maintainers may raise corrective and emergency work themselves, take it or leave it for a lead, and record work already done.' : 'Maintainers at this site cannot raise work themselves; leads and the owner raise it for them.'}</p>
     ${form('site.technicianWork', '/app/site', current.technician_create_work ? '' : hidden('allowed', 'yes'), current.technician_create_work ? 'Turn off for this site' : 'Turn on for this site', { secondary: true })}`, { id: 'technician-work' }) : ''

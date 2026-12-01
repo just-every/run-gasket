@@ -5,6 +5,7 @@ import { resourceGrants } from '../resource-authority'
 // site chip and the signed-in person at its foot; the page on the pale ground
 // beside it. Under 900px the rail folds into a top bar with a menu.
 import type { Bindings } from '../../auth.server'
+import { ink } from '../../base/theme-frame'
 import branding from '../../branding.json'
 import { bindIds } from '../../bind-ids'
 import { ICONS } from '../../icon-head'
@@ -68,6 +69,14 @@ const headers = {
   'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 }
 
+// Setup validates this before writing branding.json. Check hand-edited values
+// here too before placing them in a stylesheet.
+const accent = /^#[0-9a-f]{6}$/i.test(branding.primaryColor) ? branding.primaryColor : '#1a40e2'
+const accentText = ink(accent)
+const accentShade = accentText === '#ffffff' ? 'black' : 'white'
+const brandStyle = `:root{--gk-accent:${accent};--rer-accent-text:${accentText};--gk-accent-strong:color-mix(in srgb,${accent} 80%,${accentShade});--gk-accent-soft:color-mix(in srgb,${accent} 8%,white)${accentText === '#ffffff' ? `;--rer-link:${accent};--rer-focus:${accent}` : ''}}`
+let brandStyleHash: Promise<string> | undefined
+
 const current = (path: string) => path === '/app' || path.startsWith('/app/work') ? '/app'
   : path.startsWith('/app/checklists') ? '/app/schedules'
   : [...NAV, ...SETTINGS].find(item => item.href !== '/app' && path.startsWith(item.href))?.href ?? ''
@@ -94,7 +103,7 @@ async function rail(env: Bindings, actor: Actor, here: string) {
 export async function page(env: Bindings, title: string, actor: Actor | null, body: Html, { url, status = 200, bar, script, language }: { url?: URL; status?: number; bar?: Html; script?: string; language?: IntakeLanguage } = {}): Promise<Response> {
   const notice = url?.searchParams.get('notice'), error = url?.searchParams.get('error')
   const nav = actor ? await rail(env, actor, url ? current(url.pathname) : '') : ''
-  const document = h`<!doctype html><html lang="${language?.locale ?? 'en-US'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${branding.name}</title>${raw(ICONS)}<link rel="preload" href="/fonts/inter/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/gasket.css"></head><body>
+  const document = h`<!doctype html><html lang="${language?.locale ?? 'en-US'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${branding.name}</title>${raw(ICONS)}<link rel="preload" href="/fonts/inter/inter-variable-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/rer-theme.css"><link rel="stylesheet" href="/gasket.css"><style>${raw(brandStyle)}</style></head><body>
 <a class="gk-skip" href="#main-content">${language?.text('skip') ?? 'Skip to content'}</a><div class="gk-app${actor ? '' : ' gk-app-bare'}">${nav}<main id="main-content" tabindex="-1" class="gk-main${bar ? ' gk-has-bar' : ''}">${notice ? h`<p class="gk-flash" role="status">${notice}</p>` : ''}${error ? h`<p class="gk-flash gk-error" role="alert">That did not work: ${describeError(error)}</p>` : ''}${body}</main></div>${bar ? h`<div class="gk-bar"><div class="gk-bar-inner">${bar}</div></div>` : ''}<script src="/workspace-forms.js" defer></script>${script ? h`<script src="${script}" defer></script>` : ''}</body></html>`
   const withReceipts = bindIds(document.html, '<g-id>').replace(/(<form\b(?=[^>]*method="post")[^>]*action="\/app\/[^"]+"[^>]*>)([\s\S]*?)(<\/form>)/g, (_whole, opening: string, fields: string, closing: string) => {
     const existing = fields.match(/name="__gk_save" value="([a-f0-9-]{36})"/i)?.[1]
@@ -102,5 +111,8 @@ export async function page(env: Bindings, title: string, actor: Actor | null, bo
     const identity = existing ? '' : `<input type="hidden" name="__gk_save" value="${id}"><input type="hidden" name="__gk_source" value="${esc(url ? url.pathname + url.search : '/app')}">`
     return opening.replace(/>$/, ' target="_blank" rel="noopener">') + identity + `<noscript><p>Save results open in a new tab. Keep this draft until the result is confirmed. If the connection fails, <a href="/app/save-receipts/${id}" target="_blank" rel="noopener">check save receipt</a> before submitting again.</p></noscript>` + fields + closing
   })
-  return new Response(withReceipts, { status, headers: {...headers, 'content-security-policy': headers['content-security-policy'] + "; script-src 'self'; connect-src 'self'"} })
+  brandStyleHash ??= crypto.subtle.digest('SHA-256', new TextEncoder().encode(brandStyle))
+    .then(hash => btoa(String.fromCharCode(...new Uint8Array(hash))))
+  const policy = headers['content-security-policy'].replace("style-src 'self'", `style-src 'self' 'sha256-${await brandStyleHash}'`)
+  return new Response(withReceipts, { status, headers: {...headers, 'content-security-policy': policy + "; script-src 'self'; connect-src 'self'"} })
 }

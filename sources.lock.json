@@ -188,7 +188,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "c54b42aa1f86f5e874136fc499643d9af46da48c55f3d60de0db07779a63f6cf",
+      "sha256": "2937ab477dd0fb62f5ebf1c653c027983f7bb65247c1ad1867e30e825d73272d",
       "executable": false
     },
     "API.md": {
@@ -308,7 +308,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "a7ff534cebc8c5ee3cf2a842aa34709c6b2bc15a8baa1c92818e319a4acf67c5",
+      "sha256": "495f551d49e55d79cc83125cbc8a7493bca39449720588e9db97c155d87b9394",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -820,7 +820,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "ceb91929a311e02e549bbc8f5da421c25dea2fdd5365df1e8051cdde502e383b",
       "executable": false
     },
     "openapi.json": {
@@ -896,7 +896,7 @@
       "executable": false
     },
     "public/fonts/fonts.css": {
-      "sha256": "8ec574ff626df0bdbdcd19e56204eeb62f85dc17d165c8ff77a815acf418a26f",
+      "sha256": "fb79a9b8280a6a267678165e28e8ec29243fcd4575ce86d17223deaf68429a70",
       "executable": false
     },
     "public/fonts/inter/inter-report.ttf": {
@@ -924,7 +924,7 @@
       "executable": false
     },
     "public/gasket.css": {
-      "sha256": "3e1886df43ee16f06b96dae0a348763f460461dc9b2717672db42ee977280d49",
+      "sha256": "4bdcc6ec28f490666160fe88cd743c735cf0ec730ff3242c79154539193d0100",
       "executable": false
     },
     "public/label-scan.js": {
@@ -944,7 +944,7 @@
       "executable": false
     },
     "public/rer-theme.css": {
-      "sha256": "59616e19d941064dcc65e739efe502000ba7bfb17dd13db08cc76d0ff5b54821",
+      "sha256": "263889ce05df5c8ea28a9aa09ddd7aaeedd90af4ed0e01db103a6d18d07e527b",
       "executable": false
     },
     "public/site/closing-1152.avif": {
@@ -1100,7 +1100,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "fc6dac39fd0b8c58474907f06e1b710951742b183946d0c96ab05486a8d5cb53",
+      "sha256": "3351bc9f74d365a6baa74ba076dfcabaa95edff3718c455c2834410e4b6948c6",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -2368,7 +2368,7 @@
       "executable": false
     },
     "src/gasket/ui/requests.ts": {
-      "sha256": "d038a279750b252a58cd3ac3e69ce31533d147a3c1c24f52fafd154138a3d9bf",
+      "sha256": "af8838e1477e0f34fa428dfbe1b7000d67096cd33dd9daec0fa1f6f55940d922",
       "executable": false
     },
     "src/gasket/ui/rules.ts": {
@@ -2384,11 +2384,11 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "4c9ce5f4e6d36c0ae134aea0588b3563e4d63f1ca325919b3ad412ae8e0f6ce6",
+      "sha256": "26d483bae7556c16eb8c65ad997ba3fe52c102b59924bfdccda6439f3c37485d",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "cf0fa106e420feafb8b53acd6a819b5ee5169a7ec8aad8c1747a81512908071c",
+      "sha256": "495f7d39f45b1701d7c5d7f21910cc4025aa24839544821e053656fd05a4fdbf",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
@@ -4852,7 +4852,7 @@
       "executable": false
     },
     "tests/gasket/atlas-adoption.mjs": {
-      "sha256": "585091da149904ea40ab1b0444c41a4201fb7bdbde1738039d44df01f51ba447",
+      "sha256": "f9c19c8e115acfd59ad1e5fff6ebd30f06ebeff0269a055e810f3c29acc7de05",
       "executable": false
     },
     "tests/gasket/automation.mjs": {
@@ -4872,7 +4872,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "40ee14c44442ce70b2c08718d57d750b79240805fad76dcd6ee38b679bc4ab3f",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {

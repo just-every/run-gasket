@@ -1,26 +1,14 @@
-# Foundation setup adapter
+# Gasket setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+To bring in a maintenance register, sign in as owner and go to **More → Move
+in from MaintainX** (`/app/move-in`). Review the plan, approve the exact
+preview and reconcile the imported records. See [IMPORT.md](IMPORT.md) for
+formats and Undo. To restore a Gasket installation archive, follow the
+[fresh-restore procedure](OPERATIONS.md#back-up-and-restore-gasket).
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-gasket` (`dev` in place of
+`setup` also starts the app).
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
@@ -29,7 +17,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Gasket owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -45,6 +33,12 @@ may prompt for it or accept the documented owner-email flag. Managed secrets
 are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.
 Keep setup defaults factual and do not infer owner identity or credentials.
+
+After first sign-in, set the maintenance site name and time zone. Under
+**More**, use **Request portals** to set the public intake heading and label
+wording, **Custom fields** to extend the register, and **Notices** to set
+overdue escalation. The [Atlas Robotics example](examples/atlas-robotics/README.md)
+shows how these settings work together.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,
@@ -73,8 +67,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The portability adapter validates and restores an
+installation archive into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.

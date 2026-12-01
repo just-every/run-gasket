@@ -1,5 +1,6 @@
 import { printPacksJourney } from './print-packs.mjs'
 import { messagesJourney } from './messages.mjs'
+import { atlasAdoptionJourney } from './atlas-adoption.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
@@ -58,6 +59,7 @@ const independent = new Map([
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
+  [atlasAdoptionJourney, 'inventory-3'],
   [requiredMigrationJourney,'inventory-1'],
   [safetyJourney,'inventory-3'],
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
@@ -106,6 +108,7 @@ try {
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)
   await check('Private manual links retain session and revision boundaries', privateFileLinksJourney)
+  await check('Atlas adoption, maintainer handoff and fresh archive restore', atlasAdoptionJourney)
   await check('Versioned API paging and durable write retries', apiJourney)
   await check('Isolation evidence and portable compliance pack',safetyJourney)
   await check('Qualification expiry and resource booking constraints',qualificationPlanningJourney)

@@ -9,20 +9,12 @@ fields and the existing chase rule. Apply it in a clean company checkout.
 
 Copy [branding.json](branding.json) to `src/branding.json` before the first
 `rer dev`, or supply its values as `APP_NAME` and `PRIMARY_COLOR` in private
-setup answers with your owner email. This version also reads static theme
-tokens. In the company checkout, set `--rer-accent`, `--rer-link` and
-`--rer-focus` in `public/rer-theme.css` and `--blue` in
-`public/fonts/fonts.css` to `#006353`. Set the intake mark's alt text in
-`src/gasket/ui/requests.ts` to `Atlas Robotics`. These are business source
-overrides. Keep them in a company commit, regenerate its source lock, and
-review those paths when [upgrading](../../UPGRADING.md).
+setup answers with your owner email. The workspace and public intake
+use the configured colour and name. Keep the resulting `src/branding.json`
+in a company commit and [regenerate its source lock](../../UPGRADING.md).
 
-Finish the site as **Berlin Integration Workshop**. The current site form
-lists U.S. zones and UTC. Set `Europe/Berlin` through the normal
-`POST /api/gasket/site.configure` action with
-`{"name":"Berlin Integration Workshop","timezone":"Europe/Berlin","leadDays":7}`
-using the owner session and same-origin request. Reload the Site page to
-check the saved zone.
+Finish the site as **Berlin Integration Workshop**, select **Europe/Berlin**
+for **Time zone** and leave the preventive maintenance lead time at seven days.
 
 In **More → Request portals**, create **Atlas Robotics Fleet Support**.
 Select **Anyone with a published label** and give consent for this test portal.
