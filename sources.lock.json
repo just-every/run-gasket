@@ -4800,7 +4800,7 @@
       "executable": false
     },
     "tests/gasket/agent-outcome-policy.mjs": {
-      "sha256": "d5355d83648399290bff0794d77f41523334243f4ec8b24d3a0a78b79f2fdca5",
+      "sha256": "aaf00aa8d6aa2c0393b2bd0ac90bba1adf40ff20622a725e53821dc1747ae3ac",
       "executable": false
     },
     "tests/gasket/agent-procedure-revisions.mjs": {
