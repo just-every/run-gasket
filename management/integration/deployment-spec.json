@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_vibration_watches.sql",
+      "sha256": "4ccd9f8dde687280ab9f346568764d5b53f8abed1225a2699c5482b0fef82696",
+      "sql": "-- AGENT-001: one named feed and one active warning episode per watched gauge.\nCREATE TABLE gk_vibration_watches (\n  meter_id TEXT PRIMARY KEY REFERENCES gk_meters(id) ON DELETE CASCADE,\n  source TEXT NOT NULL,\n  warning_value TEXT NOT NULL,\n  alarm_value TEXT NOT NULL,\n  max_gap_minutes INTEGER NOT NULL CHECK (max_gap_minutes BETWEEN 1 AND 1440),\n  lead_id TEXT NOT NULL REFERENCES gk_members(id),\n  revision INTEGER NOT NULL DEFAULT 1,\n  enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),\n  proposal_id TEXT REFERENCES gk_proposals(id),\n  warned_on TEXT,\n  CHECK ((proposal_id IS NULL) = (warned_on IS NULL))\n);\nCREATE INDEX gk_readings_vibration_feed ON gk_readings(meter_id, source, taken_on)\n  WHERE provenance = 'feed';\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

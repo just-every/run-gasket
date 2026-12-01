@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1856,7 +1856,7 @@ Core · target · **partial**
 
 #### AGENT-001 — Detect developing failures from live evidence
 
-Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012 · Rules D-1
+Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012 · Rules D-1
 
 **Requirement.** A reliability agent combines fresh sensor trends, meter quality, OEM references and repeated failure/work history to surface developing faults before breakdown. It cites exact observations, coverage, confidence and competing explanations, prepares a deduplicated corrective proposal and names an accountable lead. Work creation carries standard, and relied-on maintenance sign-off carries commitment; the company policy decides their execution. Physical equipment safety remains with qualified people under SAFE-001.
 
@@ -1864,8 +1864,8 @@ Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 1. Feed authorized rising vibration, missing samples and two comparable historical failures through ingest.
 2. Inspect a source-cited proposal before the failure threshold, explicit insufficient-coverage state for gaps and no live work beyond the lead's grant.
 
-**Evidence.** None.
-**Gap.** No live reliability analysis, predictive fault proposal, confidence or evidence-coverage engine.
+**Evidence.** `tests/gasket/vibration-warnings.mjs` — authorized feed ingest of rising vibration below the configured alarm, source-linked readings and two completed same-asset repairs, replay and episode deduplication, explicit missing and held sample states, independent approval and stale evidence refusal through the Reliability and Proposals doors.
+**Gap.** The deterministic vibration watch covers a configured gauge and feed. OEM reference verification, broader fault inference, calibrated confidence and company-policy execution across agent actions remain unproved.
 
 #### AGENT-002 — Stage an executable repair around production
 

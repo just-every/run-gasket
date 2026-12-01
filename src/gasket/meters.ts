@@ -178,7 +178,7 @@ export async function vibrationReadings(env: Bindings, meter: string, source: st
   return all<VibrationReading>(env, `SELECT r.id, r.taken_on AS takenOn, r.entered_at AS receivedAt,
     COALESCE(j.value,r.value) AS value, r.value AS recordedValue, r.quality, j.id AS correction
     FROM gk_readings r LEFT JOIN gk_meter_adjustments j ON j.id=(
-      SELECT id FROM gk_meter_adjustments WHERE reading_id=r.id AND kind='correction' ORDER BY recorded_at DESC, id DESC LIMIT 1)
+      SELECT id FROM gk_meter_adjustments WHERE meter_id=r.meter_id AND reading_id=r.id AND kind='correction' ORDER BY recorded_at DESC, id DESC LIMIT 1)
     WHERE r.meter_id=? AND r.provenance='feed' AND r.source=? AND r.taken_on<=?
     ORDER BY r.taken_on DESC, r.entered_at DESC, r.id DESC LIMIT 4`, meter, source, through)
 }

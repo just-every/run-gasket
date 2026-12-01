@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { localNow } from '../../src/gasket/dates.ts'
+import { now, zone } from './clock.mjs'
+import { harness } from './harness.mjs'
+
+export async function vibrationWarningJourney() {
+  const instant = now()
+  const h = await harness({ clockInstant: instant, pmGate: true }) // The PM test gate supplies the adjustable Worker clock.
+  try {
+    const at = minutes => localNow(zone, instant + minutes * 60_000)
+    const today = at(0).slice(0, 10)
+    const owner = await h.owner()
+    await h.api('site.configure', owner, { name: 'Harbour Vibration Test', timezone: zone })
+    const member = async (name, role) => {
+      const email = `${role}@example.test`
+      const { id } = await h.api('access.give', owner, { name, email, role })
+      return { id, cookie: await h.signIn(email) }
+    }
+    const lead = await member('Lea Chen', 'lead')
+    const tech = await member('Max Ortiz', 'maintainer')
+    const source = 'Bearing sensor A'
+    const main = await assetAndGauge('VIB-01', 'Cooling pump')
+    const gaps = await assetAndGauge('VIB-02', 'Spare pump')
+    const config = gauge => ({ meter: gauge, source, warning: '8', alarm: '10', maxGapMinutes: '15' })
+    async function assetAndGauge(tag, name) {
+      const { id: asset } = await h.api('asset.create', lead.cookie, { tag, name, location: 'Plant room' })
+      const { id: meter } = await h.api('meter.create', lead.cookie, { asset, name: 'Drive-end vibration', unit: 'mm/s', kind: 'gauge' })
+      return { asset, meter }
+    }
+    const report = async ({ asset }) => (await h.api(`reliability?asset=${asset}`, lead.cookie)).vibrationWarnings[0]
+    const submitFeed = (gauge, value, minutes, options = {}) =>
+      h.api('meter.feed', lead.cookie, { meter: gauge.meter, source, value, takenOn: at(minutes), unit: 'mm/s', ...options })
+    await h.api('meter.vibration', tech.cookie, config(main.meter), 403)
+    await h.api('meter.vibration', lead.cookie, { ...config(main.meter), warning: '10' }, 400)
+    const route = `/app/assets/${main.asset}`
+    const assetPage = await (await h.raw(route, { cookie: lead.cookie })).text()
+    assert.match(assetPage, /Save vibration watch/)
+    assert.equal((await h.submit('meter.vibration', lead.cookie, config(main.meter), route)).searchParams.get('error'), null)
+    await h.api('meter.vibration', lead.cookie, config(gaps.meter))
+    assert.equal((await report(main)).status, 'insufficient_coverage')
+
+    await h.api('code.set', lead.cookie, { kind: 'failure_mode', key: 'bearing', label: 'Bearing failure' })
+    async function repair(gauge, title, started) {
+      const { id: workOrder } = await h.api('workorder.create', lead.cookie, { asset: gauge.asset, title, due: today, assignee: tech.id })
+      const { downtime } = await h.api('downtime.start', tech.cookie, { workOrder, startedOn: at(started), reason: title, failureMode: 'bearing' })
+      await h.api('downtime.end', tech.cookie, { workOrder, endedOn: at(started + 30) })
+      const read = () => h.api(`work/${workOrder}`, tech.cookie)
+      await h.api('workorder.submit', tech.cookie, { workOrder, version: (await read()).version })
+      await h.api('workorder.review', owner, { workOrder, version: (await read()).version, decision: 'approve' })
+      return { workOrder, downtime }
+    }
+    const earlier = await repair(main, 'Replaced the drive-end bearing', -2880)
+    const later = await repair(main, 'Repaired the drive-end bearing mount', -1440)
+    const other = await repair(gaps, 'Bearing repair on the spare pump', -900)
+
+    const first = await submitFeed(main, '6', -25)
+    const second = await submitFeed(main, '7.4', -15)
+    assert.equal(second.vibration.status, 'insufficient_coverage')
+    assert.deepEqual(await h.api('proposals', lead.cookie), [])
+    const [third, replay] = await Promise.all([submitFeed(main, '8.3', -5), submitFeed(main, '8.3', -5)])
+    const proposalId = third.vibration.proposal
+    assert.ok(proposalId)
+    assert.deepEqual([third.duplicate, replay.duplicate].sort(), [false, true])
+    assert.equal(replay.id, third.id)
+    assert.equal(replay.vibration.proposal, proposalId)
+    assert.deepEqual(third.created, [], 'a warning does not raise threshold-triggered work')
+    assert.equal((await submitFeed(main, '8.7', -3)).vibration.proposal, proposalId, 'one draft through a sustained rise')
+
+    await submitFeed(gaps, '6.5', -50)
+    await submitFeed(gaps, '7.5', -15)
+    await submitFeed(gaps, '7', -30, { source: 'A different sensor' })
+    const partial = await submitFeed(gaps, '8.5', -5)
+    assert.deepEqual(partial.vibration, { status: 'insufficient_coverage', proposal: null })
+    const missing = await report(gaps)
+    assert.match(missing.reason, /Samples are missing/)
+    assert.deepEqual(missing.readings.map(row => row.value), ['6.5', '7.5', '8.5'])
+    assert.equal((await submitFeed(gaps, '8.8', -2, { quality: 'suspect' })).vibration.status, 'insufficient_coverage')
+    assert.match((await report(gaps)).reason, /held for quality/)
+
+    const proposals = await h.api('proposals', lead.cookie)
+    assert.equal(proposals.length, 1)
+    const [proposal] = proposals
+    assert.deepEqual([proposal.id, proposal.kind, proposal.status, proposal.payload.asset, proposal.prepared_by], [proposalId, 'corrective', 'pending', main.asset, lead.id])
+    const evidence = proposal.basis.vibration
+    assert.deepEqual(evidence.readings.map(reading => [reading.id, reading.takenOn, reading.value, reading.quality]), [
+      [first.id, at(-25), '6', 'good'], [second.id, at(-15), '7.4', 'good'], [third.id, at(-5), '8.3', 'good'],
+    ])
+    assert.deepEqual([evidence.source, evidence.warning, evidence.alarm, evidence.lead.id], [source, '8', '10', lead.id])
+    assert.deepEqual(evidence.repairs.map(row => [row.id, row.work.id]), [[later.downtime, later.workOrder], [earlier.downtime, earlier.workOrder]])
+    assert.ok(!evidence.repairs.some(row => row.work.id === other.workOrder))
+    assert.deepEqual(await h.api('work', lead.cookie), [], 'ingest left the corrective work held for approval')
+
+    const reliabilityPage = await (await h.raw('/app/reliability', { cookie: lead.cookie })).text()
+    for (const item of ['Early vibration warning', 'Insufficient coverage', `/app/proposals#proposal-${proposalId}`, `${route}#reading-${third.id}`])
+      assert.ok(reliabilityPage.includes(item), item)
+    const reviewPage = await (await h.raw('/app/proposals', { cookie: owner })).text()
+    for (const item of ['Vibration evidence', 'Comparable repairs', 'Accountable lead', `/app/work/${earlier.workOrder}`, `/app/work/${later.workOrder}`, 'Approve and run'])
+      assert.ok(reviewPage.includes(item), item)
+    assert.match(await (await h.raw(route, { cookie: lead.cookie })).text(), new RegExp(`id="reading-${third.id}"`))
+    assert.equal((await h.raw('/api/gasket/reliability')).status, 401)
+    assert.equal((await h.raw('/app/reliability', { cookie: tech.cookie })).status, 403)
+
+    const approval = { proposal: proposalId, hash: proposal.payload_hash, decision: 'approve' }
+    await h.api('proposal.decide', tech.cookie, approval, 403)
+    assert.equal((await h.api('proposal.decide', lead.cookie, approval, 403)).error, 'own_proposal')
+    assert.equal((await h.submit('proposal.decide', owner, approval, '/app/proposals')).searchParams.get('error'), null)
+    const approved = (await h.api('proposals', owner)).find(row => row.id === proposalId)
+    assert.equal(approved.status, 'approved')
+    assert.equal((await h.api(`work/${approved.result_id}`, lead.cookie)).title, 'Investigate rising vibration')
+    assert.deepEqual((await h.api('work', lead.cookie)).map(row => row.id), [approved.result_id])
+    assert.deepEqual((await submitFeed(main, '10', -1)).vibration, { status: 'at_alarm', proposal: null })
+
+    assert.equal((await h.setClockInstant(instant + 30 * 60_000)).status, 204)
+    assert.equal((await report(main)).status, 'insufficient_coverage', 'age is checked after ingest as well')
+    await submitFeed(main, '4', 10)
+    await submitFeed(main, '6', 20)
+    const next = await submitFeed(main, '8.4', 25)
+    assert.ok(next.vibration.proposal && next.vibration.proposal !== proposalId, 'new episode after the watch re-arms')
+    const pending = (await h.api('proposals', owner)).find(row => row.id === next.vibration.proposal)
+    await h.api('meter.adjust', lead.cookie, { kind: 'correction', reading: next.id, value: '6.5', reason: 'Verified actual sensor output' })
+    assert.equal((await h.api('proposal.decide', owner, { ...approval, proposal: pending.id, hash: pending.payload_hash }, 409)).error, 'proposal_stale')
+  } finally {
+    await h.close()
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await vibrationWarningJourney()
+  console.log('AGENT-001 early vibration warning journey passed')
+}
