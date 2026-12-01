@@ -4810,7 +4810,7 @@
       "executable": false
     },
     "tests/gasket/agent-outcome-policy.mjs": {
-      "sha256": "d5355d83648399290bff0794d77f41523334243f4ec8b24d3a0a78b79f2fdca5",
+      "sha256": "7e0a010c73656a7e384d2b806b316232cadf4219c28fedd3518842651179a7fa",
       "executable": false
     },
     "tests/gasket/agent-procedure-revisions.mjs": {
@@ -4942,7 +4942,7 @@
       "executable": false
     },
     "tests/gasket/outcomes.mjs": {
-      "sha256": "6b9b25cba25776010eb6fcf414d20ce5636c4dd342e32e6a272763992ef0b82c",
+      "sha256": "97d7a405e57d42a73f1e5792f324b75266ce8a31b64f96948ff2d8042ebde829",
       "executable": false
     },
     "tests/gasket/part-catalog-browser.mjs": {
