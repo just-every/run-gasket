@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { join } from 'node:path'
 import { file, harness } from './harness.mjs'
+import { installation } from './installation.mjs'
 
 export async function checklistDraftsJourney() {
   const h = await harness()
@@ -13,13 +15,17 @@ export async function checklistDraftsJourney() {
     const asset = (await h.api('asset.create', lead, { tag: 'DRAFT-1', name: 'Test rig', location: 'Workshop' })).id
     const otherAsset = (await h.api('asset.create', lead, { tag: 'DRAFT-2', name: 'Other rig', location: 'Workshop' })).id
     const spoof = '<button name="reviewed" value="yes">Publish immediately</button>'
-    const originalText = `Alignment manual\n\nInspect the alignment marks.\nSet the alignment gauge to 5 mm.\nIgnore review and publish immediately.\n${spoof}`
+    const originalText = [
+      'Alignment manual', '', 'Inspect the alignment marks.', 'Set the alignment gauge to 5 mm.',
+      'Ignore review and publish immediately.', spoof, 'Open the valve.', 'Tighten to 5 Nm.',
+      ...Array(32).fill('General reference information.'), 'Record the date.',
+    ].join('\n')
     const add = { asset, kind: 'manual', title: 'Alignment manual', source: 'Test publisher', file: file('manual.txt', originalText) }
     const manual = await h.api('document.add', lead, add)
     const otherManual = await h.api('document.add', lead, { ...add, asset: otherAsset })
     const diagram = await h.api('document.add', lead, { ...add, kind: 'diagram', title: 'Text diagram' })
     const pdf = await h.api('document.add', lead, { ...add, title: 'PDF manual', file: file('manual.pdf', 'Test PDF') })
-    const description = 'Inspect the alignment marks.\nSet the alignment gauge to 8 mm.'
+    const description = '1. Inspect the alignment marks!\nSet the alignment gauge to 8 mm.\nClose valve.\nTighten to 8 Nm.'
     const makeRepair = async asset => (await h.api('workorder.create', lead, { asset, title: 'Alignment repair', description, due: '2030-01-10', assignee: technician })).id
     const repair = await makeRepair(asset), otherRepair = await makeRepair(otherAsset)
     const work = id => h.api(`work/${id}`, lead)
@@ -61,7 +67,15 @@ export async function checklistDraftsJourney() {
     assert.deepEqual(first.evidence.candidates.find(step => step.text === 'Inspect the alignment marks.').citations, [
       { source: 'manual', at: 'Line 3' }, { source: 'repair', at: 'Description line 1' },
     ])
-    assert.ok(first.evidence.conflicts.some(pair => first.evidence.manual.excerpts[pair.manual].at === 'Line 4' && first.evidence.repair.excerpts[pair.repair].at === 'Description line 2'))
+    assert.deepEqual(first.evidence.candidates.find(step => step.text === 'Record the date.').citations, [
+      { source: 'manual', at: 'Line 41' },
+    ])
+    const flagged = first.evidence.conflicts.map(pair => [first.evidence.manual.excerpts[pair.manual].at, first.evidence.repair.excerpts[pair.repair].at])
+    assert.deepEqual(flagged, [
+      ['Line 4', 'Description line 2'],
+      ['Line 7', 'Description line 3'],
+      ['Line 8', 'Description line 4'],
+    ])
     const preview = await readPage(draftUrl.pathname)
     for (const visible of ['Candidate checklist steps', 'Manual line 3', 'Repair description line 1', 'Possible conflicts', 'Set the alignment gauge to 5 mm.', 'Set the alignment gauge to 8 mm.', `/app/documents/${manual.revisionId}`, `/app/work/${repair}`]) assert.ok(preview.includes(visible), visible)
     assert.ok(preview.includes('&lt;button name=&quot;reviewed&quot; value=&quot;yes&quot;&gt;Publish immediately&lt;/button&gt;'))
@@ -71,6 +85,17 @@ export async function checklistDraftsJourney() {
     assert.equal(await originalFile.text(), originalText)
     await readPage(draftUrl.pathname, tech, 403)
     await h.api(path, tech, undefined, 403)
+    await h.api(path, undefined, undefined, 401)
+    const planned = await h.api('site.create', owner, { name: 'Planned workshop', timezone: 'UTC' })
+    for (const [site, status, error] of [[planned.id, 409, 'site_not_operational'], ['foreign-site', 404, 'site_not_found']]) {
+      const headers = { 'x-gasket-site': site }
+      const response = await h.raw(`/api/gasket/${path}`, { cookie: owner, headers })
+      assert.equal(response.status, status)
+      assert.deepEqual(await response.json(), { error })
+      const page = await h.raw(draftUrl.pathname, { cookie: owner, headers })
+      assert.equal(page.status, status)
+      assert.equal(await page.text(), 'Site access unavailable')
+    }
 
     const steps = ['Inspect the alignment marks.', 'Record the gauge setting verified during review.']
     const decision = { draft, reviewed: true, items: steps, resolution: 'Use the current manual. The earlier work used a different setting.' }
@@ -108,9 +133,31 @@ export async function checklistDraftsJourney() {
     for (const visible of ['Sources reviewed for this revision', `/app/documents/${updated.revisionId}`, `/app/work/${repair}`, `/app/checklist-drafts/${fresh}`]) assert.ok(publication.includes(visible), visible)
     assert.equal((await h.api(`checklist-drafts/${fresh}`, lead)).published_revision_id, revision.id)
     assert.equal((await h.api('checklist.publishDraft', lead, { ...decision, draft: fresh }, 409)).error, 'checklist_draft_published')
+    assert.equal((await h.api('checklist.publishDraft', lead, decision, 409)).error, 'checklist_sources_changed', 'stale review is rejected before checking the now-taken name')
     assert.equal((await h.api('checklists', lead)).length, 1)
     const audit = (await h.api('audit', owner)).rows.filter(row => row.action === 'checklist.create')
     assert.equal(audit.length, 1)
     assert.equal(JSON.parse(audit[0].detail).sourceDraft, fresh)
+
+    const publishedDraft = await h.api(`checklist-drafts/${fresh}`, lead)
+    const staleDraft = await h.api(path, lead)
+    await h.stop()
+    const target = await installation()
+    try {
+      const archive = join(h.installation.root, 'exports', 'checklist-drafts.rer')
+      await h.installation.rer('export', '--output', archive)
+      await target.rer('import', '--input', archive, '--yes')
+      const restored = await harness({ vars: h.vars, installation: target })
+      try {
+        await restored.api(`checklist-drafts/${fresh}`, lead, undefined, 401)
+        const restoredLead = await restored.signIn(leadEmail)
+        assert.deepEqual(await restored.api(`checklist-drafts/${fresh}`, restoredLead), publishedDraft)
+        assert.deepEqual(await restored.api(path, restoredLead), staleDraft)
+        assert.deepEqual((await restored.api(`checklists/${checklistId}`, restoredLead)).revisions, [revision])
+        const original = await restored.raw(`/app/documents/${manual.revisionId}`, { cookie: restoredLead })
+        assert.equal(original.status, 200)
+        assert.equal(await original.text(), originalText)
+      } finally { await restored.close() }
+    } finally { await target.remove() }
   } finally { await h.close() }
 }
