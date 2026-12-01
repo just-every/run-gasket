@@ -121,9 +121,9 @@ if(process.argv[1]===fileURLToPath(import.meta.url)&&!process.argv.includes('--c
 export async function connectorJourney() {
   const { receiveWebhook } = await import('../../scripts/webhooks/receiver.mjs')
   const { createHmac } = await import('node:crypto')
-  const { installation: makeInstallation } = await import('./installation.mjs')
+  const { installation: makeInstallation, migratedInstallation } = await import('./installation.mjs')
   const { offset } = await import('./clock.mjs')
-  const install=await makeInstallation();await install.migrate()
+  const install=await migratedInstallation()
   let activeInstall=install
   const restoredInstalls=[]
   const keys=new Map(), modes=new Map(), received=[], applied=new Map(), effects={work:[],stock:[],bills:[],notices:[]}

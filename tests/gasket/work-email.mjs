@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { harness } from './harness.mjs'
-import { installation } from './installation.mjs'
+import { migratedInstallation } from './installation.mjs'
 
 export async function workEmailJourney() {
-  const disk = await installation()
+  const disk = await migratedInstallation()
   const midnight = Date.parse('2026-10-20T04:00:00Z')
   const day = '2026-10-20'
   const minute = 60_000
   let h
   try {
-    await disk.migrate()
     h = await harness({ installation: disk, clockInstant: midnight, pmGate: true })
     const owner = await h.owner()
     await h.api('site.configure', owner, { name: 'Harbour Workshop', timezone: 'America/New_York' })

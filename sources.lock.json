@@ -5142,7 +5142,7 @@
       "executable": false
     },
     "tests/gasket/automation.mjs": {
-      "sha256": "a8726f0d389850683a5be291fdbb241c568e92b7f5daf598131e193480d43c51",
+      "sha256": "bae7359874e5d5b2466571fee5e7086c003c4fd5c6db8c6835a7a6eeefafe10c",
       "executable": false
     },
     "tests/gasket/checklist-drafts.mjs": {
@@ -5370,7 +5370,7 @@
       "executable": false
     },
     "tests/gasket/report-schedules.mjs": {
-      "sha256": "979a3984bebb2a243d10532cfc9d87a1c987e79134218e68061a1c354658b436",
+      "sha256": "73526f660c2758ba7ad4aa99f1e055d1fb954cfd7735af169b2ce3d4bca9ee2f",
       "executable": false
     },
     "tests/gasket/request-draft-privacy.mjs": {
@@ -5454,7 +5454,7 @@
       "executable": false
     },
     "tests/gasket/work-email.mjs": {
-      "sha256": "fe559d256bb563d657adc416592f91bdcb72f1746c5ceaf1e5c4f4da7f854248",
+      "sha256": "cb6333e8e14b002ed880420386c0eabc6c725f568635384a1c2314af86ff5ed5",
       "executable": false
     },
     "tests/gasket/work-pagination.mjs": {

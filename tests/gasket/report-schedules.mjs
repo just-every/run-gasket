@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { file, harness } from './harness.mjs'
-import { installation } from './installation.mjs'
+import { migratedInstallation } from './installation.mjs'
 import { scheduleRiders } from './report-schedule-riders.mjs'
 import { assertPack } from './report-pack-assertions.mjs'
 import { interruptClaim } from './report-interruption.mjs'
@@ -30,7 +30,7 @@ function dataset(text){
 
 // A single weekly delivery journey through real scheduled events and the provider edge.
 export async function reportSchedulesJourney(){
-  const store=await installation();await store.migrate()
+  const store=await migratedInstallation()
   const vars={OWNER_EMAIL:'owner@example.test',SESSION_SECRET:'synthetic-gasket-session-secret-123456789',SETUP_TOKEN:'synthetic-gasket-setup-token-123456789'}
   const before=Date.parse('2027-03-07T13:59:00Z'),first=Date.parse('2027-03-07T14:00:00Z'),after=Date.parse('2027-03-14T13:00:00Z')
   let h=await harness({installation:store,vars,clockInstant:before,generationGate:true})
