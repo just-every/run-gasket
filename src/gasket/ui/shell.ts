@@ -22,6 +22,7 @@ export const NAV: Destination[] = [
   { href: '/app/messages', label: 'Messages', detail: 'Your direct conversations.', icon: ICON.people, show: actor => !actor.service && ['owner','lead','maintainer','supervisor'].includes(actor.role) },
   { href: '/app', label: 'Work', detail: 'Today\'s work orders.', icon: ICON.work, show: () => true, count: 'work' },
   { href: '/app/assets', label: 'Assets', detail: 'The equipment register.', icon: ICON.assets, show: () => true },
+  { href: '/app/search', label: 'Search', detail: 'Find maintenance records and reopen saved views.', icon: ICON.search, show: () => true },
   { href: '/app/schedules', label: 'Schedules', detail: 'Preventive schedules and checklists.', icon: ICON.schedules, show: () => true },
   { href: '/app/parts', label: 'Parts', detail: 'Spares on the shelf.', icon: ICON.parts, show: () => true },
   { href: '/app/proposals', label: 'Proposals', detail: 'Schedules, corrective work and counts an agent prepared for approval.', icon: ICON.proposals, show: actor => can(actor, 'proposal.prepare') || can(actor, 'proposal.decide'), count: 'proposals' },

@@ -2,6 +2,7 @@ import { printPackPage, printPreviewPage, printSheetPage } from './ui/print-pack
 import { paperOriginal, printPackPdf } from './print-packs'
 import { printError, printText } from './print-catalog'
 import { messagesPage, conversationPage } from './ui/messages'
+import { searchPage } from './ui/search'
 import { displayLocale, intakeLanguage, intakeError, intakeCompleteness, languageCookie, type IntakeLanguage } from './languages'
 import { downloadPrivateManual } from './private-file-links'
 import { privateManualLinkPage } from './ui/documents'
@@ -319,6 +320,7 @@ const guarded = (allowed: (actor: Actor) => boolean, render: Page): Page => asyn
 const pages: Record<string, Page> = {
   printSheet:printSheetPage, printPack:printPackPage, printPreview:printPreviewPage, printPackPdf:(env,actor,_url,id)=>printPackPdf(env,actor,id), paperOriginal:(env,actor,_url,id)=>paperOriginal(env,actor,id),
   messages: messagesPage, conversation: conversationPage,
+  search: searchPage,
   workCsv: async (env, actor, url) => new Response(await workCsv(env, actor, url), { headers: { 'content-type': ['text', 'csv'].join('/') + '; charset=utf-8', 'content-disposition': 'attachment; filename=work.csv', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } }),
   language:languagePage,
   languageCatalog:async(env,actor)=>new Response(JSON.stringify(await intakeCompleteness(env,actor),null,2),{headers:{'content-type':['application','json'].join('/'),'cache-control':'private, no-store','content-disposition':'attachment; filename=intake-catalog-completeness.json','x-content-type-options':'nosniff'}}),

@@ -7,6 +7,7 @@ const raw = (html: string): Html => ({ html })
 const line = (body: string, box = '0 0 24 24') => raw(`<svg class="gk-icon" viewBox="${box}" aria-hidden="true" focusable="false">${body}</svg>`)
 
 export const ICON = {
+  search: line('<circle cx="10.5" cy="10.5" r="5.5"/><path d="m14.5 14.5 5 5"/>'),
   work: line('<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3m8-3v3M4 9h16M8 13h3m-3 4h8"/>'),
   assets: line('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M7 7.5h1.5m5 0H17M7 16.5h1.5m5 0H17"/>'),
   schedules: line('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2.5v5m10-5v5M3 10h18M8 14.5l2.2 2.2L16 13"/>'),

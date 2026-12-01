@@ -4,8 +4,97 @@ import { erasureFixture, eraseFixture, erasureGuards } from './record-erasure.mj
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { randomUUID } from 'node:crypto'
+import { chromium, expect } from '@playwright/test'
 import { png } from './fixtures.mjs'
 import { file, harness } from './harness.mjs'
+
+async function searchBrowser(h, owner, viewerCookie, { asset, request, member }) {
+  const browser = await chromium.launch({ headless: true, ...(process.env.GASKET_CHROMIUM ? { executablePath: process.env.GASKET_CHROMIUM } : {}), args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
+  try {
+    async function as(cookie) {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1440, height: 1000 } })
+      await context.addCookies(cookie.split('; ').map(pair => {
+        const at = pair.indexOf('=')
+        return { name: pair.slice(0, at), value: pair.slice(at + 1), url: h.origin }
+      }))
+      return context.newPage()
+    }
+    const page = await as(owner)
+    assert.equal((await page.goto(h.origin + '/app')).status(), 200)
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Search', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible()
+    const filters = page.getByRole('form', { name: 'Search filters' })
+    const results = page.getByRole('region', { name: 'Results' })
+    const saved = page.getByRole('region', { name: 'Saved views' })
+    const record = results.getByRole('link', { name: asset.name, exact: true })
+    const submit = () => filters.getByRole('button', { name: 'Search', exact: true }).click()
+    await filters.getByLabel('Record type').selectOption('asset')
+    await filters.getByLabel('Keyword').fill('Search pump')
+    await submit()
+    await expect(results.getByRole('status')).toContainText('Showing 10 on this page.')
+    await expect(record).toHaveCount(0)
+    await results.getByRole('link', { name: 'Next page' }).click()
+    await expect(record).toHaveAttribute('href', `/app/assets/${asset.id}`)
+    await expect(filters.getByLabel('Keyword')).toHaveValue('Search pump')
+    await results.getByRole('link', { name: 'First page' }).click()
+    await expect(record).toHaveCount(0)
+
+    await filters.getByLabel('Serial number').fill(asset.serial)
+    await submit()
+    await expect(results.getByRole('status')).toHaveText('1 matching record.')
+    await expect(record).toHaveAttribute('href', `/app/assets/${asset.id}`)
+    await record.click()
+    await expect(page).toHaveURL(h.origin + `/app/assets/${asset.id}`)
+    await page.goBack()
+    await saved.getByLabel('View name').fill('My serial search')
+    await saved.getByRole('button', { name: 'Save view', exact: true }).click()
+    const privateView = saved.getByRole('link', { name: 'My serial search' })
+    await expect(privateView).toHaveAttribute('aria-current', 'page')
+    const privatePath = await privateView.getAttribute('href')
+    await filters.getByRole('link', { name: 'Clear filters' }).click()
+    await privateView.click()
+    await expect(filters.getByLabel('Serial number')).toHaveValue(asset.serial)
+    await expect(record).toBeVisible()
+
+    await filters.getByLabel('Record type').selectOption('request')
+    await filters.getByLabel('Keyword').fill('')
+    await filters.getByLabel('Serial number').fill('')
+    await filters.getByLabel('Tag', { exact: true }).fill(asset.tag)
+    await filters.getByText('More filters', { exact: true }).click()
+    await filters.getByLabel('Status', { exact: true }).fill('declined')
+    await submit()
+    await expect(results.getByRole('status')).toHaveText('0 matching records.')
+    await filters.getByLabel('Status', { exact: true }).fill('new')
+    await submit()
+    await expect(results.getByRole('status')).toHaveText('1 matching record.')
+    const requestPath = `/app/requests/${request}`
+    const description = 'synthetic-gasket-shared-request'
+    await expect(results.getByRole('link', { name: description })).toHaveAttribute('href', requestPath)
+    await saved.getByLabel('View name').fill('Shared pump requests')
+    await saved.getByLabel('Share with the workspace').check()
+    await saved.getByRole('button', { name: 'Save view', exact: true }).click()
+    await expect(saved.getByRole('link', { name: 'Shared pump requests' })).toHaveAttribute('aria-current', 'page')
+
+    const viewer = await as(viewerCookie)
+    assert.equal((await viewer.goto(h.origin + '/app/search')).status(), 200)
+    const viewerSaved = viewer.getByRole('region', { name: 'Saved views' })
+    await expect(viewerSaved.getByRole('link', { name: 'My serial search' })).toHaveCount(0)
+    await expect(viewerSaved.getByLabel('Share with the workspace')).toHaveCount(0)
+    assert.equal((await viewer.request.get(h.origin + privatePath)).status(), 404)
+    const sharedLink = viewerSaved.getByRole('link', { name: 'Shared pump requests' })
+    await sharedLink.click()
+    const viewerResults = viewer.getByRole('region', { name: 'Results' })
+    const requestLink = viewerResults.getByRole('link', { name: description })
+    await expect(requestLink).toHaveAttribute('href', requestPath)
+    assert.equal((await viewer.request.get(h.origin + requestPath)).status(), 200)
+    await h.api('access.role', owner, { member, role: 'maintainer' })
+    await viewer.reload()
+    await expect(sharedLink).toHaveAttribute('aria-current', 'page')
+    await expect(viewerResults.getByRole('status')).toHaveText('0 matching records.')
+    await expect(requestLink).toHaveCount(0)
+    assert.equal((await viewer.request.get(h.origin + requestPath)).status(), 403)
+  } finally { await browser.close() }
+}
 
 export async function searchJourney(h, cookie, count = 12) {
   const owner = cookie.owner
@@ -55,14 +144,18 @@ export async function searchJourney(h, cookie, count = 12) {
   await h.api('search.delete', owner, { id: sharedWork.id, revision: sharedWork.revision })
   // Request detail and search both lose permission when the lead role is revoked.
   await h.api('access.role', owner, { member, role: 'lead' })
+  // Search sorts asset results by id. Link the request to the first fixture on the second workspace page.
+  const beyond = ids.indexOf([...ids].sort()[10])
+  const asset = { id: ids[beyond], name: `Search pump ${beyond}`, tag: `synthetic-gasket-search-${beyond}`, serial: `synthetic-gasket-serial-${beyond}` }
   const portal = (await h.api('request.portal', owner, { name: 'Shared search intake', fields: [] })).id
-  const target = (await h.api('request.target', owner, { portal, kind: 'asset', asset: ids[last], name: 'Search pump', publishConsent: true })).id
+  const target = (await h.api('request.target', owner, { portal, kind: 'asset', asset: asset.id, name: 'Search pump', publishConsent: true })).id
   assert.equal((await h.raw(`/request/${portal}`, { cookie: owner, body: { target, submissionKey: randomUUID(), description: 'synthetic-gasket-shared-request', urgency: 'normal', contact: 'Synthetic requester' } })).status, 303)
   const request = (await h.api('search?kind=request&q=synthetic-gasket-shared-request', owner)).rows[0].id
   const sharedRequests = await h.api('search.save', owner, { name: 'Shared requests', filters: { kind: 'request', q: 'synthetic-gasket-shared-request' }, shared: true })
   assert.equal((await h.api(`requests/${request}`, tech)).id, request)
   assert.deepEqual((await h.api(`search?view=${sharedRequests.id}`, tech)).rows.map(row => row.id), [request])
-  await h.api('access.role', owner, { member, role: 'maintainer' })
+  assert.equal((await h.raw('/app/search')).status, 303)
+  await searchBrowser(h, owner, tech, { asset, request, member })
   const revokedRequests = await h.api(`search?view=${sharedRequests.id}`, tech)
   assert.equal(revokedRequests.total, 0, 'a shared filter shows nothing on the next read after record permission is revoked')
   assert.deepEqual(revokedRequests.rows, [], 'revoked request records never remain in shared filters')
@@ -90,7 +183,7 @@ export async function searchJourney(h, cookie, count = 12) {
   await h.api('search.delete', owner, { id: view.id, revision: updated.revision })
   await h.api(`search?view=${view.id}`, tech, undefined, 404)
   await h.api('search.delete', tech, { id: privateView.id, revision: privateView.revision })
-  console.log(`Search journey: ${count} assets, ${pages} complete export pages, scoped work, saved filters and bulk preview passed`)
+  console.log(`Search journey: ${count} assets, ${pages} complete export pages, workspace paging and saved views, scoped work and bulk preview passed`)
 }
 
 export async function retentionJourney() {

@@ -54,6 +54,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/print-packs/([\\w-]+)$','printPack'], ['^/app/print-packs/([\\w-]+)/pack\\.pdf$','printPackPdf'],
   ['^/app/print-previews/([\\w-]+)$','printPreview'], ['^/app/print-previews/([\\w-]+)/original$','paperOriginal'],
   ['^/app/messages$', 'messages'], ['^/app/messages/([\\w-]+)$', 'conversation'],
+  ['^/app/search$', 'search'],
   ['^/app/work\\.csv$', 'workCsv'],
   ['^/app/settings/language$', 'language'],
   ['^/app/settings/language/catalog\\.json$', 'languageCatalog'],
