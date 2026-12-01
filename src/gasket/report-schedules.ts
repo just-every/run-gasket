@@ -1,4 +1,5 @@
 import type { Bindings } from '../auth.server'
+import branding from '../branding.json'
 import { can, capabilitySql, type Actor } from './actor'
 import { all, commit, GasketError, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { addDays, isDate, localNow, today, zonedInstant } from './dates'
@@ -71,11 +72,11 @@ async function deliver(env:Bindings,row:Row,occasion:string,recipient:string){
     // Rendering can yield: recheck both principals and the saved revision immediately before submission.
     const current=await one(env,'SELECT * FROM gk_report_schedules WHERE id=?',row.id),senderNow=await member(env,row.owner_id,row.zone),recipientNow=await member(env,recipient,row.zone)
     if(!senderNow||senderNow.role!=='owner'||!recipientNow||recipientNow.role!==actor.role||recipientNow.email!==actor.email||current.paused||current.revision!==row.revision){await result(env,id,'excluded','authority_changed');return}
-    const sender=operatorMail(env),from=env.MAIL_FROM||(localDevelopment(env)?'Gasket <local@example.test>':'')
+    const sender=operatorMail(env),from=env.MAIL_FROM||(localDevelopment(env)?`${branding.name} <local@example.test>`:'')
     if(!sender||!from){await result(env,id,'failed','mail_not_configured');return}
     const text=`${row.name}\nPeriod ${pack.metadata.period.from} to ${pack.metadata.period.to}; ${row.zone}.\nGenerated ${new Date(now()).toISOString()}. Permission: ${actor.role}, current site.\nDefinitions and freshness are included in both attachments. Dashboard: ${env.AUTH_ORIGIN}${pack.metadata.dashboard}`
     let sent
-    try{const message={deliveryId:id,from,to:[actor.email],subject:`Gasket report: ${row.name}`,text,html:`<pre>${text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))}</pre>`,headers:{},attachments:[{filename:'report.pdf',contentType:['application','pdf'].join('/'),content:pdf},{filename:'dataset.csv',contentType:['text','csv'].join('/'),content:csv}]};sent=await sender.send(message)}
+    try{const message={deliveryId:id,from,to:[actor.email],subject:`${branding.name} report: ${row.name}`,text,html:`<pre>${text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!))}</pre>`,headers:{},attachments:[{filename:'report.pdf',contentType:['application','pdf'].join('/'),content:pdf},{filename:'dataset.csv',contentType:['text','csv'].join('/'),content:csv}]};sent=await sender.send(message)}
     catch{await result(env,id,'uncertain','mail_submission_unconfirmed');return}
     await result(env,id,sent.status,sent.code??null,{provider:sent.provider,providerMessageId:sent.providerMessageId,fingerprint:pack.fingerprint,scope:pack.metadata.scope})
   }catch(e){await result(env,id,'failed',e instanceof GasketError?e.code:'report_generation_failed')}

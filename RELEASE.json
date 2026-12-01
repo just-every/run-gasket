@@ -1,7 +1,7 @@
 {
   "version": "0.1.4",
   "previousVersion": "0.1.3",
-  "publicReleaseNotes": "Install and build use rer 0.2.158. The agent door refuses a Business token that arrives before the first signed policy. Local schedule checks keep Wrangler's D1 migration output and identify workerd startup failures.",
+  "publicReleaseNotes": "Install and build use rer 0.2.158. The agent door refuses a Business token that arrives before the first signed policy. Local schedule checks keep Wrangler's D1 migration output and identify workerd startup failures. Signed-in pages, the browser title, report PDFs and staff mail show the business name rer setup saves in src/branding.json instead of \"Gasket\"; long names wrap at 390 px.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Use the committed setup manifest to configure the application and mail provider. Preserve existing migration names and bytes, back up the installation, and follow OPERATIONS.md before changing traffic."

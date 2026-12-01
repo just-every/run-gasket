@@ -2,6 +2,7 @@ import { intakeCompleteness, languageOptions, languagePreferences } from '../lan
 import { resourceGrants } from '../resource-authority'
 // Site, people and access, the audit trail and the More page.
 import type { Bindings } from '../../auth.server'
+import branding from '../../branding.json'
 import { ROLE_LABELS, ROLES, type Actor } from '../actor'
 import { showInstant } from '../dates'
 import { members, site } from '../site'
@@ -16,7 +17,7 @@ export const ZONE_LABELS: Record<string, string> = { 'America/New_York': 'Easter
 
 export async function sitePage(env: Bindings, actor: Actor, url: URL, { first = false } = {}) {
   const current = await site(env)
-  const intro = first ? h`<div class="gk-first"><h1>Set up your site</h1><p class="gk-lede">Name the site whose equipment Gasket keeps, and its time zone. Due dates, readings and downtime use this clock.</p></div>` : h`<h1>Site</h1>`
+  const intro = first ? h`<div class="gk-first"><h1>Set up your site</h1><p class="gk-lede">Name the site whose equipment ${branding.name} keeps, and its time zone. Due dates, readings and downtime use this clock.</p></div>` : h`<h1>Site</h1>`
   const siteCard = card('Site', form('site.configure', first ? '/app/assets' : '/app/site', h`${field('Site name', 'name', { value: current?.name ?? '' })}${select('Time zone', 'timezone', [...ZONES, ...(current?.timezone && !ZONES.includes(current.timezone) ? [current.timezone] : [])].map(zone => ({ value: zone, label: ZONE_LABELS[zone] ?? zone.replace('_', ' ') })), current?.timezone ?? 'America/New_York')}${field('PM lead time (days)', 'leadDays', { type: 'number', value: String(current?.lead_days ?? 7), attrs: 'min="0" max="90"', hint: 'How many days before its due date the scheduler issues preventive work.' })}`, first ? 'Save and register equipment' : 'Save'), { id: 'site' })
   // FIELD-009: the owner turns the technician (maintainer) create-work right off or on for this site.
   const technicians = current ? card('Technician-created work', h`<p>${current.technician_create_work ? 'Maintainers may raise corrective and emergency work themselves, take it or leave it for a lead, and record work already done.' : 'Maintainers at this site cannot raise work themselves; leads and the owner raise it for them.'}</p>

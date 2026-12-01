@@ -1,5 +1,6 @@
 // Scheduled packs reuse report read models; no evidence files or labor-rate sources are loaded.
 import type { Bindings } from '../auth.server'
+import branding from '../branding.json'
 import { can, type Actor } from './actor'
 import { insist, now, one, sha256Hex } from './core'
 import { addDays } from './dates'
@@ -62,8 +63,8 @@ export async function packPdf(pack: Awaited<ReturnType<typeof reportPack>>) {
       for(const c of paragraph.replace(/\t/g,'    ')){if(text&&font.widthOfTextAtSize(text+c,size)>505)draw();text+=c}draw()
     }
   }
-  pdf.setLanguage('en-US');pdf.setTitle(`Gasket ${pack.metadata.report} report`)
-  line(`Gasket ${pack.metadata.report} report`,17)
+  pdf.setLanguage('en-US');pdf.setTitle(`${branding.name} ${pack.metadata.report} report`)
+  line(`${branding.name} ${pack.metadata.report} report`,17)
   line(`Period: ${pack.metadata.period.from} to ${pack.metadata.period.to}`)
   line(`Site clock: ${pack.metadata.zone}`)
   line(`Dashboard: ${pack.metadata.dashboard}`)

@@ -8,6 +8,7 @@ import { showNumber } from '../quantity'
 import { backLink, card, details, fileField, form, h, hidden, select, table, tag } from './html'
 import { page } from './shell'
 import { genericUpload } from './generic-movein'
+import branding from '../../branding.json'
 
 const STATE: Record<string, string> = { completed: 'Completed', undone: 'Undone', applying: 'Applying', failed: 'Failed', rolled_back: 'Rolled back', queued: 'Queued', undoing: 'Undoing', rolling_back: 'Rolling back' }
 
@@ -31,7 +32,7 @@ export async function previewPage(env: Bindings, actor: Actor, input: Input, url
   const summary = h`<ul class="gk-tiles" aria-label="Would create">${[['Assets', counts.assets], ['Meters', counts.meters], ['Readings', counts.readings], ['Parts', counts.parts], ['Completed work', counts.work], ['Rejected rows', preview.rejected.length]].map(([label, n]) => h`<li><span class="gk-tile-n">${showNumber(n)}</span><span>${label}</span></li>`)}</ul>`
   const apply = form('import.apply', '/app/move-in', h`${hidden('fingerprint', preview.fingerprint)}${Object.entries(preview.carry).map(([key, value]) => hidden(key, value))}`, 'Apply this move-in')
   const custom = preview.customMapping
-  const mapping = custom.fields.length ? card('Asset custom fields', h`<p>Columns with a unique, exact Gasket field-name match are selected automatically. Review or change the choices, then run the dry run again. A field must apply to the asset’s category.</p><details><summary>Map asset columns</summary><form method="post" action="/app/move-in/preview" class="gk-form">
+  const mapping = custom.fields.length ? card('Asset custom fields', h`<p>Columns with a unique, exact ${branding.name} field-name match are selected automatically. Review or change the choices, then run the dry run again. A field must apply to the asset’s category.</p><details><summary>Map asset columns</summary><form method="post" action="/app/move-in/preview" class="gk-form">
     ${Object.entries(preview.carry).filter(([key]) => key !== 'customMapping').map(([key, value]) => hidden(key, value))}
     ${custom.columns.map(row => h`${hidden('customColumn', row.column)}${select(row.column, 'customField', [{ value: '', label: 'Do not carry as a custom field' }, ...custom.fields.map(f => ({ value: f.id, label: `${f.name} · ${f.type}${f.category ? ` · ${f.category}` : ''}` }))], row.fieldId, { required: false })}`)}
     <div class="gk-actions"><button type="submit" class="gk-secondary">Review mapping</button></div></form></details>`, { id: 'custom-mapping' }) : ''

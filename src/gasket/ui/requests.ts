@@ -3,6 +3,7 @@ import { customInputs } from './custom-fields'
 import { responseNotices, responseSettings } from '../request-response'
 // The existing Gasket cards/forms, with no new visual identity.
 import type { Bindings } from '../../auth.server'
+import branding from '../../branding.json'
 import { can, type Actor } from '../actor'
 import { all, insist, newId } from '../core'
 import { showInstant } from '../dates'
@@ -27,7 +28,7 @@ export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id
   const target=targetId?(await intake(env,actor,id,targetId)).target:null
   const targets=actor?await all(env,`SELECT t.id,t.name FROM gk_request_targets t LEFT JOIN gk_assets a ON a.id=t.asset_id WHERE portal_id=? AND t.retired_at IS NULL AND a.retired_at IS NULL ORDER BY t.name`,id):[]
   const submissionKey=newId()
-  const body=h`<p><img src="/brand/mark.svg" width="40" height="40" alt="Gasket"></p><h1>${p.name}</h1>
+  const body=h`<p><img src="/brand/mark.svg" width="40" height="40" alt="${branding.name}"></p><h1>${p.name}</h1>
     <nav aria-label="${t('language')}">${actor?h`<a href="/app/settings/language">${t('languageSettings')}</a>`:h`<a href="${languageLink(url,'en-US')}" lang="en-US">English (US)</a> · <a href="${languageLink(url,'es-US')}" lang="es-US">Español (EE. UU.)</a>`}</nav><p class="gk-lede">${t('report')}</p><p>${t('emergency')}</p>
     ${target?h`<h2>${target.name}</h2>`:h`<p>${t('published')}</p>`}
     ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}" data-messages="${JSON.stringify(language.messages)}">
@@ -87,7 +88,7 @@ export async function requestPage(env:Bindings,actor:Actor,url:URL,id:string) {
 
 export async function responseSettingsPage(env:Bindings,actor:Actor,url:URL) {
   const data=await responseSettings(env,actor),people=data.people.map(p=>({value:p.id,label:p.name}))
-  return page(env,'Request response policy',actor,h`<h1>Request response policy</h1><p>New requests retain the latest policy for their priority, including the current site holidays. Earlier requests keep their original policy. Pauses require a recorded reason. Notices stay in Gasket; The Work reminders automation control also pauses request escalation. External delivery and additional sites arrive under their own clauses.</p>
+  return page(env,'Request response policy',actor,h`<h1>Request response policy</h1><p>New requests retain the latest policy for their priority, including the current site holidays. Earlier requests keep their original policy. Pauses require a recorded reason. Notices stay in ${branding.name}; The Work reminders automation control also pauses request escalation. External delivery and additional sites arrive under their own clauses.</p>
     ${card('Approve a policy revision',form('request.responsePolicy','/app/request-response',h`${select('Priority','urgency',['normal','high','emergency'].map(value=>({value,label:value})))}${field('Acknowledgment target minutes','acknowledgmentMinutes',{type:'number',value:60})}${field('Resolution target minutes','resolutionMinutes',{type:'number',value:480})}${select('Accountable owner','owner',people)}${select('Escalate to','escalation',people)}${select('After-hours rule','afterHours',[{value:'business',label:'Count business hours only'},{value:'elapsed',label:'Count every elapsed hour'}])}${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].map((label,i)=>h`<label class="gk-check"><input type="checkbox" name="weekdays" value="${i+1}"${i<5?raw(' checked'):''}> ${label}</label>`)}${field('Opening minute after midnight','opens',{type:'number',value:540})}${field('Closing minute after midnight','closes',{type:'number',value:1020})}`,'Approve response policy'))}
     ${card('Retained policies',data.policies.length?table(['Revision','Priority','Acknowledgment minutes','Resolution minutes','After hours'],data.policies.map((p:any)=>[p.revision,p.urgency,p.acknowledgmentMinutes,p.resolutionMinutes,p.afterHours])):h`<p>No targets configured. Requests without a policy remain visible in the intake queue.</p>`)}`,{url})
 }

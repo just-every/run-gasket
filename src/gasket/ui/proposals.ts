@@ -1,6 +1,7 @@
 import { intervalEvidenceCard } from './interval-evidence'
 // Agent proposals waiting for a person's decision, and the decisions made.
 import type { Bindings } from '../../auth.server'
+import branding from '../../branding.json'
 import { can, type Actor } from '../actor'
 import { all } from '../core'
 import { showDate, showInstant } from '../dates'
@@ -47,5 +48,5 @@ export async function proposalsPage(env: Bindings, actor: Actor, url: URL) {
     ${result(row)}`,
   { extra: tag(row.status === 'pending' ? 'Pending' : row.status === 'approved' ? 'Approved' : row.status === 'applied' ? 'Applied' : 'Rejected') }))
   return page(env, 'Proposals', actor, h`<h1>Proposals</h1><p class="gk-lede">Company policy may allow an authorized corrective proposal to run. Held proposals need a different maintenance lead or owner to approve or reject the exact proposal. Changed source records refuse application.</p>
-    ${rows.length ? items : h`<div class="gk-empty"><h2>No proposals yet</h2><p>An agent with its own access prepares proposals through Gasket's API.</p></div>`}`, { url })
+    ${rows.length ? items : h`<div class="gk-empty"><h2>No proposals yet</h2><p>An agent with its own access prepares proposals through ${branding.name}'s API.</p></div>`}`, { url })
 }
