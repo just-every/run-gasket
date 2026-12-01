@@ -393,7 +393,7 @@ export async function requesterJourney() {
     })
     async function assertStatus(status) {
       await page.goto(h.origin+myPath)
-      assert.ok(await page.locator('main').getByText(status,{exact:true}).first().isVisible(),status)
+      assert.equal(await page.locator('main .gk-tag').first().textContent(),status)
       assert.equal((await detail()).requesterStatus,status)
     }
 
@@ -498,8 +498,28 @@ export async function requesterJourney() {
     await h.api('request.reply',cookie.tech,{request:request.id,version:closed.version,text:'After resolution'},409)
     const otherList=await (await h.raw('/app/my-requests',{cookie:cookie.other})).text()
     assert.ok(otherList.includes(other.description) && !otherList.includes(payload.description))
-    await h.api('request.triage',cookie.lead,{request:other.id,version:other.version,decision:'decline',reason:'Private decline reason'})
-    assert.equal((await h.api(`requests/${other.id}`,cookie.other)).requesterStatus,'Declined')
+    const otherPath=`requests/${other.id}`
+    const otherDetail=()=>h.api(otherPath,cookie.other)
+    for(const filename of ['first.png','second.png']) {
+      await h.api('request.reply',cookie.other,{request:other.id,version:(await otherDetail()).version,photo:file(filename,png,'image/png')})
+    }
+    const lastSlotVersion=(await otherDetail()).version
+    const contenders=await Promise.all(['third.png','raced.png'].map(filename=>h.raw('/api/gasket/request.reply',{
+      cookie:cookie.other,body:{request:other.id,version:lastSlotVersion,photo:file(filename,png,'image/png')},
+    })))
+    assert.deepEqual(contenders.map(response=>response.status).sort(),[200,409],'only one reply can take the last photo slot')
+    const beforeLimit=await otherDetail()
+    const excess=await h.api('request.reply',cookie.other,{request:other.id,version:beforeLimit.version,photo:file('excess.png',png,'image/png')},409)
+    assert.equal(excess.error,'too_many_photos')
+    assert.deepEqual(await otherDetail(),beforeLimit,'photo-cap refusal saves neither a message nor a file')
+    const otherPhoto=beforeLimit.timeline.find(event=>event.kind==='requester_message').files[0]
+    await h.api('request.triage',cookie.lead,{request:other.id,version:beforeLimit.version,decision:'decline',reason:'Private decline reason'})
+    const declined=await otherDetail()
+    assert.equal(declined.requesterStatus,'Declined')
+    await h.api('request.erase',cookie.owner,{request:other.id,version:declined.version,confirm:true})
+    assert.equal((await h.raw(`/app/request-files/${otherPhoto.id}`,{cookie:cookie.owner})).status,404,'erasure removes conversation photos')
+    assert.deepEqual((await h.api(otherPath,cookie.owner)).timeline,[])
+    await h.api(otherPath,cookie.other,undefined,403)
     assert.equal((await h.raw('/app/my-requests',{cookie:cookie.agent})).status,403)
     console.log('REQ-004 My Requests, staged status, two-way photo replies, resolution summary and privacy passed')
   } finally {await context?.close();await browser?.close();await h.close()}

@@ -45,13 +45,18 @@ export async function replyToRequest(env:Bindings,actor:Actor,input:Input) {
   insist(r.version===version,'stale',409)
   const photo = await requestPhoto(input, 'photo', true)
   insist(text || photo, 'request_reply_required')
+  if (photo) {
+    // Every attachment change advances this request's version. The batch's
+    // version guard also fences the photo count against concurrent replies.
+    const count = await one<{ count: number }>(env, 'SELECT COUNT(*) AS count FROM gk_request_files WHERE request_id=?', id)
+    insist(count!.count < 5, 'too_many_photos', 409)
+  }
   const requester = r.requester_id === actor.id
   const suppliedDetails = requester && r.status === 'needs_details'
   const kind = requester ? (suppliedDetails ? 'details_supplied' : 'requester_message') : 'triage_message'
   await commit(env, [
     guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_requests r LEFT JOIN gk_work_orders w ON w.id=r.work_order_id
       WHERE r.id=? AND r.version=? AND (w.status IS NULL OR w.status NOT IN ('closed','cancelled')))`, id, version),
-    ...(photo ? [guard(env, 'too_many_photos', '(SELECT COUNT(*) FROM gk_request_files WHERE request_id=?)<5', id)] : []),
     stmt(env, 'UPDATE gk_requests SET status=?,version=version+1 WHERE id=?', suppliedDetails ? 'new' : r.status, id),
     stmt(env, 'INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,?,?,?,?)', id, kind, text, actor.id, now()),
     ...(photo ? [storeRequestPhoto(env, id, photo, true)] : []),

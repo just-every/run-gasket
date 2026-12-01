@@ -128,6 +128,7 @@ export async function myRequestDetail(env: Bindings, actor: Actor, id: string) {
   return { id: row.id, number: row.number, target: row.target, description: row.description, contact: row.contact,
     urgency: row.urgency, version: row.version, created_at: row.created_at, status: row.status, requesterStatus: status,
     answers: JSON.parse(row.answers_json), form: JSON.parse(row.form_json) as RequestField[],
+    clock: null, linked: [],
     ...await requestConversation(env, id, false),
     completion: status === 'Resolved' ? { at: row.closed_at, summary: row.summary || DEFAULT_COMPLETION_SUMMARY } : null }
 }
