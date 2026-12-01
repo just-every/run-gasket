@@ -1610,7 +1610,7 @@ Core · target · **partial** · Register R-14
 2. Inspect fresh/unknown states, one condition job and no control writes.
 
 **Evidence.** `docs/opcua-gateway.md`; `scripts/opcua-gateway.mjs`; `src/gasket/opcua.ts`; `tests/gasket/opcua.mjs`
-**Gap.** An owner maps one certificate-pinned OPC UA temperature tag per gauge. The simulator journey proves stale and disconnected states, retained source time and quality, and one reading and threshold work order after buffered replay. Modbus TCP, EtherNet/IP and the physical field receipt R-14 remain open.
+**Gap.** An owner maps one certificate-pinned OPC UA temperature tag per gauge. The simulator journey proves stale and disconnected states, retained source time and quality, and one reading and threshold work order after buffered replay. It also checks precise threshold timing, revocation during work issuance and a portable archive that restores the mapping and readings with gateway access disabled. Modbus TCP, EtherNet/IP and the physical field receipt R-14 remain open.
 
 #### INT-011 — Fluke condition monitoring
 

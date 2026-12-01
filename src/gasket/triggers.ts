@@ -42,11 +42,17 @@ const resets = (schedule: Row, value: string) => schedule.trigger_when === 'is' 
 export function firingReading(schedule: Row, state: MeterState): Row | null {
   let armed = !schedule.trigger_fired_on, run: Row | null = null
   for (const reading of state.readings) {
-    if (reading.standing !== 'good' || reading.entered_at < schedule.created_at || (schedule.trigger_fired_on && reading.taken_on <= schedule.trigger_fired_on)) continue
+    const alreadyConsidered = reading.source_at != null && schedule.trigger_fired_source_at != null
+      ? reading.source_at <= schedule.trigger_fired_source_at
+      : schedule.trigger_fired_on && reading.taken_on <= schedule.trigger_fired_on
+    if (reading.standing !== 'good' || reading.entered_at < schedule.created_at || alreadyConsidered) continue
     if (!armed) { if (resets(schedule, reading.value)) armed = true; continue }
     if (!meets(schedule, reading.value)) { run = null; continue }
     run ??= reading
-    if (minutesBetween(run.taken_on, reading.taken_on) >= schedule.sustain_minutes) return reading
+    const sustained = run.source_at != null && reading.source_at != null
+      ? reading.source_at - run.source_at >= schedule.sustain_minutes * 60_000
+      : minutesBetween(run.taken_on, reading.taken_on) >= schedule.sustain_minutes
+    if (sustained) return reading
   }
   return null
 }

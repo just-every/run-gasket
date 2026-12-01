@@ -78,6 +78,10 @@ function sampleOf(data) {
 
 async function poll(config, db, signal) {
   const certificates = new OPCUACertificateManager({ rootFolder: join(config.stateDir, 'pki'), automaticallyAcceptUnknownCertificate: false })
+  const assertPinned = certificate => {
+    const leaf = Array.isArray(certificate) ? certificate[0] : certificate
+    if (!leaf || !new X509Certificate(leaf).raw.equals(config.certificate)) throw new Error('OPC UA server certificate changed.')
+  }
   const add = db.prepare('INSERT INTO pending (payload) VALUES (?)')
   const count = db.prepare('SELECT COUNT(*) AS total FROM pending')
   const remember = event => add.run(JSON.stringify({
@@ -106,10 +110,10 @@ async function poll(config, db, signal) {
               connectionStrategy: { maxRetry: 0 }, transportTimeout: 3000, defaultTransactionTimeout: 5000,
             })
             await client.connect(config.endpoint)
+            // The client may rediscover its certificate during connection recovery.
+            assertPinned(client.serverCertificate)
             session = await client.createSession(config.identity)
-            if (sha256(new X509Certificate(session.serverCertificate).raw) !== config.certificateSha256) {
-              throw new Error('OPC UA server certificate changed.')
-            }
+            assertPinned(session.serverCertificate)
           }
           event = sampleOf(await session.read(config.nodeToRead, 0))
         } catch {

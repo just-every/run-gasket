@@ -93,7 +93,8 @@ export const DUE_SCHEDULES = `SELECT s.* FROM gk_schedules s LEFT JOIN gk_assets
 
 /** One work order for each given schedule that is due: by date within the site's lead time (PM-001), by its counter value or its
  * trigger (PM-002), on whichever comes first or, when it says both, only once both are due. */
-export async function issueDue(env: Bindings, actor: Pick<Actor, 'id' | 'today'>, schedules: Row[], action: string, { automatic = false, preview = false } = {}) {
+export async function issueDue(env: Bindings, actor: Pick<Actor, 'id' | 'today'>, schedules: Row[], action: string,
+  { automatic = false, preview = false, authority }: { automatic?: boolean; preview?: boolean; authority?: D1PreparedStatement } = {}) {
   const horizon = addDays(actor.today, await leadDays(env))
   const created: { id: string; schedule: string; revision: number; due: string; reason: string; occurrence: string; reading?: string }[] = []
   const held: { schedule: string; readings: number }[] = []
@@ -118,10 +119,10 @@ export async function issueDue(env: Bindings, actor: Pick<Actor, 'id' | 'today'>
       WHERE NOT EXISTS(SELECT 1 FROM gk_work_orders WHERE schedule_id = ? AND status NOT IN ('closed', 'cancelled'))`,
     id, schedule.asset_id, schedule.location, schedule.id, schedule.title, schedule.checklist_id, dueDate, byMeter && !schedule.trigger_when ? schedule.next_due_meter : null, byMeter ? reading : null, occurrence, schedule.assignee_id, schedule.team_id, schedule.team_id, schedule.estimate_minutes, actor.id, now(), schedule.id))
     statements.push(...toolStatements(env, id, schedule.tools))
-    if (fired) statements.push(stmt(env, 'UPDATE gk_schedules SET trigger_fired_on = ?, revision = revision + 1 WHERE id = ?', fired.taken_on, schedule.id))
+    if (fired) statements.push(stmt(env, 'UPDATE gk_schedules SET trigger_fired_on = ?, trigger_fired_source_at = ?, revision = revision + 1 WHERE id = ?', fired.taken_on, fired.source_at, schedule.id))
     created.push({ id, schedule: schedule.id, revision: schedule.revision, due: dueDate, reason: byDate && byMeter ? 'both' : byDate ? 'date' : 'meter', occurrence, ...(byMeter && reading ? { reading } : {}) })
   }
-  if (statements.length && !preview) await commit(env, statements, created.map(item => ({ actor: actor.id, action, subject: item.id, detail: item })))
+  if (statements.length && !preview) await commit(env, authority ? [authority, ...statements] : statements, created.map(item => ({ actor: actor.id, action, subject: item.id, detail: item })))
   return { created, held }
 }
 
@@ -132,11 +133,12 @@ export async function generateDue(env: Bindings, actor: Actor) {
 }
 
 /** PM-002: every reading a door keeps evaluates the schedules on its meter at once, whoever sent it. */
-export async function evaluateMeter(env: Bindings, actor: Actor, meterId: string, sourceReading?: string) {
+export async function evaluateMeter(env: Bindings, actor: Actor, meterId: string, source?: { reading: string; authority: D1PreparedStatement }) {
   const schedules = await all(env, `${DUE_SCHEDULES} AND s.meter_id = ?`, meterId)
-  if (sourceReading && !schedules.length) return []
-  const evidence = sourceReading ? { sourceReading } : { state: await meterState(env, meterId) }
-  const result = await runJob(env, 'pm', 'reading', { day: actor.today, meter: meterId, ...evidence, schedules }, () => issueDue(env, actor, schedules, 'workorder.trigger'))
+  if (source && !schedules.length) return []
+  const evidence = source ? { sourceReading: source.reading } : { state: await meterState(env, meterId) }
+  const result = await runJob(env, 'pm', 'reading', { day: actor.today, meter: meterId, ...evidence, schedules },
+    () => issueDue(env, actor, schedules, 'workorder.trigger', { authority: source?.authority }))
   return result.output?.created ?? []
 }
 

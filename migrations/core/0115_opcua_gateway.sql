@@ -15,3 +15,4 @@ CREATE TABLE gk_opcua_mappings (
 
 ALTER TABLE gk_readings ADD COLUMN source_at INTEGER;
 ALTER TABLE gk_readings ADD COLUMN source_status INTEGER;
+ALTER TABLE gk_schedules ADD COLUMN trigger_fired_source_at INTEGER;

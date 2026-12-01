@@ -206,6 +206,52 @@ export async function opcuaJourney() {
     assert.equal(writes, 0)
 
     await stopGateway()
+    const post = (mappingPath, credential, sourceAt, value, sourceStatus = StatusCodes.Good.value, observedAt = sourceAt) =>
+      h.raw(mappingPath, {
+        body: { nodeId, certificateSha256, kind: 'sample', observedAt, sourceAt, sourceStatus, value },
+        headers: { authorization: `Bearer ${credential}` },
+      })
+    await h.setClockInstant(Date.now())
+    assert.equal((await post(path, token, queuedCrossing, '86', StatusCodes.Uncertain.value, Date.now())).status, 200)
+    assert.deepEqual((await meterView()).readings.filter(row => row.value === '86'), readings, 'a quality change retains the original sample once')
+
+    const secondTokenFile = join(scratch, 'second-token')
+    const secondDigest = (await exec(process.execPath, [command, 'keygen', secondTokenFile])).stdout.trim()
+    const secondToken = await readFile(secondTokenFile, 'utf8')
+    const otherMapping = await h.api('opcua.map', owner, { ...mapping, meter: other, tokenSha256: secondDigest })
+    const otherPath = `/api/gasket/opcua/${otherMapping.id}`
+    assert.equal((await post(otherPath, token, Date.now(), '86')).status, 401)
+    const sustainedTitle = 'Check sustained high temperature'
+    const sustained = (await h.api('schedule.create', owner, {
+      asset, meter: other, checklist, title: sustainedTitle, when: 'above', threshold: '80', resetAt: '75', sustainMinutes: 1,
+    })).id
+    const firstAt = Math.ceil((Date.now() + 60_000) / 60_000) * 60_000 - 1000
+    const sendAt = async (elapsed, value, status = 200) => {
+      const taken = firstAt + elapsed
+      await h.setClockInstant(taken)
+      const result = await post(otherPath, secondToken, taken, value)
+      assert.equal(result.status, status)
+      return await result.json()
+    }
+    assert.deepEqual((await sendAt(0, '86')).created, [])
+    assert.deepEqual((await sendAt(1000, '87')).created, [], 'a wall-clock minute boundary is only one second of sustain')
+    const [sustainedWork] = (await sendAt(60_000, '88')).created
+    assert.equal(sustainedWork.schedule, sustained)
+    await h.api('workorder.cancel', owner, { workOrder: sustainedWork.id, reason: 'Test the next temperature cycle' })
+    assert.deepEqual((await sendAt(60_200, '74')).created, [], 'a reset can follow firing within the same minute')
+    assert.deepEqual((await sendAt(60_400, '89')).created, [])
+    let revokedBeforeIssuance = false
+    h.setPMHook(async phase => {
+      if (phase !== 'before_occurrence') return
+      await h.api('opcua.remove', owner, { mapping: otherMapping.id })
+      revokedBeforeIssuance = true
+    })
+    assert.equal((await sendAt(120_400, '90', 409)).error, 'stale')
+    assert.ok(revokedBeforeIssuance, 'the second sustained crossing reached the guarded work insert')
+    assert.equal((await h.api('work', owner)).filter(row => row.title === sustainedTitle).length, 0)
+    const otherMeter = (await h.api(`assets/${asset}`, owner)).meters.find(row => row.id === other)
+    assert.ok(otherMeter.readings.some(row => row.value === '90'), 'the reading committed before revocation stays in history')
+
     const archiveView = await meterView()
     await h.stop()
     const archive = join(h.installation.root, 'exports', 'opcua.rer')

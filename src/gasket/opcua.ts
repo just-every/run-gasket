@@ -99,7 +99,9 @@ export async function receiveOpcua(env: Bindings, id: string, authorization: str
 
   const zone = await siteZone(env)
   const actor: Actor = { id: mapping.configured_by, role: 'owner', zone, today: today(zone), email: '', name: 'OPC UA gateway', sessionId: '' }
-  const reading = 'opcua-' + await sha256Hex(JSON.stringify([id, sourceAt, sourceStatus, value]))
+  const reading = 'opcua-' + await sha256Hex(JSON.stringify([mapping.meter_id, mapping.node_id, mapping.certificate_sha256, sourceAt, value]))
+  const authority = guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_opcua_mappings g JOIN gk_meters m ON m.id=g.meter_id
+    JOIN gk_assets a ON a.id=m.asset_id WHERE g.id=? AND a.retired_at IS NULL AND ${stillAuthorized})`, id)
   const recorded = () => one<{ quality: string }>(env, 'SELECT quality FROM gk_readings WHERE id=?', reading)
   let recordedQuality = (await recorded())?.quality
   if (recordedQuality) {
@@ -111,8 +113,7 @@ export async function receiveOpcua(env: Bindings, id: string, authorization: str
       { takenOn, workOrder: null, provenance: 'feed', source, quality, sensor: { id: reading, sourceAt, sourceStatus, maxAgeMs } })
     try {
       await commit(env, [
-        guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_opcua_mappings g JOIN gk_meters m ON m.id=g.meter_id
-          JOIN gk_assets a ON a.id=m.asset_id WHERE g.id=? AND a.retired_at IS NULL AND ${stillAuthorized})`, id),
+        authority,
         ...kept.statements, update,
       ], { actor: actor.id, action: 'meter.feed', subject: mapping.asset_id,
         detail: { meter: mapping.meter_id, reading, value, takenOn, source, sourceAt, sourceStatus, quality: kept.quality, gateway: id } })
@@ -124,5 +125,6 @@ export async function receiveOpcua(env: Bindings, id: string, authorization: str
     }
   }
   // Repeat evaluation on a delivery retry in case the reading committed before work issuance was interrupted.
-  return { reading, created: recordedQuality === 'good' ? await evaluateMeter(env, actor, mapping.meter_id, reading) : [] }
+  return { reading, created: recordedQuality === 'good' && quality === 'good'
+    ? await evaluateMeter(env, actor, mapping.meter_id, { reading, authority }) : [] }
 }

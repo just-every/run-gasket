@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "acf3e42a08d06be8f549661c6e3d0818703b48949f214558e8b0aec3f580eaba",
+      "sha256": "b0a3fb8d1d12d50e5cfc6c1bbbf7795fca524dbd43a30cdbce4adfd6972eab1c",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "f521abd6d098d82617190ec3beabeb5b56f66166400760370cbe929f228ebc08",
+      "sha256": "a8655b2f202d01093fedb6d6a101b46d54e161092641d422a8727fc60316a5de",
       "executable": false
     },
     "DEMO.md": {
@@ -276,7 +276,7 @@
       "executable": false
     },
     "docs/opcua-gateway.md": {
-      "sha256": "86629ad98759f6dbb12ee6c8f3b338d80ee1fa437411fd04a9f6893fecc9ea65",
+      "sha256": "a5a1bcf27f111d221c64ae43805174a954b4ff34bbf74e67aa3cfe43134eba85",
       "executable": false
     },
     "docs/parts-and-assets.md": {
@@ -320,7 +320,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "35091e3b80362f9f35fabf275978a6d22b50defa78b1842fbbd3f011f2e83aa9",
+      "sha256": "50d2e2a761dd234538972c40ae8cbf4716fe3963f01b016a8981dbfb1099f8c9",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -816,7 +816,7 @@
       "executable": false
     },
     "migrations/core/0115_opcua_gateway.sql": {
-      "sha256": "623d64dd50a8eaf2247e718cf1c8c5a3874da8a069f0eaeeaa69d7edcdb5c552",
+      "sha256": "656e709f4fb57f7b41a7f415952addf9f27fd02412e8daf6d6362f1b2a7ead52",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1284,7 +1284,7 @@
       "executable": false
     },
     "scripts/opcua-gateway.mjs": {
-      "sha256": "b04aafba5954d7e9c17509908b8d7bfe0f557ff75a1a4e7c18f822f2018f16b0",
+      "sha256": "5c9411bc22afd0c4919455281141d133b2fd0f1bb6798c8b539d5ad64dc886d9",
       "executable": false
     },
     "scripts/operations-config.mjs": {
@@ -1832,7 +1832,7 @@
       "executable": false
     },
     "src/gasket/movein/target.ts": {
-      "sha256": "969512004d92b08ee94da4893ac66d8925f2785a9f4334c26aa956eb00a3ebd2",
+      "sha256": "ccba3a1dcbd1c5ba0b72c2360f8a2cfd50a3f26da80446fcd435d703c8e5869d",
       "executable": false
     },
     "src/gasket/nested.ts": {
@@ -1840,7 +1840,7 @@
       "executable": false
     },
     "src/gasket/opcua.ts": {
-      "sha256": "117b6c4f4241d9de88869020c1c092ab4618f79f1429323e451d38d32a71dc09",
+      "sha256": "0da14094add6c3e5b8bf718494176d8cb63976a00ea1c834cf18f500ccd6c691",
       "executable": false
     },
     "src/gasket/outages.ts": {
@@ -2092,7 +2092,7 @@
       "executable": false
     },
     "src/gasket/schedules.ts": {
-      "sha256": "f214359fb85d65596b5b01ca806c756c274345f95656051908fe07f2aad3d0f1",
+      "sha256": "1934635a6f930247e549ab45229ebbd3e253621db5eeb8aaf2f9d0cadd273024",
       "executable": false
     },
     "src/gasket/search.ts": {
@@ -2172,7 +2172,7 @@
       "executable": false
     },
     "src/gasket/triggers.ts": {
-      "sha256": "9ff3e17f5264479c3f5b3c091b4a244840fc60ec029804beafd1f486252df75f",
+      "sha256": "d2d6a7128ef3d2db6b7e9ce8a4b297b6d34915000a8ca00437f4dd6e8dc9c2a4",
       "executable": false
     },
     "src/gasket/ui/agent-runs.ts": {
@@ -4936,7 +4936,7 @@
       "executable": false
     },
     "tests/gasket/opcua.mjs": {
-      "sha256": "5daa18b7f99fa1ba22abea9e57f599fc4b92bee51bd4841b32311a9a9b47fc86",
+      "sha256": "783da775ae262a42534cf1f73aff94e7cc0c3ba1b83ecd41302209e6ac5408d3",
       "executable": false
     },
     "tests/gasket/outcomes-browser.mjs": {
