@@ -6,6 +6,60 @@ import { join } from 'node:path'
 import { installation } from './installation.mjs'
 import { harness, file } from './harness.mjs'
 
+async function binReservationsJourney(h, cookie, { part, serial, bulk, asset, technician, today }) {
+  const seal = (await h.api('part.create', cookie.lead, { number: 'TRACE-SEAL', name: 'Shaft seal', unit: 'each' })).id
+  await h.api('part.receive', cookie.lead, { part: seal, quantity: '2' })
+  const kit = (await h.api('kit.create', cookie.lead, { name: 'Trace motor repair kit', part: [seal, part], quantity: ['1', '3'] })).id
+  const job = async title => (await h.api('workorder.create', cookie.lead, { asset, title, due: today, assignee: technician })).id
+  const first = await job('Reserve a kit for the drive motor'), second = await job('Reserve a kit for the spare motor')
+  const work = id => h.api(`work/${id}`, cookie.max)
+  const stock = () => h.api(`parts/${part}`, cookie.lead)
+  const balances = async () => {
+    const data = await stock()
+    return [data.onHand, data.stockSources.map(row => [row.bin, row.onHand, row.reserved, row.available])]
+  }
+  const initial = await balances()
+  assert.deepEqual(initial, ['6', [['Hold C1', '3', '0', '0'], ['North A3', '1', '0', '1'], ['South B2', '2', '0', '2']]])
+  await h.api('workorder.reserve', cookie.max, { workOrder: first, kit }, 403)
+  assert.equal((await h.submit('workorder.reserve', cookie.lead, { workOrder: first, kit }, `/app/work/${first}`)).searchParams.get('error'), null)
+  const expectedPicks = [[serial.id, 'North A3', 'Bearing lot 1', '1'], [bulk.id, 'South B2', 'Bearing lot 2', '2']]
+  const picks = async id => (await work(id)).reservations.flatMap(row => row.picks.map(pick => [pick.receiptLine, pick.bin, pick.lot, pick.quantity]))
+  assert.deepEqual(await picks(first), expectedPicks)
+  const page = await h.raw(`/app/work/${first}`, { cookie: cookie.max })
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /<h3>Pick list<\/h3>[\s\S]*North A3[\s\S]*Bearing lot 1[\s\S]*South B2[\s\S]*Bearing lot 2/)
+  assert.equal((await h.raw(`/app/work/${first}`)).status, 303)
+  const held = ['6', [['Hold C1', '3', '0', '0'], ['North A3', '1', '1', '0'], ['South B2', '2', '2', '0']]]
+  assert.deepEqual(await balances(), held, 'reserving moves no physical stock')
+  assert.equal((await stock()).available, '3', 'the only remaining part stock has expired')
+  assert.equal((await h.api('workorder.reserve', cookie.lead, { workOrder: second, kit }, 409)).error, 'insufficient_available')
+  assert.deepEqual((await work(second)).reservations, [], 'an unsuccessful kit leaves even its available seal unreserved')
+  assert.equal((await h.api('workorder.issue', cookie.max, { workOrder: second, part, quantity: '1', receiptLine: serial.id, identity: 'competing-bin-issue' }, 409)).error, 'source_stock_unavailable')
+  await h.api('receipt.inspect', cookie.lead, { receiptLine: serial.id, kind: 'return', source: 'usable', quantity: '1', reason: 'Supplier requested a return' }, 409)
+
+  await h.api('workorder.issue', cookie.max, { workOrder: first, part, quantity: '1', receiptLine: serial.id, identity: 'reserved-bin-issue' })
+  assert.deepEqual(await picks(first), expectedPicks.slice(1), 'issuing clears only the picked source')
+  assert.deepEqual(await balances(), ['5', [['Hold C1', '3', '0', '0'], ['North A3', '0', '0', '0'], ['South B2', '2', '2', '0']]])
+  const issue = (await stock()).moves.find(row => row.kind === 'issue' && row.work_order_id === first)
+  await h.api('workorder.return', cookie.max, { workOrder: first, part, quantity: '1', sourceIssue: issue.id, condition: 'usable' })
+  assert.deepEqual(await picks(first), expectedPicks, 'a usable return restores the original pick')
+  assert.deepEqual(await balances(), held)
+  await h.api('workorder.cancel', cookie.lead, { workOrder: first, reason: 'Repair no longer needed' })
+  assert.deepEqual(await picks(first), [])
+  assert.ok((await work(first)).reservations.every(row => row.state === 'released' && row.releaseReason.includes('Repair no longer needed')))
+  assert.deepEqual(await balances(), initial, 'cancellation restores availability in both bins without moving stock')
+
+  const third = await job('Compete for the released bins')
+  const contenders = await Promise.all([second, third].map(workOrder => h.raw('/api/gasket/workorder.reserve', { cookie: cookie.lead, body: { workOrder, kit } })))
+  assert.deepEqual(contenders.map(row => row.status).sort(), [200, 409])
+  const winner = contenders[0].status === 200 ? second : third
+  const loser = winner === second ? third : second
+  assert.deepEqual(await picks(winner), expectedPicks)
+  assert.deepEqual((await work(loser)).reservations, [])
+  await h.api('workorder.cancel', cookie.lead, { workOrder: winner, reason: 'Finished reservation check' })
+  assert.deepEqual(await balances(), initial)
+}
+
 export async function receivingJourney(h, cookie, onReady) {
   const supplier = (await h.api('supplier.save', cookie.owner, { name: 'Cleveland Motion & Seal Supply', contact: 'Dina Morales', email: 'deliveries@motion.example.test', phone: '+1 216 555 0182', street: '4100 Lakeside Avenue', city: 'Cleveland', state: 'OH', zip: '44114', taxTreatment: 'sales_tax', taxNote: 'Destination tax recorded from packing slip', paymentTerms: 'Net 30', leadDays: 6, active: true })).id
   const costCenter = (await h.api('costcenter.save', cookie.owner, { code: 'BUY-004', name: 'Receiving dock maintenance', active: true })).id
@@ -69,18 +123,19 @@ export async function receivingJourney(h, cookie, onReady) {
   assert.deepEqual(detail.lines[0].events.map(event=>event.kind),['release','return'])
   // Controlled work issue selects the exact incoming source, not just its part.
   const controlled=(await h.api('part.create',cookie.lead,{number:'TRACE-6205',name:'Traceable drive bearing',unit:'each'})).id
-  const controlledOrder=(await h.api('purchase.save',cookie.owner,{...facts,kind:['part'],description:['Controlled bearings'],quantity:['5'],unit:['each'],unitPrice:['10']})).id
+  const controlledOrder=(await h.api('purchase.save',cookie.owner,{...facts,kind:['part'],description:['Controlled bearings'],quantity:['6'],unit:['each'],unitPrice:['10']})).id
   const controlledRevision=(await h.api(`purchase-orders/${controlledOrder}`,cookie.owner)).current.id
   await h.api('purchase.approve',cookie.sam,{order:controlledOrder,revision:1})
   const expiry=(await h.api('me',cookie.owner)).today
   const received=await h.api('receipt.receive',cookie.lead,{order:controlledOrder,revisionId:controlledRevision,externalId:'synthetic-gasket-trace-1',lines:[
     {line:0,part:controlled,quantity:'1',bin:'North A3',lot:'Bearing lot 1',serial:'synthetic-gasket-serial-1',expiresOn:expiry},
     {line:0,part:controlled,quantity:'2',bin:'South B2',lot:'Bearing lot 2',expiresOn:expiry},
-    {line:0,part:controlled,quantity:'2',bin:'Hold C1',lot:'Expired bearing lot',expiresOn:'2000-01-01'}]})
+    {line:0,part:controlled,quantity:'3',bin:'Hold C1',lot:'Expired bearing lot',expiresOn:'2000-01-01'}]})
   const source=(await h.api(`receipts/${received.receipt}`,cookie.lead)).lines
   const serial=source.find(row=>row.serial), bulk=source.find(row=>row.bin==='South B2'), expired=source.find(row=>row.bin==='Hold C1')
   const technician=(await h.api('me',cookie.max)).id
   const asset=(await h.api('asset.create',cookie.lead,{tag:'TRACE-MOTOR',name:'Trace motor',location:'Hall'})).id
+  await binReservationsJourney(h, cookie, { part: controlled, serial, bulk, asset, technician, today: expiry })
   const work=(await h.api('workorder.create',cookie.lead,{asset,title:'Fit traceable bearing',due:expiry,assignee:technician})).id
   const issue={workOrder:work,part:controlled,quantity:'1',receiptLine:serial.id,identity:'synthetic-gasket-issue-1'}
   await h.api('workorder.issue',cookie.max,{...issue,receiptLine:''},409)
@@ -100,10 +155,10 @@ export async function receivingJourney(h, cookie, onReady) {
   await h.api('workorder.return',cookie.max,{workOrder:work,part:controlled,quantity:'1',sourceIssue:issued.id,condition:'damaged',reason:'Damaged cage'})
   await h.api('workorder.return',cookie.max,{workOrder:work,part:controlled,quantity:'1',sourceIssue:issued.id,condition:'usable'},409)
   const traced=await h.api(`parts/${controlled}`,cookie.lead)
-  assert.deepEqual([traced.onHand,traced.quarantinedQuantity,traced.quarantinedValueCents],['4','1',1000])
+  assert.deepEqual([traced.onHand,traced.quarantinedQuantity,traced.quarantinedValueCents],['5','1',1000])
   assert.equal(traced.stockSources.find(row=>row.id===serial.id).onHand,'0')
   const expiring=(await h.api('stores',cookie.lead)).expiringLots.filter(row=>row.part_id===controlled)
-  assert.deepEqual(expiring.map(row=>[row.bin,row.onHand,row.expired]).sort(),[['Hold C1','2',true],['South B2','2',false]])
+  assert.deepEqual(expiring.map(row=>[row.bin,row.onHand,row.expired]).sort(),[['Hold C1','3',true],['South B2','2',false]])
   await h.api('stores',cookie.max,undefined,403)
   await h.api('stores',undefined,undefined,401)
   const damagedReturn=traced.quarantines[0].id
@@ -142,7 +197,7 @@ export async function receivingJourney(h, cookie, onReady) {
   await onReady?.({h,cookie,order,receipt,part,belt,variant:'returned'})
   const lastBulkIssue=(await h.api(`parts/${controlled}`,cookie.lead)).moves.find(row=>row.kind==='issue'&&row.controlled_source===bulk.id)
   await h.api('workorder.return',cookie.max,{workOrder:work,part:controlled,sourceIssue:lastBulkIssue.id,quantity:'1',condition:'usable'})
-  await h.api('part.count',cookie.lead,{part:controlled,counted:'4',note:'Unallocated extra unit found; reconcile bins before issue'})
+  await h.api('part.count',cookie.lead,{part:controlled,counted:'5',note:'Unallocated extra unit found; reconcile bins before issue'})
   const heldForCount=await h.api(`parts/${controlled}`,cookie.lead)
   assert.ok(heldForCount.stockSources.every(row=>row.reconciliationRequired))
   const countRefusal=await h.api('workorder.issue',cookie.max,{...issue,receiptLine:bulk.id,identity:'synthetic-gasket-after-count'},409)

@@ -1,4 +1,4 @@
-import { SOURCE_BALANCE, stockSources } from './stock-sources'
+import { sourceAvailable, SOURCE_PICKABLE, stockSources } from './stock-sources'
 import { customStatements, customValues } from './custom-fields'
 import { canonicalPart, UNMERGED } from './part-identity'
 import { catalogView } from './catalogs'
@@ -88,7 +88,7 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
   const source = input.text('receiptLine', { optional: true, max: 100 })
   const identity = input.text('identity', { optional: !source, max: 100 })
   const seen = (await one(env, 'SELECT COALESCE(MAX(seq),0) AS n FROM gk_stock_moves WHERE part_id=?', found.id))!.n
-  const sources = await stockSources(env, actor, found.id)
+  const sources = await stockSources(env, actor, found.id, workOrder.id)
   insist(!sources.some(row=>row.reconciliationRequired), 'source_reconciliation_required', 409)
   const selected = sources.find(row => row.id === source)
   if (source) {
@@ -96,7 +96,7 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
     insist(!selected.expired, 'stock_expired', 409)
     insist(!selected.reconciliationRequired, 'source_reconciliation_required', 409)
     insist(!selected.serial || quantity === 1000, 'serial_requires_one_unit')
-    insist(selected.on_hand_milli >= quantity, 'source_stock_unavailable', 409)
+    insist(selected.available_milli >= quantity, 'source_stock_unavailable', 409)
     insist(!await one(env, 'SELECT 1 FROM gk_controlled_moves WHERE identity=?', identity), 'issue_replayed', 409)
   } else {
     insist(found.on_hand - sources.reduce((sum,row) => sum + Math.max(0,row.on_hand_milli),0) >= quantity, 'stock_source_required', 409)
@@ -107,7 +107,7 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
   return { id, part: found, quantity, statements: [
     guard(env, 'insufficient_stock', `${onHandOf} - ${RESERVED_FOR_OTHERS} >= ?`, found.id, found.id, workOrder.id, quantity),
     ...(source ? [guard(env, 'issue_replayed', 'NOT EXISTS(SELECT 1 FROM gk_controlled_moves WHERE identity=?)', identity),
-      guard(env, 'source_stock_unavailable', `${SOURCE_BALANCE} >= ? AND NOT EXISTS(SELECT 1 FROM gk_receipt_trace_holds WHERE receipt_line_id=?)`, source, source, quantity, source)] :
+      guard(env, 'source_stock_unavailable', `${SOURCE_PICKABLE} AND ${sourceAvailable(true)} >= ?`, source, actor.today, workOrder.id, source, quantity)] :
       [guard(env, 'stale', `${onHandOf} = ? AND (SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?`, found.id, found.on_hand, found.id, seen)]),
     issueInsert(env, id, found.id, quantity, workOrder.id, actor.id, selected ? `Bin ${selected.bin || 'unspecified'}; lot ${selected.lot || 'none'}; serial ${selected.serial || 'none'}; receipt source ${source}` : null),
     ...(source ? [stmt(env, 'INSERT INTO gk_controlled_moves(move_id,receipt_line_id,identity) VALUES (?,?,?)', id, source, identity)] : []),

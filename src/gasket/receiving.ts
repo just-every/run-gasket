@@ -4,7 +4,7 @@ import { capabilitySql, requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { Input } from './input'
 import { isDate } from './dates'
-import { SOURCE_BALANCE } from './stock-sources'
+import { sourceAvailable } from './stock-sources'
 import { purchaseOrderDetail } from './purchase-orders'
 import { approvalRoute, completionStatements } from './purchase-authority'
 import { fromMilli, toMilli } from './quantity'
@@ -109,7 +109,7 @@ export async function inspectReceipt(env: Bindings, actor: Actor, input: Input) 
   const statements = [authorized(env, actor), guard(env, 'stale', '(SELECT COUNT(*) FROM gk_receipt_events WHERE receipt_line_id=?)=?', line.id, line.event_count)]
   let stockValue = kind === 'release' ? value : 0
   if (!quarantine && line.part_id) {
-    statements.push(guard(env, 'receipt_quantity_unavailable', `${SOURCE_BALANCE} >= ?`, line.id, line.id, quantity))
+    statements.push(guard(env, 'source_stock_unavailable', `${sourceAvailable()} >= ?`, line.id, quantity))
     const stock = await one(env, `SELECT COALESCE(SUM(quantity_milli),0) AS quantity,COALESCE(SUM(value_cents),0) AS value,COALESCE(MAX(seq),0) AS seen FROM gk_stock_moves WHERE part_id=?`, line.part_id)
     insist(stock.quantity >= quantity, 'insufficient_stock', 409)
     stockValue = -portion(stock.value, quantity, stock.quantity)
