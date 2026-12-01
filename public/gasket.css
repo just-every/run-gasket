@@ -348,6 +348,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .gk-item .gk-field label { color: var(--rer-muted); font-weight: 500; }
 .gk-offline-step { margin: 0 0 16px; padding: 12px; border: 1px solid var(--gk-hairline); border-radius: 8px; }
 .gk-offline-step label { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.gk-offline-conflict label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; padding: 6px 0; }
+.gk-offline-conflict label span, .gk-offline-conflict label strong { display: block; overflow-wrap: anywhere; }
 .gk-segmented { display: inline-flex; border-radius: 10px; overflow: hidden; background: var(--rer-surface); border: 1px solid var(--gk-field-line); }
 .gk-segmented label { position: relative; cursor: pointer; }
 .gk-segmented input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }

@@ -1,5 +1,5 @@
 import { printPacksJourney } from './print-packs.mjs'
-import { offlineWorkJourney } from './offline-work.mjs'
+import { checklistConflictJourney, offlineWorkJourney } from './offline-work.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
@@ -64,7 +64,7 @@ const independent = new Map([
   [qualificationPlanningJourney,'core'], [calendarPlanningJourney,'inventory-3'],
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
-  [conditionalWorkspaceJourney, 'workspace'], [offlineWorkJourney, 'workspace'],
+  [conditionalWorkspaceJourney, 'workspace'], [offlineWorkJourney, 'workspace'], [checklistConflictJourney, 'workspace'],
   [outcomeJourney, 'reports'], [agentOutcomePolicyJourney, 'workspace'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
@@ -104,6 +104,7 @@ const unzip = buffer => {
 try {
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Offline browser enrollment, sign-out and revocation', offlineWorkJourney)
+  await check('FIELD-003 two-browser offline checklist conflict resolution', checklistConflictJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)

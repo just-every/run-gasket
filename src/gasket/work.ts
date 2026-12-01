@@ -179,8 +179,8 @@ export async function recordResults(env: Bindings, actor: Actor, input: Input) {
   return { id: order.id }
 }
 
-/** Shared validation and atomic effects for ordinary and authenticated paper entry. */
-export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row) {
+/** Shared validation and atomic effects for online, offline and authenticated paper entry. */
+export async function resultStatements(env: Bindings, actor: Actor, input: Input, order: Row, { offline = false } = {}) {
   insist(order.checklist_revision_id, 'no_checklist', 409)
   const revision = await one(env, 'SELECT items_json FROM gk_checklist_revisions WHERE id = ?', order.checklist_revision_id)
   const steps = JSON.parse(revision!.items_json) as ChecklistItem[], count = steps.length

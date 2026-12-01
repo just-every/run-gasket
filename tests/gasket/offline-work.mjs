@@ -66,6 +66,10 @@ function upload(page, pack, note) {
 }
 
 const savedDownloads = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('gasket-offline-work:')).length)
+const launchBrowser = () => chromium.launch({
+  headless: true, ...(process.env.GASKET_CHROMIUM ? { executablePath: process.env.GASKET_CHROMIUM } : {}),
+  args: ['--no-sandbox', '--ignore-certificate-errors'],
+})
 
 export async function offlineWorkJourney() {
   const h = await harness({ clockOffset: 0 })
@@ -87,7 +91,7 @@ export async function offlineWorkJourney() {
     const lost = await create('Lost tablet inspection', peer)
     const detail = id => h.api(`work/${id}`, owner)
 
-    browser = await chromium.launch({ headless: true, ...(process.env.GASKET_CHROMIUM ? { executablePath: process.env.GASKET_CHROMIUM } : {}), args: ['--no-sandbox', '--ignore-certificate-errors'] })
+    browser = await launchBrowser()
     const a = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 900 } })
     const b = await browser.newContext({ ignoreHTTPSErrors: true })
     const firstSession = await signIn(a, h, email)
@@ -222,4 +226,160 @@ export async function offlineWorkJourney() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await offlineWorkJourney()
+export async function checklistConflictJourney() {
+  const h = await harness({ clockOffset: 0 })
+  let browser
+  try {
+    const owner = await h.owner()
+    await h.api('site.configure', owner, { name: 'Checklist conflict plant', timezone: 'UTC' })
+    const emails = ['assignee@example.test', 'collaborator@example.test']
+    const [assignee, collaborator] = await Promise.all(emails.map((email, index) =>
+      h.api('access.give', owner, { name: index === 0 ? 'Assignee' : 'Collaborator', email, role: 'maintainer' })))
+    const { id: checklist } = await h.api('checklist.create', owner, { name: 'Seal inspection', items: ['Inspect the seal', 'Describe the seal | text'] })
+    const { id: template } = await h.api('template.save', owner, { name: 'Seal template', title: 'Seal work', checklist })
+    const { id: work } = await h.api('workorder.create', owner, {
+      template, location: 'Plant', assignee: assignee.id, due: (await h.api('me', owner)).today,
+    })
+    await h.api('workorder.collaborate', owner, { workOrder: work, member: collaborator.id })
+    const detail = () => h.api(`work/${work}`, owner)
+
+    browser = await launchBrowser()
+    const a = await browser.newContext({ ignoreHTTPSErrors: true })
+    const b = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 390, height: 900 } })
+    const firstSession = await signIn(a, h, emails[0])
+    await signIn(b, h, emails[1])
+    const one = await a.newPage()
+    let two = await b.newPage()
+    await enroll(one, h, 'Assignee tablet')
+    await enroll(two, h, 'Collaborator phone')
+    const firstPack = await download(one, h, work)
+    const secondPack = await download(two, h, work)
+    assert.equal(firstPack.version, secondPack.version)
+    const inspect = page => page.getByRole('group', { name: 'Inspect the seal' })
+    const describe = page => page.getByRole('group', { name: 'Describe the seal' })
+    const syncUrl = '**/api/gasket/offline/sync'
+    const save = async page => {
+      await page.getByRole('button', { name: 'Save checklist edits' }).click()
+      await page.getByText('Edits saved on this browser. Waiting to sync.').waitFor()
+    }
+    const synced = page => page.getByText(/^Synced\./).waitFor()
+    const conflictAt = version => two.getByText(`Compare the queued answers with work revision ${version}.`, { exact: false }).waitFor()
+    const choose = (group, side) => group.getByRole('radio', { name: new RegExp(`^Keep ${side} answer`) }).check()
+    const updateServer = note => h.api('workorder.results', firstSession, {
+      workOrder: work, outcome: ['fail', ''], value: ['', ''], note: [note, ''],
+    })
+
+    await Promise.all([a.setOffline(true), b.setOffline(true)])
+    await inspect(one).getByLabel('Result').selectOption('pass')
+    await inspect(one).getByLabel('Note').fill('Assignee seal note')
+    await describe(one).getByLabel('Answer').fill('Assignee description')
+    await save(one)
+    await inspect(two).getByLabel('Result').selectOption('attention')
+    await inspect(two).getByLabel('Note').fill('Collaborator draft note')
+    await describe(two).getByLabel('Answer').fill('Collaborator draft description')
+    await save(two)
+    await two.close()
+    two = await b.newPage()
+    await two.goto(`${h.origin}/offline-work.html`)
+    assert.equal(await inspect(two).getByLabel('Note').inputValue(), 'Collaborator draft note')
+    assert.equal(await describe(two).getByLabel('Answer').inputValue(), 'Collaborator draft description')
+
+    await a.setOffline(false)
+    await synced(one)
+    const first = await detail()
+    assert.equal(first.version, firstPack.version + 1)
+    const refused = two.waitForResponse(response => response.url().endsWith('/offline/sync'))
+    await b.setOffline(false)
+    assert.equal((await refused).status(), 409)
+    await conflictAt(first.version)
+    await two.reload()
+    await conflictAt(first.version)
+    assert.match(await inspect(two).innerText(), /Keep queued answer\s+Needs attention\s+Collaborator draft note/)
+    assert.match(await inspect(two).innerText(), /Keep server answer\s+Pass\s+Assignee seal note/)
+    assert.match(await describe(two).innerText(), /Collaborator draft description[\s\S]+Assignee description/)
+    assert.equal(await two.getByRole('radio', { checked: true }).count(), 0)
+    assert.equal((await detail()).version, first.version)
+
+    await choose(inspect(two), 'queued')
+    await choose(describe(two), 'server')
+    await updateServer('Newer server seal note')
+    const revised = await detail()
+    await two.getByRole('button', { name: 'Save resolution' }).click()
+    await conflictAt(revised.version)
+    assert.match(await inspect(two).innerText(), /Keep server answer\s+Fail\s+Newer server seal note/)
+    assert.match(await inspect(two).innerText(), /Collaborator draft note/)
+    assert.equal(await two.getByRole('radio', { checked: true }).count(), 0)
+    assert.equal((await detail()).version, revised.version)
+
+    await choose(inspect(two), 'queued')
+    await choose(describe(two), 'server')
+    let submitted
+    await two.route(syncUrl, async route => {
+      submitted = route.request().postDataJSON()
+      const response = await route.fetch()
+      await route.abort()
+      assert.equal(response.status(), 200)
+    }, { times: 1 })
+    await two.getByRole('button', { name: 'Save resolution' }).click()
+    await two.getByText(/Sync could not be confirmed/).waitFor()
+    const accepted = await detail()
+    assert.equal(accepted.version, revised.version + 1)
+    assert.equal(accepted.items[0].result.outcome, 'attention')
+    assert.equal(accepted.items[0].result.note, 'Collaborator draft note')
+    assert.deepEqual(accepted.items[1].result, first.items[1].result, 'the server answer keeps its original attribution')
+    assert.deepEqual(submitted.decisions, ['queued', 'server'])
+    assert.equal(submitted.reviewedVersion, revised.version)
+    const otherDevice = await one.request.post(`${h.origin}/api/gasket/offline/sync`, {
+      headers: { origin: h.origin }, data: submitted,
+    })
+    assert.deepEqual([otherDevice.status(), await otherDevice.json()], [404, { error: 'offline_download_unavailable' }])
+    const retried = two.waitForRequest(syncUrl)
+    await two.reload()
+    assert.deepEqual((await retried).postDataJSON(), submitted)
+    await synced(two)
+    assert.equal(await two.getByRole('heading', { name: 'Checklist conflict' }).count(), 0)
+    assert.equal(await describe(two).getByLabel('Answer').inputValue(), 'Assignee description')
+    assert.equal((await detail()).version, accepted.version, 'replaying after a lost reply does not write again')
+    const { rows } = await h.api('audit?action=workorder.results', owner)
+    const resolutionEvents = rows.filter(row => row.subject === work)
+      .map(row => JSON.parse(row.detail)).filter(event => event.download === secondPack.id)
+    assert.equal(resolutionEvents.length, 1)
+    assert.deepEqual(resolutionEvents[0].recorded.map(answer => answer.item), [0])
+
+    const serverPack = await download(two, h, work)
+    await b.setOffline(true)
+    await inspect(two).getByLabel('Note').fill('Another queued note')
+    await save(two)
+    await updateServer('Keep this server answer')
+    const kept = await detail()
+    await b.setOffline(false)
+    await conflictAt(kept.version)
+    await choose(inspect(two), 'server')
+    const saved = two.waitForRequest(syncUrl)
+    await two.getByRole('button', { name: 'Save resolution' }).click()
+    const payload = (await saved).postDataJSON()
+    await synced(two)
+    for (const decisions of [payload.decisions, ['queued', '']]) {
+      const response = await two.request.post(`${h.origin}/api/gasket/offline/sync`, {
+        headers: { origin: h.origin }, data: { ...payload, decisions },
+      })
+      assert.deepEqual([response.status(), await response.json()], decisions === payload.decisions
+        ? [200, { id: work, version: kept.version }]
+        : [409, { error: 'offline_download_already_synced' }])
+    }
+    const final = await detail()
+    assert.equal(final.version, kept.version)
+    assert.deepEqual(final.items, kept.items, 'keeping every server answer adds no checklist write')
+    const resolved = await h.api('audit?action=workorder.resolve', owner)
+    assert.equal(resolved.rows.filter(row => JSON.parse(row.detail).download === serverPack.id).length, 1)
+    console.log('FIELD-003 two offline browsers retained drafts, compared server revisions, and saved mixed and server-only resolutions exactly once')
+  } finally {
+    await browser?.close()
+    await h.close()
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await offlineWorkJourney()
+  await checklistConflictJourney()
+}

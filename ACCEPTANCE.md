@@ -1009,9 +1009,10 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001
 1. Two devices edit the same job offline and consume the last part, then reconnect in reverse order and interrupt photo sync.
 2. Inspect one accepted movement, visible conflict and retained draft; revoke a device and verify refused upload.
 3. Create work in airplane mode, revoke the creator's create-work right before reconnecting, sync, and see the work refused with a visible reason that stays on the device and the lead's view (FIELD-009).
+4. Edit the same checklist offline in two enrolled browsers. After the first sync, reopen the second browser and compare its retained answers with the current work revision. Choose which answer to keep for each queued step. If the work changes again, review the new comparison before saving. Reconnect after an interrupted response and see one accepted resolution.
 
-**Evidence.** `tests/gasket/offline-work.mjs` — an enrolled browser syncs checklist edits against the downloaded work revision, identical retries reuse the receipt, and a revoked browser cannot upload.
-**Gap.** Broader batch sync, stock conflicts, photo interruption, and offline work creation refusals and lead visibility remain open.
+**Evidence.** `tests/gasket/offline-work.mjs` — enrolled browsers sync checklist answers and timestamped meter readings. Two technicians edit the same checklist offline, retain the later draft, compare answers, choose which to keep per step, and review again if work advances. Mixed and server-only resolutions have replayable receipts. A revoked browser cannot upload.
+**Gap.** Broader batch sync, stock conflicts, interrupted photo uploads, and offline work creation refusals and lead visibility remain open.
 
 #### FIELD-004 — Typed checklists and required evidence
 

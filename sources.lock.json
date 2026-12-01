@@ -176,7 +176,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5cffcb96325c75b20404e9bbd12cafe3b456f0ca1e46b6591ecc5aeb8d68a027",
+      "sha256": "3718131449060317998fd68bbb2f54dd56412e18d646e131e50f37b5fc78854e",
       "executable": false
     },
     "agent-surface.json": {
@@ -208,7 +208,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "895bd3657ccb2fb16387eed6529265cd6b7a4a85069d02dad46dc3759d58d71c",
+      "sha256": "cbcf3bc9a953a0d53a1ba70239d11f035fc2325aeed30011392a8b2071a6fe84",
       "executable": false
     },
     "DEMO.md": {
@@ -924,7 +924,7 @@
       "executable": false
     },
     "public/gasket.css": {
-      "sha256": "4150cf0deedae9f7063fec5d6e4a48c1109c4d20280d1562c7bfb2c48bb9ff4c",
+      "sha256": "dea8faa79bf43df144b97137c9c60f98c6ee620a373f5ea5dd2860a07aaf2055",
       "executable": false
     },
     "public/label-scan.js": {
@@ -932,7 +932,7 @@
       "executable": false
     },
     "public/offline-work-sw.js": {
-      "sha256": "14a4d4397771f7b61034f32ede41117a53c2b3d4177c7bd904c234e1e65ef26e",
+      "sha256": "3cd1cff2abe7e69b583432c5f6c2a9ff6ad0f2f5deda1248ea2ebdf3d7cbcb39",
       "executable": false
     },
     "public/offline-work.html": {
@@ -940,7 +940,7 @@
       "executable": false
     },
     "public/offline-work.js": {
-      "sha256": "69a94bab35db99334364ef8be8c0d2134efb52e838acd0a86300269d11d89b52",
+      "sha256": "a56daa76af6577957aeaba9d03d2e85394d52f369ed36aa2bc1ae93eb0d29357",
       "executable": false
     },
     "public/planning.js": {
@@ -1852,7 +1852,7 @@
       "executable": false
     },
     "src/gasket/offline-work.ts": {
-      "sha256": "d745e69c1d81b496e5ba340c6f692d333110b7d395134a089562b2f784232005",
+      "sha256": "6dfb062e07eb5487983a03aa57a7f81b3bdc414828ef6f8cff331154efe3b510",
       "executable": false
     },
     "src/gasket/outages.ts": {
@@ -2476,7 +2476,7 @@
       "executable": false
     },
     "src/gasket/work.ts": {
-      "sha256": "f83c0302b5fe3fec7c1c3d29cef49fb890983484d7ecbadb07d5b11e9d346984",
+      "sha256": "6c02eb3d510a02d6145f010df32b1deb6d3f194051c6427ff22d4665b2a91064",
       "executable": false
     },
     "src/gasket/zip.ts": {
@@ -4892,7 +4892,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "193e7c5e435a6608163b2f8c6942924833504862575460fccf32f6a94076ccb6",
+      "sha256": "b3a24b676313c15d42357835fd122b2d145881393b951a78b0b4c6ac978adb45",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -4952,7 +4952,7 @@
       "executable": false
     },
     "tests/gasket/offline-work.mjs": {
-      "sha256": "0be4050a12a6891f19b99af20e2113ecde1768485db46ff3582caaf2908be22b",
+      "sha256": "93d8693d9fa258ad05b272d9b366277feba63b1d9ca709ba7deafb1dd39e29d7",
       "executable": false
     },
     "tests/gasket/outcomes-browser.mjs": {

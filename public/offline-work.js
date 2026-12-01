@@ -43,7 +43,7 @@
     if (response.redirected) throw Object.assign(new Error('Sign-in required'), { status: 401 });
     if (response.ok) return response.json();
     const result = await response.json().catch(() => null);
-    throw Object.assign(new Error(result?.error), { status: response.status, code: result?.error });
+    throw Object.assign(new Error(result?.error), { status: response.status, code: result?.error, detail: result?.detail });
   }
 
   async function cacheShell() {
@@ -128,10 +128,11 @@
   const issues = {
     stale: 'This work or its meter history changed on the server. Open the current work to review these saved edits.',
     meter_went_backwards: 'This reading disagrees with the server meter history. The edit is still saved here.',
+    offline_meter_time_required: 'The server has a different meter reading. Keep the server answer or record a new reading in the current work.',
     work_order_not_open: 'This work is no longer open for changes.',
     not_your_work: 'Your assignment to this work changed.',
     offline_download_already_synced: 'A different edit already synced from this download.',
-    step_not_applicable: 'A checklist condition changed. Check the answers before trying again.',
+    step_not_applicable: 'A checklist condition changed. Review the triggering answer before keeping a queued answer for that step.',
   };
   const lockText = 'Offline work locked. Downloads and queued edits were cleared from this browser.';
   let rendered = '', online = false, running = false, checkAgain = false, locked = false, editing = false, expiredNotice = false;
@@ -167,8 +168,59 @@
       (records.length ? (online ? 'This browser is connected.' : 'Offline. Saved edits wait here until you reconnect.') : 'No work is downloaded to this browser.');
   }
 
+  const canSync = record => record.pending && !record.issue && (!record.conflict || record.resolution);
+
+  function reviewConflict(record, feedback, actions) {
+    const { pack, pending, conflict, resolution, issue } = record;
+    const waiting = resolution && !issue;
+    const form = element('form', '', 'gk-form');
+    form.append(element('h4', 'Checklist conflict'),
+      element('p', `Compare the queued answers with work revision ${conflict.version}. Choose which answer to keep for each step.`));
+    for (const [item, step] of pack.steps.entries()) {
+      if (!pending.outcome[item] && !pending.value[item]) continue;
+      const field = element('fieldset', '', 'gk-offline-step gk-offline-conflict');
+      field.append(element('legend', step.text));
+      for (const [choice, result] of [
+        ['queued', { outcome: pending.outcome[item], value: pending.value[item], note: pending.note[item] }],
+        ['server', conflict.results.find(answer => answer.item === item)],
+      ]) {
+        const label = element('label');
+        const radio = element('input');
+        radio.type = 'radio';
+        radio.name = `decision-${item}`;
+        radio.value = choice;
+        radio.required = true;
+        radio.disabled = Boolean(waiting);
+        radio.checked = resolution?.decisions[item] === choice;
+        const answer = result?.value
+          ? [result.value, step.unit].filter(Boolean).join(' ')
+          : choices[result?.outcome] ?? 'No answer';
+        const copy = element('span');
+        copy.append(element('strong', choice === 'queued' ? 'Keep queued answer' : 'Keep server answer'), element('span', answer));
+        if (result?.note) copy.append(element('span', result.note));
+        label.append(radio, copy);
+        field.append(label);
+      }
+      form.append(field);
+    }
+    if (!waiting) {
+      const submit = element('button', 'Save resolution');
+      submit.type = 'submit';
+      actions.prepend(submit);
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const decisions = pack.steps.map((_, item) => data.get(`decision-${item}`) ?? '');
+      if (save({ pack, pending, conflict, resolution: { reviewedVersion: conflict.version, decisions } }, record)) void refresh();
+      else feedback.textContent = 'This download changed in another tab or expired. Reopen it to review the current conflict.';
+    });
+    form.append(actions);
+    return form;
+  }
+
   function checklist(record) {
-    const { pack, pending, accepted, issue } = record;
+    const { pack, pending, accepted, issue, conflict, resolution } = record;
     const edits = pending ?? accepted;
     const card = element('section', '', 'gk-card');
     const link = element('a', 'Open current work');
@@ -180,9 +232,23 @@
     card.append(element('h2', `WO-${String(pack.number).padStart(4, '0')} · ${pack.title}`), expiry);
     if (pack.description) card.append(element('p', pack.description));
     card.append(element('h3', `${pack.checklist} · revision ${pack.checklistRevision}`));
-    const feedback = element('p', issue || (pending ? 'Edits saved on this browser. Waiting to sync.' : accepted ? 'Synced. Download current work to make another offline edit.' : 'Ready for offline edits.'));
+    const feedback = element('p', issue || (resolution ? 'Resolution saved on this browser. Waiting to sync.'
+      : conflict ? 'Work changed on the server. Your queued edits are still saved here.'
+      : pending ? 'Edits saved on this browser. Waiting to sync.'
+      : accepted ? 'Synced. Download current work to make another offline edit.' : 'Ready for offline edits.'));
     feedback.setAttribute('role', 'status');
     card.append(feedback);
+    const actions = element('div', '', 'gk-actions');
+    if (canSync(record)) actions.append(button(resolution ? 'Sync resolution' : 'Sync queued edits', () => { editing = false; void refresh(); }));
+    actions.append(link, button('Remove download', () => {
+      if (pending && !confirm('Remove this download and discard its queued edits?')) return;
+      remove(record);
+      void refresh();
+    }));
+    if (conflict) {
+      card.append(reviewConflict(record, feedback, actions));
+      return card;
+    }
     const form = element('form', '', 'gk-form');
     const answers = pack.steps.map((step, index) => {
       const base = pack.results.find(result => result.item === index);
@@ -256,18 +322,11 @@
       const kept = save({ pack, pending: queued }, record);
       void refresh(kept ? '' : 'This download changed in another tab or expired. Review it before saving again.');
     });
-    const actions = element('div', '', 'gk-actions');
     if (!accepted) {
       const saveButton = element('button', 'Save checklist edits');
       saveButton.type = 'submit';
-      actions.append(saveButton);
+      actions.prepend(saveButton);
     }
-    if (pending && !issue) actions.append(button('Sync queued edits', () => { editing = false; void refresh(); }));
-    actions.append(link, button('Remove download', () => {
-      if (pending && !confirm('Remove this download and discard its queued edits?')) return;
-      remove(record);
-      void refresh();
-    }));
     form.append(actions);
     card.append(form);
     return card;
@@ -303,17 +362,24 @@
       if (binding() !== libraryDevice) { lock(); return; }
       show(read(), message);
       if (!checkConnection || !online || editing) return;
-      for (const record of read().filter(record => record.pending && !record.issue)) {
+      for (const record of read().filter(canSync)) {
         if (locked) return;
         if (binding() !== libraryDevice) { lock(); return; }
         try {
-          await request('sync', { download: record.pack.id, ...record.pending });
-          if (!locked) save({ pack: record.pack, accepted: record.pending }, record);
+          const { pack, pending, conflict, resolution } = record;
+          await request('sync', { download: pack.id, ...pending, ...resolution });
+          const accepted = resolution
+            ? Object.fromEntries(Object.entries(pending).map(([name, values]) => [name,
+              values.map((value, item) => resolution.decisions[item] === 'queued' ? value : '')]))
+            : pending;
+          if (!locked) save({ pack: conflict ? { ...pack, results: conflict.results } : pack, accepted }, record);
         } catch (error) {
           if (error.status === 401 || error.code === 'offline_device_unavailable' || error.code === 'access_ended' || error.code === 'site_not_found') { lock(); return; }
           if (error.code === 'offline_download_expired') {
             remove(record);
             expiredNotice = true;
+          } else if (error.code === 'offline_checklist_conflict') {
+            save({ pack: record.pack, pending: record.pending, conflict: error.detail }, record);
           } else if (error.status >= 400 && error.status < 500 && error.status !== 429) {
             save({ ...record, issue: issues[error.code] || 'Sync was refused. These edits are still saved here.' }, record);
           } else {
