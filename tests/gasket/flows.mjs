@@ -1,4 +1,4 @@
-import { offlineWorkJourney } from './offline-work.mjs'
+import { checklistConflictJourney, offlineWorkJourney } from './offline-work.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { fiixImportJourney } from './fiix-import.mjs'
 import { opcuaJourney } from './opcua.mjs'
@@ -86,7 +86,7 @@ const independent = new Map([
   [conditionalWorkspaceJourney, 'workspace'],
   [fiixImportJourney, 'inventory-1'], [limbleMoveInJourney, 'inventory-1'],
   [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
-  [offlineWorkJourney, 'workspace'],
+  [offlineWorkJourney, 'workspace'], [checklistConflictJourney, 'workspace'],
   [vibrationWarningJourney, 'workspace'],
   [checklistDraftsJourney, 'workspace'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
@@ -130,6 +130,7 @@ try {
   await check('Fiix asset CSV move-in', fiixImportJourney)
   await check('PM-005 work-order email alerts', workEmailJourney)
   await check('Offline browser enrollment, sign-out and revocation', offlineWorkJourney)
+  await check('FIELD-003 two-browser offline checklist conflict resolution', checklistConflictJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)

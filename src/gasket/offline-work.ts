@@ -69,6 +69,9 @@ export async function enrollOfflineDevice(env: Bindings, actor: Actor, request: 
 
 type Device = { id: string; session_expires_at: number }
 type Download = { work_order_id: string; work_version: number; expires_at: number; receipt_hash: string | null; accepted_version: number | null }
+type ChecklistResult = { item: number; outcome: string; value: string | null; note: string | null }
+const assignedWork = `(w.assignee_id=? OR EXISTS(
+  SELECT 1 FROM gk_collaborators c WHERE c.work_order_id=w.id AND c.member_id=? AND c.removed_at IS NULL))`
 
 function liveDevice(actor: Actor, proof: string) {
   const human = humanSessionSql(actor)
@@ -94,12 +97,13 @@ async function offlineAuthority(env: Bindings, actor: Actor, request: Request) {
   const proof = deviceProof(request)
   insist(/^[a-f0-9-]{72}$/.test(proof), 'offline_device_unavailable', 403)
   const digest = await sha256Hex(proof)
+  const live = () => liveDevice(actor, digest)
   const lookup = () => currentDevice(env, actor, digest)
   const device = await lookup()
   insist(device, 'offline_device_unavailable', 403)
-  return { device, lookup, fence: () => {
-    const live = liveDevice(actor, digest)
-    return guard(env, 'offline_device_unavailable', `EXISTS(SELECT 1 ${live.sql})`, ...live.params)
+  return { device, lookup, live, fence: () => {
+    const authority = live()
+    return guard(env, 'offline_device_unavailable', `EXISTS(SELECT 1 ${authority.sql})`, ...authority.params)
   } }
 }
 
@@ -118,12 +122,11 @@ export async function downloadOfflineWork(env: Bindings, actor: Actor, request: 
     FROM gk_checklist_revisions r JOIN gk_checklists c ON r.checklist_id=c.id WHERE r.id=?`, order.checklist_revision_id)
   insist(revision, 'no_checklist', 409)
   const steps = JSON.parse(revision.items_json) as ChecklistItem[]
-  const results = await all<{ item: number; outcome: string; value: string | null; note: string | null }>(env,
+  const results = await all<ChecklistResult>(env,
     'SELECT item,outcome,value,note FROM gk_results WHERE work_order_id=? ORDER BY item', order.id)
   const id = newId(), downloadedAt = Date.now(), expiresAt = Math.min(device.session_expires_at, downloadedAt + OFFLINE_HOURS * 3_600_000)
   await commit(env, [fence(),
-    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND w.status IN ${OPEN}
-      AND (w.assignee_id=? OR EXISTS(SELECT 1 FROM gk_collaborators c WHERE c.work_order_id=w.id AND c.member_id=? AND c.removed_at IS NULL)))`,
+    guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND w.status IN ${OPEN} AND ${assignedWork})`,
       order.id, order.version, actor.id, actor.id),
     stmt(env, 'DELETE FROM gk_offline_downloads WHERE device_id=? AND expires_at<=?', device.id, downloadedAt),
     stmt(env, 'INSERT INTO gk_offline_downloads (id,device_id,work_order_id,work_version,expires_at) VALUES (?,?,?,?,?)', id, device.id, order.id, order.version, expiresAt)], [])
@@ -132,9 +135,9 @@ export async function downloadOfflineWork(env: Bindings, actor: Actor, request: 
 }
 
 export async function syncOfflineWork(env: Bindings, actor: Actor, request: Request) {
-  const { device, lookup, fence } = await offlineAuthority(env, actor, request)
+  const { device, lookup, live, fence } = await offlineAuthority(env, actor, request)
   const input = await Input.from(request)
-  input.only(['download', 'outcome', 'value', 'note', 'capturedAt'])
+  input.only(['download', 'outcome', 'value', 'note', 'capturedAt', 'reviewedVersion', 'decisions'])
   const id = input.text('download', { max: 36 })
   const getDownload = () => one<Download>(env, `SELECT work_order_id,work_version,expires_at,receipt_hash,accepted_version
     FROM gk_offline_downloads WHERE id=? AND device_id=?`, id, device.id)
@@ -144,33 +147,79 @@ export async function syncOfflineWork(env: Bindings, actor: Actor, request: Requ
   const capturedAt = input.list('capturedAt', { keepEmpty: true })
   const edits = { outcome: input.list('outcome', { keepEmpty: true }), value: input.list('value', { keepEmpty: true }), note: input.list('note', { keepEmpty: true }), ...(capturedAt.some(Boolean) ? { capturedAt } : {}) }
   insist(Object.values(edits).every(values => values.length <= 60 && values.every(value => value.length <= 1000)), 'invalid_offline_edits')
-  const digest = await sha256Hex(JSON.stringify(edits))
-  const receipt = (kept: Download) => {
+  const reviewedVersion = input.integer('reviewedVersion', { optional: true, min: download.work_version + 1, max: 1_000_000 })
+  const decisions = input.list('decisions', { keepEmpty: true })
+  const resolution = reviewedVersion === null ? null : { reviewedVersion, decisions }
+  if (resolution) {
+    const queued = edits.outcome.map((outcome, item) => Boolean(outcome || edits.value[item]))
+    insist(queued.some(Boolean) && decisions.length === queued.length &&
+      Object.values(edits).every(values => values.length === queued.length) &&
+      decisions.every((choice, item) => queued[item] ? choice === 'queued' || choice === 'server' : choice === ''),
+      'invalid_offline_resolution')
+  } else {
+    insist(!input.present('decisions'), 'invalid_offline_resolution')
+  }
+  const digest = await sha256Hex(JSON.stringify(resolution ? { ...edits, ...resolution } : edits))
+  const receipt = async (kept: Download) => {
+    // Closed work can still acknowledge the original write, but only to its crew.
+    const authority = live()
+    insist(await one(env, `SELECT 1 FROM gk_work_orders w WHERE w.id=? AND ${assignedWork}
+      AND EXISTS(SELECT 1 ${authority.sql})`, kept.work_order_id, actor.id, actor.id, ...authority.params), 'not_your_work', 403)
     insist(kept.receipt_hash === digest, 'offline_download_already_synced', 409)
     return { id: kept.work_order_id, version: kept.accepted_version }
   }
   if (download.receipt_hash) return receipt(download)
 
-  const workInput = Input.of({ workOrder: download.work_order_id, version: download.work_version, ...edits,
-    ...Object.fromEntries(capturedAt.flatMap((value,index)=>value ? [[`capturedAt-${index}`,value]] : [])) })
+  const expected = reviewedVersion ?? download.work_version
+  const target = Input.of({ workOrder: download.work_order_id })
+  const keep = (values: string[]) => resolution ? values.map((value, item) => decisions[item] === 'queued' ? value : '') : values
+  const workInput = Input.of({
+    outcome: keep(edits.outcome), value: keep(edits.value), note: keep(edits.note),
+    ...Object.fromEntries(keep(capturedAt).flatMap((value, item) => value ? [[`capturedAt-${item}`, value]] : [])),
+  })
   try {
-    const order = await workable(env, actor, workInput)
-    const plan = await resultStatements(env, actor, workInput, order, { offline: true })
-    const version = order.version + 1
+    const order = await workable(env, actor, target)
+    insist(order.version === expected, 'stale', 409)
+    const keepServer = resolution && !decisions.includes('queued')
+    if (keepServer) {
+      const revision = await one<{ count: number }>(env, 'SELECT json_array_length(items_json) AS count FROM gk_checklist_revisions WHERE id=?', order.checklist_revision_id)
+      insist(revision?.count === decisions.length, 'invalid_offline_resolution')
+    }
+    const plan = keepServer ? null : await resultStatements(env, actor, workInput, order, { offline: true })
+    const version = order.version + (plan ? 1 : 0)
+    const audit = { door: 'sync', device: device.id, download: id, ...(resolution ? { resolution } : {}) }
     await commit(env, [fence(),
       guard(env, 'offline_download_unavailable', `EXISTS(SELECT 1 FROM gk_offline_downloads WHERE id=? AND device_id=? AND expires_at>? AND receipt_hash IS NULL)`, id, device.id, Date.now()),
-      ...touch(env, order), ...plan.statements,
+      guard(env, 'stale', `EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.id=? AND w.version=? AND w.status IN ${OPEN} AND ${assignedWork})`, order.id, expected, actor.id, actor.id),
+      ...(plan ? [...touch(env, order), ...plan.statements] : []),
       stmt(env, 'UPDATE gk_offline_downloads SET receipt_hash=?,accepted_version=? WHERE id=?', digest, version, id)],
-    plan.audits.map(event => event.action === 'workorder.results'
-      ? { ...event, detail: { recorded: plan.recorded, statusChanged: order.status !== 'in_progress', door: 'sync', device: device.id, download: id } }
-      : event))
+    plan ? plan.audits.map(event => event.action === 'workorder.results'
+      ? { ...event, detail: { recorded: plan.recorded, statusChanged: order.status !== 'in_progress', ...audit } }
+      : event) : { actor: actor.id, action: 'workorder.resolve', subject: order.id, detail: audit })
     return { id: order.id, version }
   } catch (error) {
     // Concurrent copies of the same upload converge on the receipt, after checking the device again.
-    if (!(error instanceof GasketError) || !['stale', 'offline_download_unavailable'].includes(error.code)) throw error
+    if (!(error instanceof GasketError) || error.status !== 409 || error.code === 'work_order_not_open') throw error
     insist(await lookup(), 'offline_device_unavailable', 403)
     const kept = await getDownload()
-    if (kept?.receipt_hash && kept.expires_at > Date.now()) return receipt(kept)
+    insist(kept, 'offline_download_unavailable', 404)
+    insist(kept.expires_at > Date.now(), 'offline_download_expired', 409)
+    if (kept.receipt_hash) return receipt(kept)
+    // Read answers and their version in one snapshot, only while the device
+    // and the work assignment still authorize a comparison.
+    const authority = live()
+    const conflict = await one<{ version: number; results: string }>(env, `SELECT w.version,
+      (SELECT json_group_array(json_object('item',r.item,'outcome',r.outcome,'value',r.value,'note',r.note))
+        FROM gk_results r WHERE r.work_order_id=w.id) AS results
+      FROM gk_work_orders w JOIN gk_offline_downloads x ON x.work_order_id=w.id
+      WHERE x.id=? AND x.device_id=? AND x.expires_at>? AND x.receipt_hash IS NULL
+        AND w.version>? AND w.status IN ${OPEN} AND ${assignedWork}
+        AND EXISTS(SELECT 1 ${authority.sql})`,
+    id, device.id, Date.now(), expected, actor.id, actor.id, ...authority.params)
+    if (conflict) throw new GasketError('offline_checklist_conflict', 409, {
+      version: conflict.version, results: JSON.parse(conflict.results) as ChecklistResult[],
+    })
+    if (error.code === 'stale') await workable(env, actor, target)
     throw error
   }
 }
