@@ -10,6 +10,8 @@ export async function requestWorkAccess(env:Bindings,actor:Actor,workId:string) 
 }
 export async function requestSources(env:Bindings,actor:Actor,workId:string) {
   if(!await requestWorkAccess(env,actor,workId))return []
-  const requests=await all(env,`SELECT r.id,r.number,r.description,r.created_at,r.requester_id,r.duplicate_of,r.answers_json,r.form_json,m.name AS requester_name,t.name AS target FROM gk_requests r LEFT JOIN gk_members m ON m.id=r.requester_id JOIN gk_request_targets t ON t.id=r.target_id WHERE r.work_order_id=? ORDER BY r.number`,workId)
+  const requests=await all(env,`SELECT r.id,r.number,r.description,r.created_at,r.requester_id,r.duplicate_of,r.answers_json,r.form_json,COALESCE(m.name,g.name) AS requester_name,t.name AS target
+    FROM gk_requests r LEFT JOIN gk_members m ON m.id=r.requester_id LEFT JOIN gk_requester_access g ON g.id=r.requester_id
+    JOIN gk_request_targets t ON t.id=r.target_id WHERE r.work_order_id=? ORDER BY r.number`,workId)
   return await Promise.all(requests.map(async r=>({...r,answers:JSON.parse(r.answers_json),form:JSON.parse(r.form_json),files:await all(env,'SELECT id,filename,sha256,media_type,size FROM gk_request_files WHERE request_id=? ORDER BY id',r.id)})))
 }

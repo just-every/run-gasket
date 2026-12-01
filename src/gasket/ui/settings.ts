@@ -4,7 +4,7 @@ import { resourceGrants } from '../resource-authority'
 import type { Bindings } from '../../auth.server'
 import { ROLE_LABELS, ROLES, type Actor } from '../actor'
 import { showInstant } from '../dates'
-import { members, site } from '../site'
+import { members, requesterAccessSettings, site } from '../site'
 import { audit } from '../audit'
 import { all } from '../core'
 import { card, field, form, h, hidden, raw, select, table, tag, woNumber, type Html } from './html'
@@ -28,7 +28,7 @@ export async function sitePage(env: Bindings, actor: Actor, url: URL, { first = 
 }
 
 export async function accessPage(env: Bindings, actor: Actor, url: URL) {
-  const people = await members(env)
+  const [people, { portals, requesters }] = await Promise.all([members(env), requesterAccessSettings(env, actor)])
   const roleOptions = ROLES.map(role => ({ value: role, label: ROLE_LABELS[role] }))
   // An editable row's role is a select in the Role column; it belongs to the "Change role" form in the last column.
   const role = (person: typeof people[number]) => person.role === 'owner' || person.status !== 'active' ? ROLE_LABELS[person.role]
@@ -37,7 +37,11 @@ export async function accessPage(env: Bindings, actor: Actor, url: URL) {
     person.role === 'owner' || person.status !== 'active' ? '' : h`<div class="gk-split"><form method="post" action="/app/do/access.role" class="gk-form gk-inline" id="role-form-${person.id}">${hidden('returnTo', '/app/access')}${hidden('member', person.id)}<div class="gk-actions"><button type="submit" class="gk-secondary">Change role</button></div></form>${form('access.end', '/app/access', hidden('member', person.id), 'End access', { secondary: true, layout: 'gk-inline' })}</div>`]), 'People with access')
   const give = card('Give someone access', h`<div class="gk-give">${form('access.give', '/app/access', h`<div class="gk-grid">${field('Name', 'name')}${field('Email', 'email', { type: 'email' })}${select('Role', 'role', roleOptions, 'maintainer')}</div>`, 'Give access')}
     <ul class="gk-roles"><li><strong>Maintenance lead:</strong> register, parts, checklists, schedules, assignment, move-in and approving proposals.</li><li><strong>Maintainer:</strong> records the work assigned to them.</li><li><strong>Supervisor:</strong> reviews finished work and watches overdue work and downtime.</li><li><strong>Agent:</strong> an AI agent's own sign-in that reads and prepares proposals only.</li></ul></div>`, { id: 'give' })
-  return page(env, 'People and access', actor, h`<h1>People and access</h1><p class="gk-lede">Each person has one role. Ending access signs them out everywhere at once.</p>${list}${give}`, { url })
+  const requesterAccess = card('Request-only access', h`<p>Invite someone by email to report faults through one private portal and follow their own requests.</p>
+    ${portals.length ? form('access.requesterInvite', '/app/access#requesters', h`<div class="gk-grid">${field('Name', 'name')}${field('Email', 'email', { type: 'email' })}${select('Private portal', 'portal', portals.map(portal => ({ value: portal.id, label: portal.name })), '', { blank: 'Choose a portal' })}</div>`, 'Invite requester') : h`<p><a href="/app/request-portals">Set up an authenticated request portal</a> to invite someone.</p>`}
+    ${requesters.length ? table(['Requester', 'Portal', 'Access', ''], requesters.map(person => [h`${person.name}<span class="gk-sub gk-email">${person.email}</span>`, person.portal, tag(person.ended_at === null ? 'Active' : 'Ended'),
+      person.ended_at === null ? form('access.requesterRevoke', '/app/access#requesters', hidden('requester', person.id), 'Revoke request access', { secondary: true, layout: 'gk-inline' }) : '']), 'External requesters') : ''}`, { id: 'requesters' })
+  return page(env, 'People and access', actor, h`<h1>People and access</h1><p class="gk-lede">Each team member has one role. Ending team access signs that person out everywhere.</p>${list}${give}${requesterAccess}`, { url })
 }
 
 /** Each audit action in plain words. */
@@ -47,6 +51,7 @@ export const ACTIONS: Record<string, string> = {
   'supplier.create': 'Added a supplier', 'supplier.update': 'Changed supplier details', 'supplier.catalog': 'Updated a supplier catalog', 'costcenter.save': 'Saved a cost center', 'requisition.request': 'Requested a maintenance purchase',
   'site.create': 'Added a planned site', 'site.update': 'Changed site metadata', 'site.membership': 'Changed planned site access',
   'site.configure': 'Changed the site settings', 'site.technicianwork': 'Turned technician-created work on or off', 'access.give': 'Gave access', 'access.role': 'Changed a role', 'access.end': 'Ended access',
+  'access.requesterinvite': 'Invited an external requester', 'access.requesterrevoke': 'Revoked request-only access',
   'asset.create': 'Registered an asset', 'asset.update': 'Changed asset details', 'asset.retire': 'Retired an asset', 'asset.move': 'Moved an asset in the hierarchy', 'asset.lifecycle': 'Recorded asset lifecycle facts', 'asset.agreement': 'Recorded a service agreement', 'asset.sighting': 'Recorded a sighting', 'asset.state': 'Declared an asset state', 'meter.create': 'Added a meter', 'meter.feed': 'Received a feed reading', 'meter.adjust': 'Explained a meter change', 'meter.window': 'Set a feed lateness window', 'code.set': 'Added or relabelled a code', 'code.move': 'Reordered a code', 'code.retire': 'Retired a code',
   'checklist.create': 'Wrote a checklist', 'checklist.revise': 'Published a checklist revision', 'rule.set': 'Approved a failed-step rule', 'workorder.acknowledge': 'Acknowledged assigned work', 'workorder.decline': 'Declined assigned work', 'workorder.collaborate': 'Added a collaborator', 'workorder.uncollaborate': 'Removed a collaborator', 'team.create': 'Named a team', 'team.join': 'Added someone to a team', 'team.leave': 'Removed someone from a team', 'schedule.create': 'Scheduled preventive work',
   'workorder.generate': 'Created a work order from its schedule', 'workorder.create': 'Raised a work order', 'workorder.assign': 'Assigned the work', 'workorder.plan': 'Decided on overdue work', 'workorder.cancel': 'Cancelled a work order', 'workorder.reschedule': 'Rescheduled a work order', 'workorder.reopen': 'Reopened a work order', 'workorder.merge': 'Merged a duplicate work order', 'workorder.merged': 'Took in a duplicate work order', 'schedule.skip': 'Asked to skip a missed preventive occurrence', 'schedule.defer': 'Asked to defer a preventive occurrence', 'schedule.exception': 'Decided a skip or deferral', 'schedule.edit': 'Changed a schedule\'s cadence', 'closure.add': 'Added closed days', 'workorder.schedule': 'Issued by the scheduler', 'chase.rule': 'Approved the chase rule', 'vendor.rule': 'Approved the vendor follow-up rule', 'vendor.remind.claim': 'Claimed a vendor reminder email', 'vendor.remind.result': 'Recorded a vendor reminder outcome', 'vendor.escalate': 'Escalated a late delivery to planners', 'workorder.respond': 'Answered a reminder', 'blocker.raise': 'Raised a blocker', 'blocker.resolve': 'Cleared a blocker', 'workorder.trigger': 'Raised by a meter reading', 'closure.remove': 'Removed closed days',
@@ -63,7 +68,7 @@ const PROPOSAL: Record<string, string> = { merge: 'Duplicate part merge', schedu
 export async function auditRecords(env: Bindings) {
   const [orders, assets, parts, people, checklists, schedules, proposals, meters, imports, teams, suppliers, requisitions, centers, sites] = await Promise.all([
     all(env, 'SELECT w.id, w.number, COALESCE(a.name, w.location) AS name FROM gk_work_orders w LEFT JOIN gk_assets a ON a.id = w.asset_id'), all(env, 'SELECT id, tag, name FROM gk_assets'),
-    all(env, 'SELECT id, number, name FROM gk_parts'), all(env, 'SELECT id, name FROM gk_members'), all(env, 'SELECT id, name FROM gk_checklists'),
+    all(env, 'SELECT id, number, name FROM gk_parts'), all(env, 'SELECT id, name FROM gk_members UNION ALL SELECT id, name FROM gk_requester_access'), all(env, 'SELECT id, name FROM gk_checklists'),
     all(env, 'SELECT id, title FROM gk_schedules'), all(env, 'SELECT id, kind FROM gk_all_proposals'),
     all(env, 'SELECT m.id, m.name, a.id AS asset, a.tag FROM gk_meters m JOIN gk_assets a ON a.id = m.asset_id'), all(env, 'SELECT id FROM ik_jobs'), all(env, 'SELECT id, name FROM gk_teams'), all(env, 'SELECT id, name FROM gk_suppliers'), all(env, 'SELECT id, number FROM gk_requisitions'), all(env, 'SELECT id, code, name FROM gk_cost_centers'), all(env, 'SELECT id, name FROM gk_sites')])
   const link = (href: string, label: string) => h`<a href="${href}">${label}</a>`

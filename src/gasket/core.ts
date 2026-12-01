@@ -44,7 +44,9 @@ export const guard = (env: Bindings, code: string, condition: string, ...params:
 export interface Audit { actor: string; action: string; subject: string; detail?: unknown }
 
 /** An audit entry with the role its actor holds now, read inside the same statement (ADMIN-006). Binds at, actor, actor, action, subject, detail. */
-export const AUDIT_INSERT = "INSERT INTO gk_audit (at, actor, role, action, subject, detail) VALUES (?, ?, (SELECT CASE WHEN o.role = 'owner' THEN 'owner' ELSE m.role END FROM gk_members m LEFT JOIN oa_operators o ON o.id = m.operator_id WHERE m.id = ?), ?, ?, ?)"
+export const AUDIT_INSERT = `INSERT INTO gk_audit (at, actor, role, action, subject, detail) VALUES (?, ?,
+  (SELECT CASE WHEN o.role = 'owner' THEN 'owner' ELSE m.role END FROM gk_members m LEFT JOIN oa_operators o ON o.id = m.operator_id WHERE m.id = ?3
+   UNION ALL SELECT 'requester' FROM gk_requester_access WHERE id = ?3), ?, ?, ?)`
 
 /** Runs the statements atomically with their audit entries. A failed guard raises its code. */
 export async function commit(env: Bindings, statements: D1PreparedStatement[], audit: Audit | Audit[]) {

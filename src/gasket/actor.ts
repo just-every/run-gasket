@@ -7,7 +7,7 @@ import { GasketError, insist, newId, now, one, stmt } from './core'
 import { today } from './dates'
 
 export const ROLES = ['lead', 'maintainer', 'supervisor', 'agent'] as const
-export type Role = 'owner' | typeof ROLES[number]
+export type Role = 'owner' | 'requester' | typeof ROLES[number]
 
 export const ROLE_LABELS: Record<Role, string> = {
   owner: 'Owner',
@@ -15,6 +15,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   maintainer: 'Maintainer',
   supervisor: 'Supervisor',
   agent: 'Agent',
+  requester: 'Request only',
 }
 
 export type Capability =
@@ -28,12 +29,14 @@ const GRANTS: Record<Role, Capability[]> = {
   maintainer: ['work.create', 'work.do', 'comment.write'],
   supervisor: ['work.review', 'board.read', 'history.export', 'audit.read', 'comment.write'],
   agent: ['proposal.prepare'],
+  requester: [],
 }
 
 export interface Actor {
   id: string
   sessionId: string
   service?: { id: string; scopes: string[] }
+  requesterPortal?: string
   email: string
   name: string
   role: Role
@@ -57,6 +60,15 @@ export async function currentActor(env: Bindings, request: Request): Promise<Act
   if (!session) return null
   const email = session.operator.email.toLowerCase()
   const owner = session.operator.role === 'owner'
+  if (!owner) {
+    const grant = await one(env, `SELECT g.*, p.state AS site_state FROM gk_requester_access g
+      LEFT JOIN gk_sites p ON p.id='primary' WHERE g.operator_id=?`, session.operator.id)
+    if (grant) {
+      insist(grant.site_state === 'active' && grant.ended_at === null && session.createdAt > grant.sessions_after && session.operator.status === 'active', 'access_ended', 403)
+      const zone = await siteZone(env)
+      return { id: grant.id, sessionId: session.id, email, name: grant.name, role: 'requester', requesterPortal: grant.portal_id, zone, today: today(zone) }
+    }
+  }
   let member = await one<{ id: string; name: string; role: Role; status: string }>(env, 'SELECT id, name, role, status FROM gk_members WHERE operator_id = ?', session.operator.id)
   if (!member && owner) {
     await env.DB.batch([stmt(env, "INSERT INTO gk_members (id, operator_id, email, name, role, created_at) VALUES (?, ?, ?, ?, 'owner', ?) ON CONFLICT DO NOTHING", newId(), session.operator.id, email, session.operator.displayName || email, now())])
@@ -67,6 +79,17 @@ export async function currentActor(env: Bindings, request: Request): Promise<Act
   insist(owner || member.role !== 'owner', 'forbidden', 403)
   const zone = await siteZone(env)
   return { id: member.id, sessionId: session.id, email, name: member.name, role: owner ? 'owner' : member.role, zone, today: today(zone) }
+}
+
+/** Recheck a requester's live portal grant in the submission transaction. */
+export function requesterSessionSql(actor: Actor) {
+  return {
+    sql: `EXISTS(SELECT 1 FROM gk_requester_access g JOIN oa_sessions s ON s.operator_id=g.operator_id
+      JOIN oa_operators o ON o.id=g.operator_id JOIN gk_sites p ON p.id='primary'
+      WHERE g.id=? AND g.portal_id=? AND g.ended_at IS NULL AND p.state='active' AND o.role='member' AND o.status='active'
+      AND s.id=? AND s.created_at>g.sessions_after AND s.revoked_at IS NULL AND s.expires_at>? AND s.operator_version=o.version)`,
+    params: [actor.id, actor.requesterPortal, actor.sessionId, Date.now()],
+  }
 }
 
 /**

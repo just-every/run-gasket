@@ -51,7 +51,7 @@ export async function saveIntakeTranslation(env: Bindings, actor: Actor, input: 
 }
 
 export async function displayLocale(env: Bindings, actor: Actor | null, request: Request): Promise<Locale> {
-  if (actor && actor.role !== 'agent' && !actor.service) return (await languagePreferences(env, actor)).effective
+  if (actor && actor.role !== 'requester' && actor.role !== 'agent' && !actor.service) return (await languagePreferences(env, actor)).effective
   const url = new URL(request.url), explicit = url.searchParams.get('language')
   if (isLocale(explicit)) return explicit
   const cookie = request.headers.get('cookie')?.split(';').map(p => p.trim()).find(p => p.startsWith('gasket-language='))?.slice('gasket-language='.length)
@@ -104,6 +104,6 @@ export async function intakeCompleteness(env: Bindings, actor: Actor) {
 }
 export function languageCookie(response: Response, request: Request, actor: Actor | null) {
   const value = new URL(request.url).searchParams.get('language')
-  if (!actor && isLocale(value)) response.headers.append('set-cookie', 'gasket-language=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly' + (new URL(request.url).protocol === 'https:' ? '; Secure' : ''))
+  if ((!actor || actor.role === 'requester') && isLocale(value)) response.headers.append('set-cookie', 'gasket-language=' + value + '; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly' + (new URL(request.url).protocol === 'https:' ? '; Secure' : ''))
   return response
 }

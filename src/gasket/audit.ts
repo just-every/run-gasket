@@ -61,7 +61,8 @@ export async function audit(env: Bindings, actor: Actor, url: URL, { every = fal
   }
   const size = params.get('limit') ? Number(params.get('limit')) : PAGE
   insist(Number.isSafeInteger(size) && size >= 1 && size <= MAX_PAGE, 'invalid_limit')
-  const rows = (await all(env, `SELECT a.seq, a.at, a.actor, m.name AS actor_name, COALESCE(a.role, m.role) AS role, a.action, a.subject, a.detail, gs.name AS site_name FROM gk_audit a LEFT JOIN gk_members m ON m.id = a.actor LEFT JOIN gk_sites gs ON gs.id=json_extract(a.detail,'$.siteId')
+  const rows = (await all(env, `SELECT a.seq, a.at, a.actor, COALESCE(m.name,g.name) AS actor_name, COALESCE(a.role, m.role) AS role, a.action, a.subject, a.detail, gs.name AS site_name
+    FROM gk_audit a LEFT JOIN gk_members m ON m.id = a.actor LEFT JOIN gk_requester_access g ON g.id=a.actor LEFT JOIN gk_sites gs ON gs.id=json_extract(a.detail,'$.siteId')
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.seq DESC LIMIT ?`, ...args, every ? -1 : size + 1))
     .map(({ site_name, ...row }) => ({ ...row, actor_name: JSON.parse(row.detail).preparedBy?.label ?? row.actor_name, site: site_name ?? place?.name ?? null, authority: authority(row) }))
   if (every) return { rows, next: null }

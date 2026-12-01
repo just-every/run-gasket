@@ -20,6 +20,7 @@ function maintenanceTeam(env: Bindings): TeamAdapter {
         const memberId = existing?.id ?? newId()
         // A native owner is never a team role, and an unrelated email cannot be adopted.
         statements.push(stmt(env, `INSERT INTO bs_assert(value) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM gk_members WHERE (email=? AND operator_id IS NOT ?) OR (operator_id=? AND role='owner')) THEN 1 ELSE NULL END`, row.email, row.operatorId, row.operatorId))
+        if (desired) statements.push(stmt(env, `INSERT INTO bs_assert(value) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM gk_requester_access WHERE operator_id=?) THEN 1 ELSE NULL END`, row.operatorId))
         if (desired) statements.push(stmt(env, `INSERT INTO gk_members(id,operator_id,email,name,role,status,created_at)
           SELECT ?,?,?,?,?, 'active',? WHERE ${input.guard.sql}
           ON CONFLICT(operator_id) DO UPDATE SET name=excluded.name,role=excluded.role,status='active'`,

@@ -8,6 +8,7 @@ import { harness, file } from './harness.mjs'
 import { png } from './fixtures.mjs'
 import { draftPrivacy } from './request-draft-privacy.mjs'
 import { photoPrivacy, installationLimit, erasePrivateRequest } from './request-privacy.mjs'
+import { requesterAccessJourney } from './requester-access.mjs'
 
 export async function requestFixture(options) {
   const h=await harness(options),cookie={owner:await h.owner()}
@@ -139,7 +140,7 @@ async function requestScreens(f,requestId) {
   finally {await context.close();await browser.close()}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  const journeys={portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
+  const journeys={requester:requesterAccessJourney,portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
   const task=process.env.REQUEST_JOURNEY || 'all'
   assert.ok(task==='all' || Object.hasOwn(journeys,task),`Unknown request journey: ${task}`)
   for(const journey of task==='all'?Object.values(journeys):[journeys[task]])await journey()

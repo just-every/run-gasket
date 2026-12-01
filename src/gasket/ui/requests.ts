@@ -6,7 +6,7 @@ import type { Bindings } from '../../auth.server'
 import { can, type Actor } from '../actor'
 import { all, insist, newId } from '../core'
 import { showInstant } from '../dates'
-import { confirmation, getPortal, intake, portalSettings, requestDetail, requestQueue, type RequestField } from '../requests'
+import { confirmation, getPortal, intake, portalSettings, requestDetail, requesterRequest, requesterRequests, requestQueue, type RequestField } from '../requests'
 import { area, backLink, card, checkbox, field, fileField, form, h, hidden, raw, select, table, tag } from './html'
 import { page } from './shell'
 
@@ -20,17 +20,19 @@ function customField(f:RequestField, language:IntakeLanguage) {
 export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id:string,request:Request) {
   const language=await intakeLanguage(env,await displayLocale(env,actor,request)),t=language.text
   const p=await getPortal(env,id)
+  const external=actor?.role==='requester'
   insist(p.enabled,'portal_closed',404)
   insist(actor?.role!=='agent','forbidden',403)
+  if(external) insist(p.mode==='authenticated','forbidden',403)
   if(!actor && p.mode==='authenticated') return new Response(null,{status:303,headers:{location:`/signin?returnTo=${encodeURIComponent(url.pathname+url.search)}`,'cache-control':'no-store'}})
   const targetId=url.searchParams.get('target') || ''
   const target=targetId?(await intake(env,actor,id,targetId)).target:null
   const targets=actor?await all(env,`SELECT t.id,t.name FROM gk_request_targets t LEFT JOIN gk_assets a ON a.id=t.asset_id WHERE portal_id=? AND t.retired_at IS NULL AND a.retired_at IS NULL ORDER BY t.name`,id):[]
   const submissionKey=newId()
   const body=h`<p><img src="/brand/mark.svg" width="40" height="40" alt="Gasket"></p><h1>${p.name}</h1>
-    <nav aria-label="${t('language')}">${actor?h`<a href="/app/settings/language">${t('languageSettings')}</a>`:h`<a href="${languageLink(url,'en-US')}" lang="en-US">English (US)</a> · <a href="${languageLink(url,'es-US')}" lang="es-US">Español (EE. UU.)</a>`}</nav><p class="gk-lede">${t('report')}</p><p>${t('emergency')}</p>
+    <nav aria-label="${t('language')}">${actor&&!external?h`<a href="/app/settings/language">${t('languageSettings')}</a>`:h`<a href="${languageLink(url,'en-US')}" lang="en-US">English (US)</a> · <a href="${languageLink(url,'es-US')}" lang="es-US">Español (EE. UU.)</a>`}</nav><p class="gk-lede">${t('report')}</p><p>${t('emergency')}</p>
     ${target?h`<h2>${target.name}</h2>`:h`<p>${t('published')}</p>`}
-    ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}" data-messages="${JSON.stringify(language.messages)}">
+    ${card(t('details'),h`<form method="post" enctype="multipart/form-data" action="/request/${id}" class="gk-form" id="request-form" target="_blank" rel="noopener" data-portal="${id}" data-target="${targetId}"${external?h` data-requester="${actor.id}"`:''} data-messages="${JSON.stringify(language.messages)}">
       ${hidden('submissionKey',submissionKey)}<noscript><p>${t('noScript')} <a href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeAgain')}</p></noscript><p><a data-request-receipt href="/request/${id}/received/${submissionKey}" target="_blank" rel="noopener">${t('checkReceipt')}</a> ${t('beforeRepeat')}</p>${target?hidden('target',target.id):actor?select(t('asset'),'target',targets.map(t=>({value:t.id,label:t.name})),'',{blank:t('choose')}):field(t('code'),'target',{hint:t('codeHint')})}
       ${area(t('description'),'description')}${select(t('urgency'),'urgency',[{value:'normal',label:t('normal')},{value:'high',label:t('high')},{value:'emergency',label:t('urgent')}],'normal')}
       ${field(t('contact'),'contact',{hint:t('contactHint')})}
@@ -39,13 +41,32 @@ export async function requestPortalPage(env:Bindings,actor:Actor|null,url:URL,id
       ${checkbox(t('consent'),'saveOnDevice')}
       <p role="status" id="draft-status">${t('draftIntro')}</p>
       <div class="gk-actions"><button type="submit">${t('send')}</button><button type="button" class="gk-secondary" id="save-request-draft">${t('saveDraft')}</button><button type="button" class="gk-secondary" id="clear-request-draft">${t('clearDraft')}</button></div>
-    </form>`)}<p><a href="/signin">${t('signIn')}</a></p>`
+    </form>`)}${external?requesterNav():h`<p><a href="/signin">${t('signIn')}</a></p>`}`
   return languageCookie(await page(env,p.name,null,body,{url,script:'/request-drafts.js',language}),request,actor)
 }
 export async function requestReceiptPage(env:Bindings,url:URL,id:string,key:string,request:Request,actor:Actor|null) {
   const language=await intakeLanguage(env,await displayLocale(env,actor,request)),t=language.text
-  const number=await confirmation(env,id,key)
-  return languageCookie(await page(env,t('received'),null,h`<h1>${t('received')}</h1><p role="status">${t('confirmation',{number})}</p><p>${t('triage')}</p><p><a href="/request/${id}">${t('another')}</a></p>`,{url,language}),request,actor)
+  const number=await confirmation(env,id,key,actor)
+  return languageCookie(await page(env,t('received'),null,h`<h1>${t('received')}</h1><p role="status">${t('confirmation',{number})}</p><p>${t('triage')}</p><p><a href="/request/${id}">${t('another')}</a></p>${actor?.role==='requester'?requesterNav():''}`,{url,language}),request,actor)
+}
+
+function requesterNav() {
+  return h`<p><a href="/app/requests">Your requests</a></p><form action="/auth/signout" method="post"><button class="gk-secondary">Sign out</button></form>`
+}
+
+export async function requesterPage(env: Bindings, actor: Actor, url: URL, id?: string) {
+  if (id) {
+    const fault = await requesterRequest(env, actor, id)
+    return page(env, `R-${fault.number}`, null, h`<h1>R-${fault.number} · ${fault.target}</h1>
+      <p>${tag(fault.status)} · ${fault.urgency} · ${showInstant(fault.created_at, actor.zone)}</p>
+      ${card('Reported fault', h`<p>${fault.description}</p><p>Contact as given: ${fault.contact}</p>
+        ${fault.form.map(f => h`<p><strong>${f.label}</strong> ${fault.answers[f.key]}</p>`)}
+        ${fault.files.length ? h`<ul>${fault.files.map(file => h`<li><a href="/app/request-files/${file.id}">${file.filename}</a></li>`)}</ul>` : ''}`)}${requesterNav()}`, { url })
+  }
+  const rows = await requesterRequests(env, actor)
+  return page(env, 'Your requests', null, h`<h1>Your requests</h1><p><a href="/request/${actor.requesterPortal}">Report a fault</a></p>
+    ${rows.length ? table(['Request', 'Target', 'Status', 'Fault'], rows.map(row => [h`<a href="/app/requests/${row.id}">R-${row.number}</a>`, row.target, tag(row.status), row.description]), 'Your requests', { wrap: [1, 3] }) : h`<p>You have no requests yet.</p>`}
+    <form action="/auth/signout" method="post"><button class="gk-secondary">Sign out</button></form>`, { url })
 }
 function languageLink(url:URL,locale:string) {
   const copy=new URL(url);copy.searchParams.set('language',locale);return copy.pathname+copy.search

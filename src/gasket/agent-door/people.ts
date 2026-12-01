@@ -10,7 +10,8 @@ export function gasketPeople(env: Bindings): PeopleAdapter {
   const native = operatorAuthPeople({ db: env.DB, allowList: authConfig(env).allowList, session: request => operatorAuth(env).getSession(request) })
   const fromOperator = async (operator: Person | null): Promise<Person | null> => {
     if (!operator) return null
-    const member = await one(env, 'SELECT id,name,role,status FROM gk_members WHERE operator_id=?', operator.id)
+    const member = await one(env, `SELECT id,name,role,status FROM gk_members m WHERE operator_id=?
+      AND (m.role='owner' OR NOT EXISTS(SELECT 1 FROM gk_requester_access g WHERE g.operator_id=m.operator_id))`, operator.id)
     if (!member || member.role === 'agent' || member.role === 'owner' && operator.role !== 'owner') return null
     const admitted = operator.role === 'owner' || !!await one(env, "SELECT 1 FROM gk_site_memberships WHERE member_id=? AND site_id='primary' AND status='active'", member.id)
     const person = { id: member.id, email: operator.email, name: member.name, role: operator.role === 'owner' ? 'owner' : member.role, active: operator.active && member.status === 'active' && admitted }

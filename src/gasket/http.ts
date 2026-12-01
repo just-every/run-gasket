@@ -28,8 +28,8 @@ import { workPdf, workPdfZip } from './work-pdf'
 import { costingPage } from './ui/costing'
 import { costingCsv } from './costing'
 import { labelsPage, scanPage } from './ui/labels'
-import { submitRequest, requestFile } from './requests'
-import { responseSettingsPage, requestPortalPage, requestReceiptPage, requestSettingsPage, requestsPage, requestPage } from './ui/requests'
+import { submitRequest, requestFile, requesterRequest, requesterRequests } from './requests'
+import { responseSettingsPage, requestPortalPage, requestReceiptPage, requestSettingsPage, requesterPage, requestsPage, requestPage } from './ui/requests'
 import { catalogPreviewPage } from './ui/catalog-preview'
 import { partMergePage } from './ui/part-merge'
 import { partPhoto } from './part-photos'
@@ -121,7 +121,12 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
     if (publicRequest) language = await intakeLanguage(env,await displayLocale(env,actor,request))
     if (actor?.service && !api) throw new GasketError('service_scope_forbidden', 403)
     const directoryDoor = /^\/api\/gasket\/(?:v1\/)?(?:sites(?:\/[\w-]+)?|site\.(?:create|update|membership))$/.test(url.pathname) || /^\/app\/do\/site\.(?:create|update|membership)$/.test(url.pathname)
-    if (actor && !directoryDoor) await authorizeOperationalSite(env, actor, request)
+    if (actor?.role === 'requester') {
+      const selected = request.headers.get('x-gasket-site') ?? 'primary'
+      if (selected !== 'primary') throw new GasketError('forbidden', 403)
+      if (!publicRequest) return await requesterResponse(env, actor, request, url)
+      if (publicRequest[1] !== actor.requesterPortal) throw new GasketError('forbidden', 403)
+    } else if (actor && !directoryDoor) await authorizeOperationalSite(env, actor, request)
     if(scan) {
       if(request.method==='POST') throw new GasketError('not_found',404)
       const code=scan[1] || url.searchParams.get('code') || ''
@@ -169,6 +174,11 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
       const t=language.text
       return languageCookie(await page(env,t('error_title'),null,h`<h1>${t('error_title')}</h1><p role="alert">${intakeError(language,code)}</p><p><a href="/request/${publicRequest[1]}">${t('back')}</a></p>`,{url,status,language}),request,actor)
     }
+    if (actor?.role === 'requester') {
+      if (api) return json({ error: code }, status)
+      const message = status === 404 ? 'This request is unavailable.' : 'Your account has request-only access.'
+      return page(env, 'Request access', null, h`<h1>Request access</h1><p role="alert">${message}</p><p><a href="/app/requests">Back to your requests</a></p>`, { status })
+    }
     // Refused site selections never render a feature page or its primary-site shell.
     if (code === 'site_not_found' || code === 'site_not_operational') {
       if (api) return json({ error: code, ...(detail === undefined ? {} : { detail }) }, status)
@@ -191,6 +201,21 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
     if (status === 404) return page(env, 'Not found', actor, h`<h1>Not found</h1><p>There is nothing here you can open.</p><p><a class="gk-button gk-secondary" href="/app">Back to work</a></p>`, { status: 404 })
     return page(env, 'That did not work', actor, h`<h1>That did not work</h1><p>${code.replace(/_/g, ' ')}.</p><p><a class="gk-button gk-secondary" href="/app">Back to work</a></p>`, { status })
   }
+}
+
+/** External sessions reach only their own requests and attachments. */
+async function requesterResponse(env: Bindings, actor: Actor, request: Request, url: URL) {
+  const path = url.pathname
+  if (request.method !== 'POST') {
+    if (path === '/app') return redirect('/app/requests')
+    const file = path.match(/^\/app\/request-files\/([\w-]+)$/)
+    if (file) return requestFile(env, actor, file[1])
+    const requestPath = path.match(/^\/app\/requests(?:\/([\w-]+))?$/)
+    if (requestPath) return requesterPage(env, actor, url, requestPath[1])
+    const apiPath = path.match(/^\/api\/gasket\/(?:v1\/)?requests(?:\/([\w-]+))?$/)
+    if (apiPath) return json(apiPath[1] ? await requesterRequest(env, actor, apiPath[1]) : await requesterRequests(env, actor))
+  }
+  throw new GasketError('forbidden', 403)
 }
 
 // Bound streamed bodies before multipart/JSON parsing, including chunked uploads.

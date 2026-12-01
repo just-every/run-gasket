@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -272,7 +272,7 @@ Core · target · **partial** · Cites BASE-ROLE-001
 
 #### ADMIN-004 — Requester and contractor access
 
-Core · target · **missing** · Cites BASE-ROLE-001
+Core · target · **partial** · Cites BASE-ROLE-001
 
 **Requirement.** Requesters and contractors are invited by mobile phone number or email address (ADMIN-014); neither needs a company email. Requesters submit and follow their own faults without seeing private maintenance costs or other people's requests. Contractors receive expiring access to named work, instructions and evidence, record completion and costs, and cannot browse the asset estate or approve their work. Neither ever reads the team's internal comments or their photos (PLAN-006). Requesters and contractors never create work orders at any door (FIELD-009); they use request intake (REQ-001, REQ-002).
 
@@ -282,8 +282,8 @@ Core · target · **missing** · Cites BASE-ROLE-001
 3. The requester and the contractor are refused a work order's and an asset's internal comments and comment photos (PLAN-006) by URL and API.
 4. A requester and a contractor are refused work creation at the web, API and app doors (FIELD-009).
 
-**Evidence.** None.
-**Gap.** No requester or contractor identity, scoped portal or expiring external work grant.
+**Evidence.** `tests/gasket/requester-access.mjs` — requesterAccessJourney: owner invitation into one authenticated portal, native email confirmation, browser fault submission, own status and attachment access, URL and API refusal of other reports and internal records, revoked-session refusal and sign-in on reinvitation. Run by `pnpm test:requests`.
+**Gap.** Email request-only access is available for one private portal on the primary site. Mobile-number and SMS sign-in, contractor identity and expiring named-work grants, external conversations, requester groups, and native app proof remain open.
 
 #### ADMIN-005 — Enterprise identity lifecycle
 

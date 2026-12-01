@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_requester_access.sql",
+      "sha256": "f5ccb9fa00b602a468fc1e10eb5a7b73b7e05df289f79ca23461b19c30f915e0",
+      "sql": "-- External requesters use native sign-in and a single portal grant. They are\n-- never members of the maintenance workspace.\nCREATE TABLE gk_requester_access (\n  id TEXT PRIMARY KEY,\n  operator_id TEXT NOT NULL UNIQUE REFERENCES oa_operators(id),\n  portal_id TEXT NOT NULL REFERENCES gk_request_portals(id),\n  name TEXT NOT NULL,\n  ended_at INTEGER,\n  sessions_after INTEGER NOT NULL DEFAULT 0\n);\nALTER TABLE gk_requests ADD COLUMN request_only INTEGER NOT NULL DEFAULT 0 CHECK (request_only IN (0, 1));\nCREATE INDEX gk_requests_by_requester ON gk_requests(requester_id, portal_id, number);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

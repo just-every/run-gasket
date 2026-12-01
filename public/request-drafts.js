@@ -17,7 +17,8 @@
     pickers.set(input,{button,refresh});refresh();
   }
   const refreshFiles=()=>{for(const picker of pickers.values())picker.refresh();};
-  const scope=`${form.dataset.portal}:${form.dataset.target}`,initialTarget=form.dataset.target;
+  const initialTarget=form.dataset.target;
+  const scope=form.dataset.requester?`${form.dataset.portal}:${initialTarget}:${form.dataset.requester}`:`${form.dataset.portal}:${initialTarget}`;
   const cookie=`gasket-draft-signout_${location.port || (location.protocol==='https:'?'443':'80')}=`;
   const generation=()=>document.cookie.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie))?.slice(cookie.length) || '';
   const openedGeneration=generation();
