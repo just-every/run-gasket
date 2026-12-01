@@ -323,7 +323,7 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
 export async function offlineWorkPage(env: Bindings, actor: Actor) {
   requireCapability(actor, 'work.do')
   // This shell is cacheable by the service worker and contains no company, identity or work data.
-  const shell = await page(env, 'Offline jobs', null, h`<div class="gk-work" data-offline-work>
+  const shell = await page(env, 'Offline jobs', null, h`<div class="gk-offline-work" data-offline-work>
     <nav class="gk-actions"><a href="/app">Work orders</a><a href="/app/work/offline">Offline jobs</a></nav>
     <h1>Offline jobs</h1><p role="status">Opening device storage…</p><div data-offline-content></div>
     <noscript><p>Enable JavaScript to use downloaded checklists.</p></noscript></div>`, { script: '/offline-work.js' })
