@@ -41,6 +41,26 @@ exact `@runeditrun/rer` devDependency. In both modes the checkout's
 `OPERATIONS.json` argv and `package.json` aliases select the version that
 `rer VERB` runs.
 
+## Recover pinned runtime downloads
+
+A shell can reach the npm registry even when the runner's direct runtime
+downloads fail. If `rer dev` reports that it could not fetch Node or pnpm,
+put the exact pins on PATH for the entire launch. In this checkout:
+
+```sh
+npm install --prefix "$HOME/.rer/node/npm-22.20.0" --no-save node@22.20.0
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.rer/node/npm-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+Use the versions in `package.json` if the pins change. This leaves the system
+Node and pnpm alone. Putting both binaries on PATH also covers commands that
+`rer dev` starts, such as setup. Use the same PATH in a new shell when running
+the checks below.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs

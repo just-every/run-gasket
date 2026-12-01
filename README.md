@@ -30,10 +30,11 @@ rer dev just-every/run-gasket
 ```
 
 Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-gasket` does both steps in one line. To start it again later, run `cd run-gasket && rer dev`.
-This edition is runnable after composition. From the composed edition's
-checkout root, `rer dev` alone launches it for review: it installs pinned
-dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run the
+If you already cloned this repository, run `rer dev` in that checkout. It
+installs pinned dependencies, prepares a local owner on a free port and
+prints `RER_READY` and a private sign-in link. The checkout is ready to run.
+If either pinned runtime download fails, see
+[Recover pinned runtime downloads](RUN-LOCALLY.md#recover-pinned-runtime-downloads). To install for a real owner, run the
 verbs yourself:
 
 ```sh
@@ -43,14 +44,8 @@ rer dev
 ```
 
 Commands that run project work select the exact Node version declared by the
-project. They use an exact matching installed runtime or a checksum-verified
-copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
-supported platforms, the runner retrieves the official Node release and checks
-its SHA-256 against `SHASUMS256.txt`. It does not change global Node installations.
-Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
-or acquisition fails, the command reports a repair invocation in this form:
-`npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
-Help, check, describe, doctor and stop do not select or acquire Node.
+project. See [RUN-LOCALLY.md](RUN-LOCALLY.md) for the runtime selection and
+recovery options.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
@@ -107,13 +102,11 @@ checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
 pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
 remote-transfer support.
 
-## Foundation scope
+## Source and runtime
 
-This is a technical foundation, not a finished product. It includes Hono,
-TanStack Start, Vite, React, Cloudflare, D1 and real owner/operator
-authentication, with no precreated owner, product domain or background jobs.
-The edition owns its complete product experience and may change its source,
-schema, UI, framework, infrastructure and integration method.
+Gasket ships its asset register, work orders, intake and scheduler on Hono,
+TanStack Start, Vite, React, Cloudflare and D1. Setup creates the local owner.
+See [CONTRACT.md](CONTRACT.md) for the scope of each product capability.
 
 Private HTTP routes and Start functions must authorize native sessions inside
 every server function, including direct transport calls. Route guards alone are
