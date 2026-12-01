@@ -118,7 +118,7 @@ export async function myRequestPage(env: Bindings, actor: Actor, url: URL, id: s
   const canReply = !['Resolved','Declined'].includes(r.requesterStatus)
   return page(env, `R-${r.number}`, actor, h`${backLink('/app/my-requests','Back to My Requests')}
     <h1>R-${r.number} · ${r.target}</h1><p>${tag(r.requesterStatus)} · ${r.urgency}${r.status === 'needs_details' ? ' · Triage is waiting for your reply' : ''}</p>
-    ${card('Reported fault', h`<p>${r.description}</p><p>Contact as given (unverified): ${r.contact}</p>
+    ${card('Reported fault', h`<p>${r.description}</p><p>${r.reported_by_email ? 'Reported by email · Verified sender' : 'Contact as given (unverified)'}: ${r.contact}</p>
       ${r.form.map(f => h`<p><strong>${f.label}:</strong> ${r.answers[f.key] || (f.type==='photo' && r.files.some(photo => photo.field_key===f.key) ? 'See attached photo' : '—')}</p>`)}
       ${photoLinks(r.files)}`)}
     ${r.completion ? card('Completion summary', h`<p>${r.completion.summary}</p><p>Resolved ${showInstant(r.completion.at,actor.zone)}</p>`) : ''}

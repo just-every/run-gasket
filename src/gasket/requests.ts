@@ -138,6 +138,7 @@ export async function myRequestDetail(env: Bindings, actor: Actor, id: string) {
   // Private review reasons and conversation messages never supply a summary.
   const row = await one(env, `SELECT ${requesterColumns},
     r.contact,r.urgency,r.version,r.answers_json,r.form_json,
+    EXISTS(SELECT 1 FROM gk_request_email_deliveries e WHERE e.request_id=r.id) AS reported_by_email,
     (SELECT e.text FROM gk_requests source JOIN gk_request_events e ON e.request_id=source.id
       WHERE source.work_order_id=w.id AND source.erased_at IS NULL AND e.kind='completion_summary' AND e.at=w.closed_at
       ORDER BY (source.id=r.id) DESC,e.seq DESC LIMIT 1) AS summary
@@ -146,6 +147,7 @@ export async function myRequestDetail(env: Bindings, actor: Actor, id: string) {
   const status = requesterStatus(row)
   return { id: row.id, number: row.number, target: row.target, description: row.description, contact: row.contact,
     urgency: row.urgency, version: row.version, created_at: row.created_at, status: row.status, requesterStatus: status,
+    reported_by_email: row.reported_by_email,
     answers: JSON.parse(row.answers_json), form: JSON.parse(row.form_json) as RequestField[],
     clock: null, linked: [],
     ...await requestConversation(env, id, false),
