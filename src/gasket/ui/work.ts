@@ -229,11 +229,15 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   const RESERVATION: Record<string, string> = { open: 'Reserved', issued: 'Issued', released: 'Released' }
   const held = w.reservations.length ? table(['Reserved', 'Quantity', 'Still needed', 'State'], w.reservations.map(row => [h`${row.part.name}<span class="gk-sub">${row.part.number}${row.insteadOf ? ` · instead of ${row.insteadOf.number}` : ''}${row.kit ? ` · ${row.kit}` : ''}</span>`,
     amount(row.quantity, row.part.unit), amount(row.stillNeeded, row.part.unit), h`${tag(RESERVATION[row.state])}${row.releaseReason ? h`<span class="gk-sub">${row.releaseReason}</span>` : ''}`]), 'Reservations', { wrap: [0, 3] }) : ''
-  const picks = w.reservations.flatMap(row => row.picks.map(pick => [
-    h`${row.part.name}<span class="gk-sub">${row.part.number}${row.kit ? ` · ${row.kit}` : ''}</span>`,
-    pick.bin || 'Unspecified', [pick.lot, pick.serial].filter(Boolean).join(' · '),
-    h`${amount(pick.quantity, row.part.unit)}${pick.reconciliationRequired || (pick.expiresOn && pick.expiresOn < actor.today) ? h`<span class="gk-sub">${pick.reconciliationRequired || 'Stock expired'}</span>` : ''}`,
-  ]))
+  const picks = w.reservations.flatMap(row => {
+    const part = h`${row.part.name}<span class="gk-sub">${row.part.number}${row.kit ? ` · ${row.kit}` : ''}</span>`
+    const rows = row.picks.map(pick => [
+      part, pick.bin || 'Unspecified', [pick.lot, pick.serial].filter(Boolean).join(' · '),
+      h`${amount(pick.quantity, row.part.unit)}${pick.reconciliationRequired || (pick.expiresOn && pick.expiresOn < actor.today) ? h`<span class="gk-sub">${pick.reconciliationRequired || 'Stock expired'}</span>` : ''}`,
+    ])
+    if (row.unallocated !== '0') rows.push([part, 'No receipt source assigned', '', amount(row.unallocated, row.part.unit)])
+    return rows
+  })
   const pickList = picks.length ? h`<h3>Pick list</h3>${table(['Part', 'Bin', 'Lot and serial', 'Quantity to pick'], picks, 'Pick list', { wrap: [0, 1, 2, 3] })}` : ''
   const kits = planning ? await kitList(env) : []
   // BOM approvals belong in the same planning form as site-wide approvals.

@@ -1,4 +1,4 @@
-import { sourceAvailable, SOURCE_PICKABLE, stockSources } from './stock-sources'
+import { sourceAvailable, sourcedReserved, SOURCED_ON_HAND, SOURCE_PICKABLE, stockSources } from './stock-sources'
 import { customStatements, customValues } from './custom-fields'
 import { canonicalPart, UNMERGED } from './part-identity'
 import { catalogView } from './catalogs'
@@ -11,7 +11,7 @@ import { all, commit, guard, insist, newId, now, one, sha256Hex, stmt } from './
 import type { Input } from './input'
 import { fromMilli, toMilli } from './quantity'
 import type { FromProposal } from './schedules'
-import { RESERVED, RESERVED_FOR_OTHERS, reservations, substituteList } from './reservations'
+import { RESERVED, RESERVED_FOR_OTHERS, WORK_BIN_PICKS, reservations, substituteList } from './reservations'
 import { portion } from './receipt-stock'
 import { issueInsert, receiptValue, returnInsert, stockValue, varianceValue } from './valuation'
 
@@ -108,9 +108,16 @@ export async function issuePart(env: Bindings, actor: Actor, input: Input, workO
     guard(env, 'insufficient_stock', `${onHandOf} - ${RESERVED_FOR_OTHERS} >= ?`, found.id, found.id, workOrder.id, quantity),
     ...(source ? [guard(env, 'issue_replayed', 'NOT EXISTS(SELECT 1 FROM gk_controlled_moves WHERE identity=?)', identity),
       guard(env, 'source_stock_unavailable', `${SOURCE_PICKABLE} AND ${sourceAvailable(true)} >= ?`, source, actor.today, workOrder.id, source, quantity)] :
-      [guard(env, 'stale', `${onHandOf} = ? AND (SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?`, found.id, found.on_hand, found.id, seen)]),
+      [
+        guard(env, 'stale', `${onHandOf} = ? AND (SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?`, found.id, found.on_hand, found.id, seen),
+        guard(env, 'insufficient_stock', `${onHandOf} - ${SOURCED_ON_HAND} - (${RESERVED_FOR_OTHERS} - ${sourcedReserved(true)}) >= ?`,
+          found.id, found.id, found.id, workOrder.id, workOrder.id, found.id, quantity),
+      ]),
     issueInsert(env, id, found.id, quantity, workOrder.id, actor.id, selected ? `Bin ${selected.bin || 'unspecified'}; lot ${selected.lot || 'none'}; serial ${selected.serial || 'none'}; receipt source ${source}` : null),
     ...(source ? [stmt(env, 'INSERT INTO gk_controlled_moves(move_id,receipt_line_id,identity) VALUES (?,?,?)', id, source, identity)] : []),
+    // An issue from a different source leaves this work's reserved picks in place.
+    guard(env, 'insufficient_stock', `${onHandOf} - ${RESERVED_FOR_OTHERS} >= ${WORK_BIN_PICKS}`,
+      found.id, found.id, workOrder.id, found.id, workOrder.id),
   ] }
 }
 

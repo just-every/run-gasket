@@ -264,7 +264,7 @@
       "executable": false
     },
     "docs/maintenance-semantics.md": {
-      "sha256": "331b166913d4111dd3d8d49a1cc8c38a3ab29eacead971d1ed3aea16b98ad5db",
+      "sha256": "e25dec6d409c04861c6dce767ad66e46beea2861a8fda662390b6c32f0eaeebe",
       "executable": false
     },
     "docs/migration-sources.md": {
@@ -276,7 +276,7 @@
       "executable": false
     },
     "docs/parts-and-assets.md": {
-      "sha256": "a5d35fbb081f43b848128562631272b92823eaf7e61bcf4c768b6c0da28d91a4",
+      "sha256": "d33e2395aae3d8aa9b48c3cb8e23a62bd1732aa0c6e8561c415285b3b1ea9f47",
       "executable": false
     },
     "docs/people-and-agents.md": {
@@ -1864,7 +1864,7 @@
       "executable": false
     },
     "src/gasket/parts.ts": {
-      "sha256": "e5ae6e5ca938836169c8d23059616a5d2a9d234504a821675226015689777da7",
+      "sha256": "99080724c04e949e7f401e4304a11b25b75629b45dec3a859c47795d49303cf0",
       "executable": false
     },
     "src/gasket/performance.ts": {
@@ -2028,7 +2028,7 @@
       "executable": false
     },
     "src/gasket/reservations.ts": {
-      "sha256": "e41c96e40f5747bd3df63bc341a764efce16144087345e12681257093c241d8c",
+      "sha256": "e892c3f41594ec5b680e3a903a6c92720aab9536c7ab3d0e19a3d9f698ccf72a",
       "executable": false
     },
     "src/gasket/resource-authority.ts": {
@@ -2128,7 +2128,7 @@
       "executable": false
     },
     "src/gasket/stock-sources.ts": {
-      "sha256": "e7db53264961c9a7a00894de8eb9777b1a02d67b942b44ad9a066c2b8a955ad5",
+      "sha256": "21ba72edac2fd7a2b7e9a52a7e447495258c0faecc6ddc5169729a8490d343d1",
       "executable": false
     },
     "src/gasket/stores.ts": {
@@ -2404,7 +2404,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "83ae3adcfc9a8356d42a5e07412c798bbab17109ae37451e225a0d1e9502bee0",
+      "sha256": "ceb27cf8249e88f625b220be10504f445a6f21029c1d246e515ade529b9a60a2",
       "executable": false
     },
     "src/gasket/valuation.ts": {
@@ -4980,7 +4980,7 @@
       "executable": false
     },
     "tests/gasket/receiving.mjs": {
-      "sha256": "6e426b7a3c7a3fef37e5fd8eb8eaad2ea65a746ad5a3c56d0243b72d129ced75",
+      "sha256": "cdfc21e8004374b565ea5c8e81deceb5449ffa2e64617813677b591e031b1096",
       "executable": false
     },
     "tests/gasket/record-erasure.mjs": {
