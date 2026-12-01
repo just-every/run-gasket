@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { harness } from './harness.mjs'
+import { file, harness } from './harness.mjs'
+import { png } from './fixtures.mjs'
 import { installation } from './installation.mjs'
 
 const email = 'mira@atlas-robotics.example'
@@ -23,12 +24,15 @@ async function readAtlas(h, owner, { asset, field, portal, target }) {
   assert.match(notices, /escalate to leads after 1 day overdue.*supervisors after 3 days/)
 }
 
-async function checkRole(h, maintainer, assigned, privateWork) {
+async function checkRole(h, maintainer, assigned, { privateWork, evidence, photo, signature }) {
   assert.equal((await h.api('me', maintainer)).role, 'maintainer')
   assert.ok((await h.api(`work/${assigned}`, maintainer)).id)
-  for (const path of [`/api/gasket/work/${privateWork}`, `/api/gasket/work/${privateWork}/comments`, `/app/work/${privateWork}`]) {
-    assert.equal((await h.raw(path, { cookie: maintainer })).status, 403, path)
-  }
+  const restricted = [
+    `/api/gasket/work/${privateWork}`, `/api/gasket/work/${privateWork}/comments`,
+    `/api/gasket/work/${privateWork}/safety`, `/app/work/${privateWork}`,
+    `/app/evidence/${evidence}`, `/app/comment-photos/${photo}`, `/app/signatures/${signature}`,
+  ]
+  for (const path of restricted) assert.equal((await h.raw(path, { cookie: maintainer })).status, 403, path)
   assert.equal((await h.raw('/app/access', { cookie: maintainer })).status, 403)
   assert.equal((await h.raw('/app/assets.csv', { cookie: maintainer })).status, 403)
   await h.api('workorder.review', maintainer, { workOrder: assigned, decision: 'approve', version: 1 }, 403)
@@ -54,9 +58,16 @@ try {
   const order = { asset, due: (await source.api('me', owner)).today }
   const { id: assigned } = await source.api('workorder.create', owner, { ...order, title: 'Inspect ATLAS-042 docking sensor', assignee: member })
   const { id: privateWork } = await source.api('workorder.create', owner, { ...order, title: 'Review pilot spare inventory', assignee: (await source.api('me', owner)).id })
+  const original = file('dock-test.png', png, 'image/png')
+  const { evidence } = await source.api('workorder.evidence', owner, { workOrder: privateWork, file: original })
+  await source.api('comment.post', owner, { workOrder: privateWork, body: 'Docking witness mark', photo: [original] })
+  const photo = (await source.api(`work/${privateWork}/comments`, owner)).comments[0].photos[0].id
+  const { version: privateVersion } = await source.api(`work/${privateWork}`, owner)
+  const { signature } = await source.api('workorder.sign', owner, { workOrder: privateWork, role: 'customer', name: 'Pilot witness', version: privateVersion, mark: original })
+  const privateRefs = { privateWork, evidence, photo, signature }
   const refs = { asset, field, portal, target }
   await readAtlas(source, owner, refs)
-  await checkRole(source, maintainer, assigned, privateWork)
+  await checkRole(source, maintainer, assigned, privateRefs)
   const { version } = await source.api(`work/${assigned}`, maintainer)
   await source.api('workorder.submit', maintainer, { workOrder: assigned, version })
 
@@ -71,12 +82,15 @@ try {
     assert.equal((await restored.raw('/setup', { cookie: newOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
     const freshMaintainer = await restored.signIn(email)
     await readAtlas(restored, newOwner, refs)
-    await checkRole(restored, freshMaintainer, assigned, privateWork)
+    await checkRole(restored, freshMaintainer, assigned, privateRefs)
     assert.equal((await restored.api('me', freshMaintainer)).id, member)
     assert.equal((await restored.api(`work/${assigned}`, freshMaintainer)).status, 'submitted')
     const site = await (await restored.raw('/app/site', { cookie: newOwner })).text()
     assert.match(site, /Berlin Integration Workshop/)
     assert.match(site, /Europe\/Berlin/)
+    const recoveredEvidence = await restored.raw(`/app/evidence/${evidence}`, { cookie: newOwner })
+    assert.equal(recoveredEvidence.status, 200)
+    assert.deepEqual(Buffer.from(await recoveredEvidence.arrayBuffer()), Buffer.from(png))
     const receipt = (await restored.api('recovery', newOwner)).restore
     assert.equal(receipt.kind, 'restore')
     await restored.api('recovery.drill', newOwner, { receipt: receipt.id, confirm: true })

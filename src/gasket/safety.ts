@@ -3,7 +3,7 @@ import { can, requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row } from './core'
 import { isDate } from './dates'
 import type { Input } from './input'
-import { workOrder, OPEN } from './work'
+import { workOrder, requireWorkRead, OPEN } from './work'
 
 // Pre-identity snapshots bind only to the original migrated record, never a replacement.
 const legacyQualificationId = (member: string, name: string) => {
@@ -48,6 +48,7 @@ export async function safetyState(env: Bindings, actor: Actor, order: Row) {
 export async function readSafety(env: Bindings,actor: Actor,id:string) {
   insist(can(actor,'work.do')||can(actor,'work.review'),'forbidden',403)
   const order=await workOrder(env,id)
+  await requireWorkRead(env,actor,order)
   return {id,...await safetyState(env,actor,order)}
 }
 

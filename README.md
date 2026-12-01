@@ -137,13 +137,11 @@ secrets, migrations, build targets, health checks and owner behavior there and
 in the adapter. Setup must preserve existing local owner/data and exact private
 settings on reruns. Never create a second owner or rotate secrets implicitly.
 
-Local durable data lives in `.wrangler/state`; private settings default to
-`.dev.vars` with mode 0600. Local export/import covers declared supported
-resources and excludes owner/auth, private settings and transient
-runtime state. Every first-party seed verifies local export/import/export
-equivalence across its supported resources. Preserve applied migration history
-and require forward migrations for schema changes. Remote transfer is supported
-only when the adapter covers all required resources.
+Local durable data lives in `.wrangler/state`. Private settings default to
+`.dev.vars` with mode 0600. Gasket's local archive carries maintenance data and
+durable member identities. Keep the company revision and private settings with
+it. Preserve applied migration history and require forward migrations for
+schema changes. See the [archive inventory and restore steps](OPERATIONS.md#back-up-and-restore-gasket).
 
 `deploy --dry-run` builds and validates locally without provider requests. Real
 deployment uses the owner-account procedure and requires its private account

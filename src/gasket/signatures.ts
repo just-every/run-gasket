@@ -12,7 +12,7 @@ import { all, commit, guard, insist, newId, now, one, sha256Hex, stmt, type Row 
 import { isCollaborator } from './crew'
 import type { Input } from './input'
 import { didWork } from './review'
-import { OPEN, workOrder, type Door } from './work'
+import { OPEN, requireWorkRead, workOrder, type Door } from './work'
 
 export const ROLES = ['technician', 'customer', 'supervisor'] as const
 const MARK_TYPES: Record<string, string> = Object.assign(Object.create(null), { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' })
@@ -64,9 +64,10 @@ export async function signaturesOf(env: Bindings, order: Row) {
 export const resignBlockers = (signatures: { role: string; signer_name: string; version: number; state: string }[], version: number) =>
   signatures.filter(row => row.role !== 'supervisor' && row.state === 'stale').map(row => `${row.signer_name} (${row.role}) signed version ${row.version} and must sign version ${version} again`)
 
-export async function signatureMark(env: Bindings, _actor: Actor, id: string) {
-  const row = await one<{ mark: ArrayBuffer | null; mark_sha256: string }>(env, 'SELECT mark, mark_sha256 FROM gk_signatures WHERE id = ?', id)
+export async function signatureMark(env: Bindings, actor: Actor, id: string) {
+  const row = await one<{ mark: ArrayBuffer | null; work_order_id: string }>(env, 'SELECT mark, work_order_id FROM gk_signatures WHERE id = ?', id)
   insist(row?.mark, 'signature_not_found', 404)
+  if (actor.role === 'maintainer') await requireWorkRead(env, actor, await workOrder(env, row.work_order_id))
   const bytes = new Uint8Array(row.mark as ArrayBuffer)
   return new Response(bytes, { headers: { 'content-type': bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } })
 }

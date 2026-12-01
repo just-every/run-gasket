@@ -63,6 +63,11 @@ Compare the site clock, public portal and label, asset field, CSV, chase-rule
 revision, and Mira's original assignment and role. Sign in again as the
 owner and as Mira. Review automation before resuming it.
 
-Run the Atlas exercise from the seed root after `rer build` with the pinned Node runtime using `node tests/gasket/atlas-adoption.mjs`. It creates its own
-disposable installations and checks the domain settings, permissions and
-archive round trip.
+Run `node tests/gasket/atlas-adoption.mjs` from the seed root with its pinned
+Node runtime after `rer build`. The exercise creates two disposable installations
+and checks the domain settings, permissions and archive round trip.
+
+The 0.1.2 → 0.1.3 Git rehearsal merged the example directory and the source
+branding cleanly. A separate trial that gave the company distribution its own
+`package.json` version produced a content conflict. Taking the seed's release
+version and checking the regenerated lock resolved that trial.

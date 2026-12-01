@@ -308,7 +308,7 @@
       "executable": false
     },
     "examples/atlas-robotics/README.md": {
-      "sha256": "156ae433527ac6b040aa163ef924b7ac038a19c6ce8b32c19a11b4dce45e07ff",
+      "sha256": "a7ff534cebc8c5ee3cf2a842aa34709c6b2bc15a8baa1c92818e319a4acf67c5",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "c880039b07a162c4ea50528d667b0357beb27d50e38217f4d627e12000af71a7",
+      "sha256": "150993fa0370265c12dd9223e46d677d80cafdc8fa84aace0a976fd2a1f63e31",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -2076,7 +2076,7 @@
       "executable": false
     },
     "src/gasket/safety.ts": {
-      "sha256": "46b0550a197d525916b76b8c6f02c68e35399a1ebb6d7d65f6b000db85655bf8",
+      "sha256": "4530f4c84b10734532b4ee09bfa93606af51943af2045b2dfec6282fac45d23b",
       "executable": false
     },
     "src/gasket/scheduler.ts": {
@@ -2100,7 +2100,7 @@
       "executable": false
     },
     "src/gasket/signatures.ts": {
-      "sha256": "77efb4aabceb56866f7718a03a9d0e4d52debf279b0e4ff1b8f80d032fe3b2b3",
+      "sha256": "b683be9a780ece8b83f42766ea7dbecf45b090d5dd5b893c8799fe3eee521e29",
       "executable": false
     },
     "src/gasket/site-access.ts": {
@@ -4852,7 +4852,7 @@
       "executable": false
     },
     "tests/gasket/atlas-adoption.mjs": {
-      "sha256": "bb90f01f513a1cc25de780c9e2e7ae9c4da538892324a98efe78413d30ad5423",
+      "sha256": "24091f4a3656ee6f982222585bfc6088f7330723a9421ced231cba4eb1351b7b",
       "executable": false
     },
     "tests/gasket/automation.mjs": {
