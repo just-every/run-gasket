@@ -30,6 +30,7 @@ export const NAV: Destination[] = [
   { href: '/app/board', label: 'Overdue and downtime', detail: 'Overdue work, work waiting for review, follow-ups, assets down and low parts.', icon: ICON.board, show: actor => can(actor, 'board.read') },
   { href: '/app/stores', label: 'Stores', detail: 'Stockouts, parts demand by asset and work, slow and dead stock, turns and count accuracy.', icon: ICON.board, show: actor => can(actor, 'board.read') },
   { href: '/app/performance', label: 'Performance', detail: 'Backlog hours and age, PM compliance, planned and reactive work, schedule attainment.', icon: ICON.board, show: actor => can(actor, 'board.read') },
+  { href: '/app/dashboards', label: 'Maintenance dashboards', detail: 'Save a date range for PM compliance and failure downtime.', icon: ICON.board, show: actor => can(actor, 'board.read') },
   { href: '/app/availability', label: 'Availability', detail: 'Production time, planned and down time, availability and unknown coverage by line and asset, with each outage.', icon: ICON.board, show: actor => can(actor, 'board.read') },
   { href: '/app/bad-actors', label: 'Downtime Pareto', detail: 'Downtime ranked by asset, line, failure mode and reason, with repeats, repair cost and documented lost production.', icon: ICON.board, show: actor => can(actor, 'board.read') },
   { href: '/app/reliability', label: 'Reliability', detail: 'Live vibration warnings, failure history and reliability measures.', icon: ICON.board, show: actor => can(actor, 'board.read') },

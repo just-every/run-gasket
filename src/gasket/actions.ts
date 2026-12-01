@@ -8,6 +8,7 @@ import { createSite, updateSite, setSiteMembership } from './site-access'
 import { eraseQualification } from './qualification-erasure'
 import { saveReportSchedule } from './report-schedules'
 import { saveWorkEmailPreferences } from './work-email'
+import { saveDashboard } from './dashboards'
 import { createServiceCredential, revokeServiceCredential } from './service-auth'
 import { publishSafety, attestSafety } from './safety'
 import { saveQualification, savePlanningTool, retirePlanningResource, savePlanningWindow, removePlanningWindow, saveRequirements, planSlot, publishShutdown, moveShutdown, changePlanningDependency } from './planning'
@@ -106,6 +107,7 @@ export const actions: Record<string, Handler> = {
   'language.catalog':saveIntakeTranslation,
   'report.schedule': saveReportSchedule,
   'workemail.preference': saveWorkEmailPreferences,
+  'dashboard.save': saveDashboard,
   'service.create': createServiceCredential, 'service.revoke': revokeServiceCredential,
   'safety.publish': (env,actor,input) => publishSafety(env,actor,input),
   'safety.attest': (env,actor,input) => attestSafety(env,actor,input),

@@ -10,6 +10,7 @@ import { authorizeOperationalSite } from './site-access'
 import { withSiteAuthority } from './site-context'
 import { describeError } from './ui/html'
 import { reportSchedulesPage } from './ui/report-schedules'
+import { dashboardsPage } from './ui/dashboards'
 import { previewReportPack } from './report-schedules'
 import { packCsv, packPdf } from './report-packs'
 import { withServiceAuthority } from './service-context'
@@ -421,6 +422,7 @@ const pages: Record<string, Page> = {
   planning:(env,actor,url)=>planningPage(env,actor,url), resources:(env,actor,url)=>planningPage(env,actor,url,true),
   teams: (env, actor, url) => teamsPage(env, actor, url),
   performance: guarded(actor => can(actor, 'board.read'), (env, actor, url) => performancePage(env, actor, url)),
+  dashboards: dashboardsPage,
   reliability: guarded(actor => can(actor, 'board.read'), (env, actor, url) => reliabilityPage(env, actor, url)),
   availability: guarded(actor => can(actor, 'board.read'), (env, actor, url) => availabilityPage(env, actor, url)),
   badActors: guarded(actor => can(actor, 'board.read'), (env, actor, url) => badActorsPage(env, actor, url)),

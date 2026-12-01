@@ -92,6 +92,9 @@ export async function recoveryJourney() {
     assert.equal(retainedShutdown.dependencies[0].ready,true)
     assert.equal(retainedShutdown.notices.length,1)
     const recoveryLead=(await h.api('members',owner)).find(m=>m.role==='lead').id
+    const dashboard = { name: 'Recovered maintenance dashboard', from: '2026-06-11', to: '2026-06-12' }
+    const { id: dashboardId } = await h.api('dashboard.save', lead, dashboard)
+    const dashboardPath = `/app/dashboards/${dashboardId}`
     const direct=(await h.api('conversation.start',owner,{member:recoveryLead})).id
     const directSubmission={conversation:direct,submissionKey:randomUUID(),body:'synthetic-gasket-recovery-message'}
     const directMessage=(await h.api('message.send',owner,directSubmission)).message
@@ -143,6 +146,16 @@ export async function recoveryJourney() {
     assert.ok(!bytes.includes(Buffer.from(subscription.secret)), 'the one-time signing key is absent')
     assert.ok(!bytes.includes(Buffer.from(credential.token)), 'service bearer secrets are absent from exports')
     const records = bytes.toString().trim().split('\n').map(line => JSON.parse(line))
+    const dashboardRows = archive => archive.flatMap(record => record.items ?? [])
+      .filter(item => item.kind === 'row' && item.table === 'gk_maintenance_dashboards').map(item => item.row)
+    assert.ok(records[0].tables.some(row => row.name === 'gk_maintenance_dashboards'))
+    const savedDashboards = dashboardRows(records)
+    assert.equal(savedDashboards.length, 1)
+    const [{ created_at, ...savedDashboard }] = savedDashboards
+    assert.ok(Number.isSafeInteger(created_at))
+    assert.deepEqual(savedDashboard, {
+      id: dashboardId, site_id: 'primary', owner_id: recoveryLead, name: dashboard.name, from_day: dashboard.from, to_day: dashboard.to,
+    })
     for(const table of ['gk_print_packs','gk_print_previews','gk_print_entries','gk_conversations','gk_messages','gk_message_reads']) assert.ok(records[0].tables.some(row=>row.name===table),'the archive inventories direct messaging records')
     const archivedMessages=records.flatMap(record=>record.items??[]).filter(item=>item.kind==='row'&&item.table==='gk_messages')
     assert.deepEqual(archivedMessages.map(item=>item.row.body).sort(),['synthetic-gasket-recovery-message','synthetic-gasket-recovery-reply'])
@@ -203,6 +216,13 @@ export async function recoveryJourney() {
       assert.equal(restoredGrant.active,0,'restoring an archive never reactivates stewardship')
       assert.equal(restoredGrant.effective,0)
       const restoredLead=await restored.signIn((await restored.api('members',signed)).find(m=>m.id===recoveryLead).email)
+      assert.equal((await restored.raw(dashboardPath, { cookie: lead })).status, 303, 'source sessions cannot open restored dashboards')
+      assert.equal((await restored.raw(dashboardPath, { cookie: signed })).status, 404, 'restore preserves private dashboard ownership')
+      const restoredDashboard = await restored.raw(dashboardPath, { cookie: restoredLead })
+      assert.equal(restoredDashboard.status, 200)
+      const dashboardHtml = await restoredDashboard.text()
+      assert.ok(dashboardHtml.includes(`<h1>${dashboard.name}</h1>`))
+      assert.ok(dashboardHtml.includes('Jun 11, 2026 to Jun 12, 2026'))
       assert.equal((await restored.raw(`/api/gasket/conversations/${direct}`,{cookie:owner})).status,401,'a source session cannot read restored messages')
       assert.deepEqual(await restored.api(`conversations/${direct}`,signed),directOwner,'restored originals and owner unread state reconcile')
       assert.deepEqual(await restored.api(`conversations/${direct}`,restoredLead),directLead,'each participant keeps their independent read marker')
@@ -282,6 +302,10 @@ export async function recoveryJourney() {
         } finally { await browser.close() }
       }
       await restored.stop()
+      const roundTrip = join(target.root, 'exports', 'dashboard-round-trip.rer')
+      await target.rer('export', '--output', roundTrip)
+      const roundTripRecords = (await readFile(roundTrip, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+      assert.deepEqual(dashboardRows(roundTripRecords), savedDashboards, 'restore preserves every exported dashboard field')
       await assert.rejects(target.rer('import', '--input', archive, '--yes'), /empty|occupied|not_empty/)
       const unchanged = await harness({ vars: h.vars, installation: target })
       try {

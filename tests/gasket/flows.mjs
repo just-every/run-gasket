@@ -8,6 +8,7 @@ import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
 import { siteAccessJourney } from './site-access.mjs'
 import { reportSchedulesJourney } from './report-schedules.mjs'
+import { dashboardsJourney } from './dashboards-browser.mjs'
 import { genericMigrationJourney } from './generic-migration.mjs'
 import { upkeepImportJourney } from './upkeep-import.mjs'
 import { upkeepMigrationJourney } from './upkeep-migration.mjs'
@@ -65,6 +66,7 @@ const requiredMigrationJourney=()=>genericMigrationJourney({requiredRows:2_000})
 const independent = new Map([
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workEmailJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
+  [dashboardsJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
   [requiredMigrationJourney,'inventory-1'],
   [upkeepImportJourney,'inventory-3'],
@@ -121,6 +123,7 @@ try {
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)
+  await check('REPORT-007 saved maintenance dashboards', dashboardsJourney)
   await check('Private manual links retain session and revision boundaries', privateFileLinksJourney)
   await check('Versioned API paging and durable write retries', apiJourney)
   await check('Isolation evidence and portable compliance pack',safetyJourney)
