@@ -832,7 +832,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "6dbb3d1c6e49df15f8091163ead5464ac35d15ce5bb081530aefe5e5e7f102e7",
+      "sha256": "21710beb68540890ba079e884a089ab9d690a8120b712e5825a10c94a5a06780",
       "executable": false
     },
     "package.json": {
@@ -1076,7 +1076,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "150993fa0370265c12dd9223e46d677d80cafdc8fa84aace0a976fd2a1f63e31",
+      "sha256": "438ba2a75bafebffd5612bd1749b728d7ddfb5a18b47d2da4dcb4fb1a1c48797",
       "executable": false
     },
     "release-history/0.1.0.json": {

@@ -32,9 +32,12 @@ Then start Gasket: `rer` clones it, installs everything, makes you the owner and
 rer dev just-every/run-gasket
 ```
 
-Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-gasket` does both steps in one line. To start it again later, run `cd run-gasket && rer dev`.
-This edition is runnable after composition. From the composed edition's
-checkout root, `rer dev` alone launches it for review: it installs pinned
+Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-gasket`
+does both steps in one line.
+
+### From an existing checkout
+
+From the checkout root, `rer dev` launches Gasket for review. It installs pinned
 dependencies, sets up a local owner on a free port, starts the real app and
 prints `RER_READY` and a sign-in link. To install for a real owner, run the
 verbs yourself:
@@ -105,11 +108,11 @@ checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
 pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
 remote-transfer support.
 
-## Foundation scope
+## Runtime architecture
 
-This is a technical foundation, not a finished product. It includes Hono,
-TanStack Start, Vite, React, Cloudflare, D1 and real owner/operator
-authentication, with no precreated owner, product domain or background jobs.
+Gasket uses Hono, TanStack Start, Vite, React, Cloudflare Workers and D1.
+Each new owner installation starts with an empty maintenance workspace.
+The Worker handles maintenance requests and scheduled automation.
 The edition owns its complete product experience and may change its source,
 schema, UI, framework, infrastructure and integration method.
 

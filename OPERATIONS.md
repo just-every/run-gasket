@@ -121,6 +121,9 @@ the source and the archive, then choose **Confirm restore drill**. The server
 checks product counts and records the owner's attestation. A receipt records a
 completed operation. Keep and verify the archive separately.
 
-Review each restored PM schedule and automation rule before resuming it.
-Connector subscriptions come back paused and require new signing keys.
-Service credentials and delegated resource grants require deliberate reissue.
+Import keeps the portable records and original file bytes. It disables PM
+schedules and delegated resource grants, revokes service credentials, and
+pauses connector subscriptions without their signing keys. It sets each
+automation rule's pause reason to **Restored inactive; review before resuming**.
+Review the restored rules and schedules before resuming them. Reissue grants
+and credentials and rotate connector keys before reconnecting.
