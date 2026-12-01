@@ -810,6 +810,12 @@
       "name": "0125_maintenance_dashboards.sql",
       "sha256": "20cb3c37142b44499b6ab069d5fecf8d7435b4ce8a5cc577543f495066ddd455",
       "sql": "CREATE TABLE gk_maintenance_dashboards (\n  id TEXT PRIMARY KEY,\n  site_id TEXT NOT NULL REFERENCES gk_sites(id) CHECK (site_id = 'primary'),\n  owner_id TEXT NOT NULL REFERENCES gk_members(id),\n  name TEXT NOT NULL,\n  from_day TEXT NOT NULL,\n  to_day TEXT NOT NULL CHECK (to_day >= from_day),\n  created_at INTEGER NOT NULL\n);\nCREATE INDEX gk_maintenance_dashboards_owner ON gk_maintenance_dashboards(site_id, owner_id, created_at DESC);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0126_opcua_gateway.sql",
+      "sha256": "656e709f4fb57f7b41a7f415952addf9f27fd02412e8daf6d6362f1b2a7ead52",
+      "sql": "CREATE TABLE gk_opcua_mappings (\n  id TEXT PRIMARY KEY,\n  meter_id TEXT NOT NULL UNIQUE REFERENCES gk_meters(id),\n  node_id TEXT NOT NULL,\n  certificate_sha256 TEXT NOT NULL,\n  token_sha256 TEXT UNIQUE,\n  stale_after_seconds INTEGER NOT NULL CHECK (stale_after_seconds BETWEEN 5 AND 86400),\n  configured_by TEXT NOT NULL REFERENCES gk_members(id),\n  last_observed_at INTEGER,\n  last_source_at INTEGER,\n  last_value TEXT,\n  last_quality TEXT CHECK (last_quality IN ('good', 'suspect', 'stale')),\n  disconnected INTEGER NOT NULL DEFAULT 0 CHECK (disconnected IN (0, 1))\n);\n\nALTER TABLE gk_readings ADD COLUMN source_at INTEGER;\nALTER TABLE gk_readings ADD COLUMN source_status INTEGER;\nALTER TABLE gk_schedules ADD COLUMN trigger_fired_source_at INTEGER;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

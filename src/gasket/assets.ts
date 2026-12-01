@@ -12,6 +12,7 @@ import { thread } from './comments'
 import { hierarchyOf, placement } from './hierarchy'
 import type { Input } from './input'
 import { DEFAULT_FEED_WINDOW_HOURS, FEED_WINDOW_HOURS, meterView } from './meters'
+import { opcuaView } from './opcua'
 import { DECLARED_STATE, stateConflicts, stateHistory } from './states'
 import { disposalStatements, lifecycleOf } from './lifecycle'
 import { documentsOf } from './documents'
@@ -139,7 +140,8 @@ export async function assetDetail(env: Bindings, actor: Actor, id: string) {
   const asset = await one(env, `SELECT a.*, ${CRITICALITY_LABEL}, ${ASSET_STATUS} AS status FROM gk_assets a WHERE a.id = ?`, id)
   insist(asset, 'asset_not_found', 404)
   const meters = await Promise.all((await all(env, 'SELECT m.id, m.name, m.unit, m.kind, m.feed_window_hours, m.revision FROM gk_meters m WHERE m.asset_id = ? ORDER BY m.name', id))
-    .map(async meter => ({ ...meter, ...await meterView(env, actor, meter.id) })))
+    .map(async meter => ({ ...meter, ...await meterView(env, actor, meter.id),
+      ...(meter.kind === 'gauge' ? { opcua: await opcuaView(env, actor, meter.id, !!asset.retired_at) } : {}) })))
   const vibrationWatches = await all(env, `SELECT w.meter_id AS meter, m.name, m.unit, w.source, w.warning_value AS warning,
     w.alarm_value AS alarm, w.max_gap_minutes AS maxGapMinutes, w.enabled, w.manual_revision_id AS manualRevision, w.manual_section AS manualSection
     FROM gk_vibration_watches w JOIN gk_meters m ON m.id=w.meter_id

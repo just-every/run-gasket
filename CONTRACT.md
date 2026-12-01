@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 68 | 27 | 135 |
-| All | 54 | 70 | 27 | 151 |
+| Target and push further | 40 | 69 | 26 | 135 |
+| All | 54 | 71 | 26 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1979,7 +1979,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `INT-007` | Zapier triggers and actions | target | missing |  | No Zapier connector, public triggers/actions or loop prevention. |
 | `INT-008` | SAP procurement and asset exchange | target | missing |  | No SAP equipment, materials, procurement or cost integration. |
 | `INT-009` | Oracle procurement and maintenance cost exchange | target | missing |  | No Oracle Fusion integration, mappings or reconciliation. |
-| `INT-010` | OPC UA and PLC SCADA condition ingest | target | missing |  | No OT gateway, OPC UA/PLC adapters, trust configuration or telemetry ingest. |
+| `INT-010` | OPC UA and PLC SCADA condition ingest | target | partial | `docs/opcua-gateway.md`; `scripts/opcua-gateway.mjs`; `src/gasket/opcua.ts`; `tests/gasket/opcua.mjs` | An owner maps one certificate-pinned OPC UA temperature tag per gauge. The simulator journey proves stale and disconnected states, retained source time and quality, and one reading and threshold work order after buffered replay. It also checks precise threshold timing, revocation during work issuance and a portable archive that restores the mapping and readings with gateway access disabled. Modbus TCP, EtherNet/IP and the physical field receipt R-14 remain open. |
 | `INT-011` | Fluke condition monitoring | target | missing |  | No Fluke service adapter, licensed-channel mapping or condition-event ingestion. |
 | `INT-012` | Tractian sensor alarms and diagnosis context | target | missing |  | No Tractian connection, asset-health import or alarm/work routing. |
 | `INT-013` | Samsara fleet meters and inspection defects | target | missing |  | No Samsara vehicle, meter or DVIR integration. |

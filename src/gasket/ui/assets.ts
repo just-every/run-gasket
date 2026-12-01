@@ -9,6 +9,7 @@ import { codeList } from '../codes'
 import { addDays, showDate, showInstant, showLocal } from '../dates'
 import { assetHistory } from '../history'
 import { COUNTER_CHANGES } from '../meters'
+import type { opcuaView } from '../opcua'
 import { createsWork } from '../site'
 import { assignChoice, doneAlready } from './create-work'
 import { disposalFields, lifecycleCard } from './lifecycle'
@@ -54,6 +55,9 @@ export async function assetsPage(env: Bindings, actor: Actor, url: URL) {
 export async function assetPage(env: Bindings, actor: Actor, id: string, url: URL) {
   const { asset, orders, events, downtimeMinutes } = await assetHistory(env, actor, id)
   const manage = can(actor, 'register.manage') && !asset.retired_at
+  const manageOpcua = actor.role === 'owner'
+  const meterMappings: { id: string; name: string; kind: string; unit: string; opcua?: Awaited<ReturnType<typeof opcuaView>> }[] = asset.meters
+  const unmappedGauges = meterMappings.filter(meter => meter.kind === 'gauge' && !meter.opcua)
   const back = `/app/assets/${asset.id}`
   // PLAN-006: opening the page reads its thread; the card still marks what was unread.
   await readThread(env, actor, 'asset', asset.id)
@@ -62,7 +66,22 @@ export async function assetPage(env: Bindings, actor: Actor, id: string, url: UR
     meta: [{ label: 'Criticality', value: asset.criticality_label ?? asset.criticality }, { label: 'Downtime recorded', value: `${downtimeMinutes} minutes` }],
     art: machine(asset, 'band') })
   const meters = card('Meters', h`${asset.meters.length ? table(['Meter', 'Latest'], asset.meters.map((meter: any) => [h`${meter.name}<span class="gk-sub">${meter.kind === 'counter' ? 'Counter' : meter.kind === 'gauge' ? 'Gauge' : 'Condition'}</span>`,
-      meter.latest ? h`${meter.kind === 'condition' ? meter.latest.charAt(0).toUpperCase() + meter.latest.slice(1) : amount(meter.latest, meter.unit)}<span class="gk-sub">Taken ${showLocal(meter.latest_on)}</span>${meter.kind === 'counter' && meter.normalized !== meter.latest ? h`<span class="gk-sub">Total across counter changes ${amount(meter.normalized, meter.unit)}</span>` : ''}${meter.held ? h`<span class="gk-sub">${tag('Suspect')} ${meter.held} flagged reading${meter.held === 1 ? '' : 's'} held back</span>` : ''}` : '—']), 'Meters', { wrap: [0] }) : h`<p class="gk-muted">No meters yet.</p>`}
+      meter.opcua ? opcuaLatest(meter.opcua, meter.unit, actor.zone)
+        : meter.latest ? h`${meter.kind === 'condition' ? meter.latest.charAt(0).toUpperCase() + meter.latest.slice(1) : amount(meter.latest, meter.unit)}<span class="gk-sub">Taken ${showLocal(meter.latest_on)}</span>${meter.kind === 'counter' && meter.normalized !== meter.latest ? h`<span class="gk-sub">Total across counter changes ${amount(meter.normalized, meter.unit)}</span>` : ''}${meter.held ? h`<span class="gk-sub">${tag('Suspect')} ${meter.held} flagged reading${meter.held === 1 ? '' : 's'} held back</span>` : ''}` : '—']), 'Meters', { wrap: [0] }) : h`<p class="gk-muted">No meters yet.</p>`}
+    ${manageOpcua ? meterMappings.map(({ name, opcua }) => opcua?.id ? h`<details class="gk-details"><summary>OPC UA mapping for ${name}</summary>
+      <p>Node ID <code>${opcua.nodeId}</code></p><p>Mapping ID <code>${opcua.id}</code></p>
+      <p>Server certificate SHA-256 <code class="gk-digest">${opcua.certificateSha256}</code></p>
+      <p>Feed stale after ${opcua.staleAfterSeconds} seconds.</p>
+      ${form('opcua.remove', back, hidden('mapping', opcua.id), 'Remove mapping', { secondary: true })}</details>` : '') : ''}
+    ${manageOpcua && manage && unmappedGauges.length ? h`<details class="gk-details"><summary>Map an OPC UA temperature tag</summary>
+      <p>Set up the local gateway using <code>docs/opcua-gateway.md</code> in your checkout. The tag must use the gauge meter’s unit.</p>
+      ${form('opcua.map', back, h`<div class="gk-grid">
+        ${select('Gauge meter', 'meter', unmappedGauges.map(meter => ({ value: meter.id, label: `${meter.name} (${meter.unit})` })))}
+        ${field('OPC UA Node ID', 'nodeId', { hint: 'For example ns=2;s=OvenTemperature.' })}
+        ${field('Server certificate SHA-256', 'certificateSha256')}
+        ${field('Gateway token SHA-256', 'tokenSha256', { hint: 'Use the digest printed by the gateway keygen command.' })}
+        ${field('Feed stale after (seconds)', 'staleAfterSeconds', { type: 'number', value: 60, hint: 'Choose 5 to 86,400 seconds based on how often the sensor timestamps a sample.' })}
+      </div>`, 'Map tag', { secondary: true })}</details>` : ''}
     ${asset.meters.length ? h`<p class="gk-muted">${asset.meters.map((meter: any) => `${meter.name}: feed readings are stale after ${meter.feed_window_hours} h`).join(' · ')}. Readings taken on a work order are never aged.</p>` : ''}
     ${manage ? form('meter.create', back, h`${hidden('asset', asset.id)}<div class="gk-grid">${field('Meter name', 'name', { hint: 'For example Run hours or Oil condition.' })}${field('Unit', 'unit', { hint: 'hrs, °F, psi, mi… use "condition" for good/fair/poor.' })}${select('Kind', 'kind', [{ value: 'counter', label: 'Counter (never goes down)' }, { value: 'gauge', label: 'Gauge (a measured value)' }, { value: 'condition', label: 'Condition (good, fair or poor)' }], 'counter')}${field('Feed readings stale after (hours)', 'feedWindowHours', { type: 'number', value: 24, required: false, hint: 'How late a feed reading may arrive. A daily export might need 36.' })}</div>`, 'Add meter', { secondary: true }) : ''}
     ${manage && asset.meters.length ? form('meter.window', back, h`<div class="gk-grid">${select('Meter', 'meter', asset.meters.map((meter: any) => ({ value: meter.id, label: meter.name })))}${field('Feed readings stale after (hours)', 'feedWindowHours', { type: 'number', hint: 'Readings already kept keep their quality.' })}</div>`, 'Set feed window', { secondary: true }) : ''}`, { id: 'meters' })
@@ -82,6 +101,13 @@ export async function assetPage(env: Bindings, actor: Actor, id: string, url: UR
   const earlier = asset.versions.length ? details(asset.versions.map((version: any) => [`Revision ${version.revision} (${showInstant(version.changed_at, actor.zone)})`, Object.entries(version.value).map(([key, value]) => `${key}: ${value ?? '—'}`).join(' · ')])) : ''
   const body = h`${backLink('/app/assets', 'Assets')}${band}<div class="gk-columns"><div class="gk-col-main">${await customCard(env, actor, 'asset', asset.id, asset.category, back)}${work}${lifecycleCard(asset, manage, can(actor, 'history.export'), back)}${documentsCard(asset, actor.zone, manage, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${bomCard(asset.bom, actor.zone, manage ? bomForm(asset.bom, asset.id, back, await partList(env, actor)) : '')}${history}${commentsCard(asset.comments, actor, { field: 'asset', id: asset.id }, back, await mentionable(env, actor))}</div><div class="gk-col-side">${place}${status}${meters}${vibration}${readings}${sightings}${corrective}${edit}${earlier}</div></div>`
   return page(env, asset.name, actor, body, { url })
+}
+
+const OPCUA_STATUS = { waiting: 'Waiting for a sample', fresh: 'Fresh', stale: 'Stale', disconnected: 'Disconnected', unavailable: 'Source quality unavailable' }
+
+function opcuaLatest(feed: { status: keyof typeof OPCUA_STATUS; value: string | null; sourceAt: number | null }, unit: string, zone: string) {
+  return h`${feed.value === null ? 'Unknown' : amount(feed.value, unit)}<span class="gk-sub">OPC UA feed: ${OPCUA_STATUS[feed.status]}</span>
+    ${feed.sourceAt ? h`<span class="gk-sub">Source time ${showInstant(feed.sourceAt, zone)}</span>` : ''}`
 }
 
 const QUALITY: Record<string, string> = { good: 'Good', suspect: 'Suspect', stale: 'Stale (late)' }

@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 63 | 27 | 144 |
+| Core | 54 | 64 | 26 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 70 | 27 | 151 |
+| Full target | 54 | 71 | 26 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1601,7 +1601,7 @@ Core · target · **missing** · Register R-13
 
 #### INT-010 — OPC UA and PLC SCADA condition ingest
 
-Core · target · **missing** · Register R-14
+Core · target · **partial** · Register R-14
 
 **Requirement.** An owner-installed read-only OT gateway supports OPC UA plus documented Modbus TCP/EtherNet-IP mappings for PLC/SCADA tags. It maps certificate-trusted source tags, units, equipment, quality and source times to readings; buffered replay is idempotent and stale/disconnected tags show unknown. Gasket never writes control commands.
 
@@ -1609,8 +1609,8 @@ Core · target · **missing** · Register R-14
 1. Connect a gateway to a controlled OPC UA server and a mapped PLC feed, cross a temperature threshold, lose/recover the link and replay buffered samples.
 2. Inspect fresh/unknown states, one condition job and no control writes.
 
-**Evidence.** None.
-**Gap.** No OT gateway, OPC UA/PLC adapters, trust configuration or telemetry ingest.
+**Evidence.** `docs/opcua-gateway.md`; `scripts/opcua-gateway.mjs`; `src/gasket/opcua.ts`; `tests/gasket/opcua.mjs`
+**Gap.** An owner maps one certificate-pinned OPC UA temperature tag per gauge. The simulator journey proves stale and disconnected states, retained source time and quality, and one reading and threshold work order after buffered replay. It also checks precise threshold timing, revocation during work issuance and a portable archive that restores the mapping and readings with gateway access disabled. Modbus TCP, EtherNet/IP and the physical field receipt R-14 remain open.
 
 #### INT-011 — Fluke condition monitoring
 

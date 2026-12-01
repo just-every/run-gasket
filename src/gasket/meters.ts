@@ -30,7 +30,7 @@ export async function meterState(env: Bindings, meterId: string): Promise<MeterS
   const meter = await one(env, 'SELECT * FROM gk_meters WHERE id = ?', meterId)
   insist(meter, 'meter_not_found', 404)
   const adjustments = await all(env, 'SELECT j.*, m.name AS recorded_by_name FROM gk_meter_adjustments j LEFT JOIN gk_members m ON m.id = j.recorded_by WHERE j.meter_id = ? ORDER BY j.recorded_at, j.id', meter.id)
-  const rows = await all(env, 'SELECT r.*, m.name AS entered_by_name FROM gk_readings r LEFT JOIN gk_members m ON m.id = r.entered_by WHERE r.meter_id = ? ORDER BY r.taken_on, r.entered_at, r.id', meter.id)
+  const rows = await all(env, 'SELECT r.*, m.name AS entered_by_name FROM gk_readings r LEFT JOIN gk_members m ON m.id = r.entered_by WHERE r.meter_id = ? ORDER BY r.taken_on, r.source_at, r.entered_at, r.id', meter.id)
   const corrections = new Map<string, Row>()
   for (const adjustment of adjustments) if (adjustment.kind === 'correction') corrections.set(adjustment.reading_id, adjustment)
   const changes = adjustments.filter(adjustment => adjustment.kind !== 'correction').toSorted((a, b) => a.effective_on.localeCompare(b.effective_on))
@@ -72,12 +72,21 @@ const valueFor = (meter: Row, raw: string) => {
 /** Holds the meter for this change: a concurrent write on it fails as stale. */
 const holdMeter = (env: Bindings, meter: Row) => [guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_meters WHERE id = ? AND revision = ?)', meter.id, meter.revision), stmt(env, 'UPDATE gk_meters SET revision = revision + 1 WHERE id = ?', meter.id)]
 
-export interface Taken { takenOn: string; workOrder: string | null; provenance: 'manual' | 'feed'; source: string | null; quality: 'good' | 'suspect' }
+export interface Taken {
+  takenOn: string
+  workOrder: string | null
+  provenance: 'manual' | 'feed'
+  source: string | null
+  quality: 'good' | 'suspect'
+  sensor?: { id: string; sourceAt: number; sourceStatus: number; maxAgeMs: number }
+}
 
 /** Checks one reading against its meter and returns the statements that keep it, with its quality as received. */
 export async function readingStatements(env: Bindings, actor: Actor, meter: Row, raw: string, taken: Taken) {
   const value = valueFor(meter, raw)
-  const late = taken.provenance === 'feed' && minutesBetween(taken.takenOn, localNow(actor.zone)) > meter.feed_window_hours * 60
+  const late = taken.sensor
+    ? now() - taken.sensor.sourceAt > Math.min(taken.sensor.maxAgeMs, meter.feed_window_hours * 3_600_000)
+    : taken.provenance === 'feed' && minutesBetween(taken.takenOn, localNow(actor.zone)) > meter.feed_window_hours * 60
   const quality = taken.quality === 'good' && late ? 'stale' : taken.quality
   const statements: D1PreparedStatement[] = []
   let normalized = value
@@ -86,9 +95,9 @@ export async function readingStatements(env: Bindings, actor: Actor, meter: Row,
     const state = await meterState(env, meter.id)
     normalized = quality === 'good' ? counterFits(state, taken.takenOn, value) : addMeter(value, state.offset(taken.takenOn))
   }
-  const id = newId()
-  statements.push(stmt(env, 'INSERT INTO gk_readings (id, meter_id, asset_id, work_order_id, value, taken_on, entered_by, entered_at, unit, provenance, source, quality) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    id, meter.id, meter.asset_id, taken.workOrder, value, taken.takenOn, actor.id, now(), meter.unit, taken.provenance, taken.source, quality))
+  const id = taken.sensor?.id ?? newId()
+  statements.push(stmt(env, 'INSERT INTO gk_readings (id, meter_id, asset_id, work_order_id, value, taken_on, entered_by, entered_at, unit, provenance, source, quality, source_at, source_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    id, meter.id, meter.asset_id, taken.workOrder, value, taken.takenOn, actor.id, now(), meter.unit, taken.provenance, taken.source, quality, taken.sensor?.sourceAt ?? null, taken.sensor?.sourceStatus ?? null))
   return { id, value, quality, normalized, statements }
 }
 
@@ -248,7 +257,8 @@ export async function meterView(env: Bindings, actor: Actor, meterId: string) {
   return {
     latest: state.latest?.value ?? null, latest_on: state.latest?.taken_on ?? null, normalized: state.now, held: state.held.length,
     readings: state.readings.toReversed().map(row => ({ id: row.id, value: row.value, recorded_value: row.recorded_value, normalized: row.normalized, unit: row.unit, taken_on: row.taken_on, received_on: received(row),
-      provenance: row.provenance, source: row.provenance === 'import' ? row.entered_by : row.source, quality: row.quality, standing: row.standing, correction: row.correction, work_order: row.work_order_id, entered_by: row.entered_by_name ?? row.entered_by })),
+      provenance: row.provenance, source: row.provenance === 'import' ? row.entered_by : row.source, quality: row.quality, standing: row.standing, correction: row.correction, work_order: row.work_order_id, entered_by: row.entered_by_name ?? row.entered_by,
+      ...(row.source_at === null ? {} : { source_at: row.source_at, source_status: row.source_status }) })),
     adjustments: state.adjustments.toReversed().map(row => ({ id: row.id, kind: row.kind, effective_on: row.effective_on, last_value: row.last_value, start_value: row.start_value, reading: row.reading_id, value: row.value, reason: row.reason, recorded_by: row.recorded_by_name, recorded_on: received({ entered_at: row.recorded_at }) })),
   }
 }
