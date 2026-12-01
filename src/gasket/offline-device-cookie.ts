@@ -6,13 +6,13 @@ export function deviceProof(request: Request) {
   return request.headers.get('cookie')?.split(';').map(part => part.trim()).find(part => part.startsWith(prefix))?.slice(prefix.length) ?? ''
 }
 
-export function deviceCookie(url: URL, proof = '') {
-  return `${name(url)}=${proof}; Path=/; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}${proof ? '' : '; Max-Age=0'}`
+export function deviceCookie(url: URL, proof = '', maxAge = 0) {
+  return `${name(url)}=${proof}; Path=/; HttpOnly; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}; Max-Age=${maxAge}`
 }
 
 // The browser can compare this public ID while offline. It cannot authorize an API call.
-export function deviceBindingCookie(url: URL, id = '') {
-  return `gasket-offline-binding_${port(url)}=${id}; Path=/; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}${id ? '' : '; Max-Age=0'}`
+export function deviceBindingCookie(url: URL, id = '', maxAge = 0) {
+  return `gasket-offline-binding_${port(url)}=${id}; Path=/; SameSite=Strict${url.protocol === 'https:' ? '; Secure' : ''}; Max-Age=${maxAge}`
 }
 
 export function clearOfflineBindingOnSessionChange(request: Request, response: Response) {
@@ -20,5 +20,5 @@ export function clearOfflineBindingOnSessionChange(request: Request, response: R
   const headers = new Headers(response.headers), url = new URL(request.url)
   headers.append('Set-Cookie', deviceCookie(url))
   headers.append('Set-Cookie', deviceBindingCookie(url))
-  return new Response(response.body, { status: response.status, headers })
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }

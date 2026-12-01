@@ -2,7 +2,10 @@
 // Clear every portal's contact details and original photos before leaving it.
 (() => {
   try {
-    for (const key of Object.keys(localStorage)) if (key.startsWith('gasket-offline-work:')) localStorage.removeItem(key);
+    const binding = `gasket-offline-binding_${location.port || (location.protocol === 'https:' ? '443' : '80')}=`;
+    if (!document.cookie.split(';').some(part => part.trim().startsWith(binding))) {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('gasket-offline-work:')) localStorage.removeItem(key);
+    }
   } catch { /* The expired device binding also fences storage when it is unavailable. */ }
   const offline = typeof BroadcastChannel === 'function' ? new BroadcastChannel('gasket-offline-work') : null;
   offline?.postMessage('signout');

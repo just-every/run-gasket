@@ -29,6 +29,8 @@ rer dev
 
 Import checks the archive and restores it all at once, or not at all. Setup then establishes the owner and the private settings the archive leaves out. Start Gasket and sign in: every asset's history reads as it did.
 
+Accepted offline checklist edits are part of the work history in the archive. Browser enrollments and download leases, including their sync receipts, are excluded. Unsynced edits live on the browser that captured them. Sync them before the backup, and enroll browsers again after restoring.
+
 ## Move to another computer
 
 Install `rer` and get Gasket on the new computer as in [Getting started](getting-started.md), but before the first `rer dev`, run `rer import --input PATH-TO/gasket.rer --yes`, then `rer setup` and `rer dev`.

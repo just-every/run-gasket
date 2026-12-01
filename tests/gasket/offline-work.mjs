@@ -10,6 +10,17 @@ async function signIn(context, h, email) {
   return session
 }
 
+async function switchAccount(page, h, email) {
+  assert.equal((await h.raw('/auth/magic-link', { body: { email, returnTo: '/app' } })).status, 202)
+  const mail = h.mails.findLast(message => [message.to].flat().includes(email))
+  const link = new URL(mail.text.match(/https:\/\/\S+/)[0])
+  const confirmed = await page.request.post(`${h.origin}/auth/confirm`, {
+    headers: { origin: h.origin }, data: { token: link.searchParams.get('token') }, maxRedirects: 0,
+  })
+  assert.equal(confirmed.status(), 303)
+  assert.ok(!(await page.context().cookies(h.origin)).some(cookie => cookie.name.startsWith('gasket-offline-')), 'signing into a new session clears both enrollment cookies')
+}
+
 async function enroll(page, h, name) {
   await page.goto(`${h.origin}/app/settings/devices`)
   await page.getByRole('heading', { name: 'Devices' }).waitFor()
@@ -94,6 +105,9 @@ export async function offlineWorkJourney() {
     const expiry = await two.locator('time').getAttribute('datetime')
     assert.equal(Date.parse(expiry), activePack.expiresAt)
     assert.equal(activePack.expiresAt - activePack.downloadedAt, 24 * 3_600_000)
+    const cookies = (await b.cookies(h.origin)).filter(cookie => cookie.name.startsWith('gasket-offline-'))
+    assert.equal(cookies.length, 2)
+    assert.ok(cookies.every(cookie => cookie.expires * 1000 >= activePack.expiresAt), 'closing the browser does not shorten the displayed lease')
 
     await a.setOffline(true)
     await one.reload()
@@ -153,7 +167,36 @@ export async function offlineWorkJourney() {
     await two.getByText('Expired downloads and their queued edits were cleared.').waitFor()
     assert.equal(await savedDownloads(two), 0)
     assert.equal((await detail(safe)).items[0].result.note, 'Accepted from the active browser')
-    console.log('FIELD-010 browser enrollment, shared sign-out, reconnect lock, queued-upload refusal, active-device retry and visible expiry passed')
+
+    // Leave an old status check in flight while someone signs in and downloads
+    // work in a second tab on the same browser.
+    await b.setOffline(false)
+    await two.clock.setFixedTime(Date.now())
+    await download(two, h, shared)
+    const statusStarted = Promise.withResolvers(), finishStatus = Promise.withResolvers()
+    await two.route('**/api/gasket/offline/device', async route => {
+      const response = await route.fetch()
+      statusStarted.resolve(response.status())
+      await finishStatus.promise
+      await route.fulfill({ response })
+    }, { times: 1 })
+    await two.reload({ waitUntil: 'domcontentloaded' })
+    try {
+      const oldResponse = two.waitForResponse(res => res.url().endsWith('/api/gasket/offline/device'))
+      assert.equal(await statusStarted.promise, 200)
+      const next = await b.newPage()
+      await switchAccount(next, h, peerEmail)
+      await enroll(next, h, 'Reassigned shared tablet')
+      await download(next, h, lost)
+      finishStatus.resolve()
+      await oldResponse
+      await two.getByText(/Offline work locked/).waitFor()
+      assert.equal(await savedDownloads(next), 1, 'the old tab must leave the newer enrollment’s download intact')
+      assert.equal(await next.getByRole('heading', { name: /Lost tablet inspection/ }).isVisible(), true)
+    } finally {
+      finishStatus.resolve()
+    }
+    console.log('FIELD-010 browser enrollment, shared sign-out, reconnect lock, queued-upload refusal, active-device retry, visible expiry and account switching passed')
   } finally {
     await browser?.close()
     await h.close()

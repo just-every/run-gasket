@@ -30,14 +30,20 @@
     return true;
   }
 
+  function remove(record) {
+    const name = key(record.pack.workOrder);
+    if (localStorage.getItem(name) === JSON.stringify(record)) localStorage.removeItem(name);
+  }
+
   async function request(action, body) {
     const response = await fetch(`/api/gasket/offline/${action}`, {
       cache: 'no-store', signal: AbortSignal.timeout(7000),
       ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}),
     });
-    const result = await response.json();
-    if (!response.ok) throw Object.assign(new Error(result.error), { status: response.status, code: result.error });
-    return result;
+    if (response.redirected) throw Object.assign(new Error('Sign-in required'), { status: 401 });
+    if (response.ok) return response.json();
+    const result = await response.json().catch(() => null);
+    throw Object.assign(new Error(result?.error), { status: response.status, code: result?.error });
   }
 
   async function cacheShell() {
@@ -105,6 +111,7 @@
   if (!library) return;
 
   const status = library.querySelector('[data-offline-status]'), content = library.querySelector('[data-offline-content]');
+  const libraryDevice = binding();
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -134,12 +141,17 @@
   }
 
   function lock() {
-    for (const name of Object.keys(localStorage)) if (name.startsWith(prefix)) localStorage.removeItem(name);
     locked = true;
     rendered = '';
     content.replaceChildren();
     content.hidden = true;
     status.textContent = lockText;
+    if (!libraryDevice) return;
+    for (const name of Object.keys(localStorage).filter(name => name.startsWith(prefix))) {
+      let record;
+      try { record = JSON.parse(localStorage.getItem(name)); } catch { continue; }
+      if (record?.pack?.device === libraryDevice) remove(record);
+    }
   }
 
   function show(records, message) {
@@ -247,7 +259,7 @@
     if (pending && !issue) actions.append(button('Sync queued edits', () => { editing = false; void refresh(); }));
     actions.append(link, button('Remove download', () => {
       if (pending && !confirm('Remove this download and discard its queued edits?')) return;
-      if (localStorage.getItem(key(pack.workOrder)) === JSON.stringify(record)) localStorage.removeItem(key(pack.workOrder));
+      remove(record);
       void refresh();
     }));
     form.append(actions);
@@ -263,37 +275,38 @@
 
   async function refresh(message = '', checkConnection = true) {
     if (locked) return;
+    if (binding() !== libraryDevice) { lock(); return; }
     if (running) { checkAgain ||= checkConnection; return; }
     running = true;
     try {
-      const device = binding(), records = read();
-      if (!device && rendered && rendered !== '[]') { lock(); return; }
+      const records = read();
       if (!records.length) { show(records, message); return; }
       if (checkConnection) {
         online = false;
         if (navigator.onLine) {
-          content.hidden = true;
           try {
             const current = await request('device');
-            if (current.id !== device || binding() !== device) { lock(); return; }
+            if (current.id !== libraryDevice || binding() !== libraryDevice) { lock(); return; }
             online = true;
           } catch (error) {
-            if (error.status >= 400 && error.status < 500 && error.status !== 429) { lock(); return; }
+            if ([401, 403, 404].includes(error.status)) { lock(); return; }
           }
         }
       }
-      if (locked || binding() !== device) { lock(); return; }
+      if (locked) return;
+      if (binding() !== libraryDevice) { lock(); return; }
       show(read(), message);
       if (!checkConnection || !online || editing) return;
       for (const record of read().filter(record => record.pending && !record.issue)) {
-        if (locked || binding() !== device) { lock(); return; }
+        if (locked) return;
+        if (binding() !== libraryDevice) { lock(); return; }
         try {
           await request('sync', { download: record.pack.id, ...record.pending });
           if (!locked) save({ pack: record.pack, accepted: record.pending }, record);
         } catch (error) {
           if (error.status === 401 || error.code === 'offline_device_unavailable' || error.code === 'access_ended' || error.code === 'site_not_found') { lock(); return; }
           if (error.code === 'offline_download_expired') {
-            localStorage.removeItem(key(record.pack.workOrder));
+            remove(record);
             expiredNotice = true;
           } else if (error.status >= 400 && error.status < 500 && error.status !== 429) {
             save({ ...record, issue: issues[error.code] || 'Sync was refused. These edits are still saved here.' }, record);
@@ -302,7 +315,9 @@
           }
         }
       }
-      if (!locked && !editing) show(read(), message);
+      if (locked) return;
+      if (binding() !== libraryDevice) { lock(); return; }
+      if (!editing) show(read(), message);
     } catch {
       content.hidden = true;
       status.textContent = 'This browser could not access its offline storage.';
@@ -313,9 +328,10 @@
   }
 
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('gasket-offline-work') : null;
-  if (channel) channel.onmessage = event => { if (event.data === 'signout') lock(); };
+  if (channel) channel.onmessage = event => { if (event.data === 'signout') void refresh('', false); };
   addEventListener('online', () => { content.hidden = true; void refresh(); });
   addEventListener('offline', () => { online = false; void refresh('', false); });
+  addEventListener('pagehide', () => { content.hidden = true; });
   addEventListener('pageshow', () => void refresh());
   addEventListener('storage', event => { if (event.key === null || event.key.startsWith(prefix)) void refresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });

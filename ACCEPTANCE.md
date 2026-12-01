@@ -1094,7 +1094,7 @@ Core · target · **done** · From FIELD-008, FIELD-003
 1. Sign out a shared device and try to read another person’s cached maintenance work.
 2. Revoke a lost device, try its queued upload and inspect refusal, cache isolation and intact server history.
 
-**Evidence.** `migrations/core/0115_offline_devices.sql`, `migrations/core/0116_offline_downloads.sql` and `tests/gasket/offline-work.mjs` — Settings lists enrolled browsers and explains offline expiry. Two isolated browser contexts prove that native sign-out clears downloaded work and queued edits, a lost browser’s reconnect clears local work and refuses its queued upload, and the other browser still syncs. Browser downloads expire within 24 hours and revocation leaves accepted maintenance records intact.
+**Evidence.** `migrations/core/0115_offline_devices.sql`, `migrations/core/0116_offline_downloads.sql` and `tests/gasket/offline-work.mjs` — Settings lists enrolled browsers and explains offline expiry. Two isolated browser contexts prove that native sign-out clears downloaded work and queued edits, a lost browser’s reconnect clears local work and refuses its queued upload, and the other browser still syncs. Downloads have a visible expiry of at most 24 hours. A tab from an earlier sign-in locks without erasing a new enrollment’s downloads. Revocation leaves accepted maintenance records intact. `tests/gasket/recovery.mjs` checks that restored archives retain accepted work while browser enrollments and download leases are excluded.
 **Gap.** None.
 
 #### FIELD-009 — Technician-created and after-the-fact work

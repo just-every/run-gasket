@@ -43,23 +43,27 @@ export async function enrollOfflineDevice(env: Bindings, actor: Actor, request: 
   const input = await Input.from(request)
   input.only(['name'])
   const name = input.text('name', { max: 80 })
-  const existing = await one<{ id: string; proof_hash: string; revoked_at: number | null }>(env,
-    'SELECT id,proof_hash,revoked_at FROM gk_offline_devices WHERE session_id=? AND member_id=?', actor.sessionId, actor.id)
+  const existing = await one<{ id: string }>(env,
+    'SELECT id FROM gk_offline_devices WHERE session_id=? AND member_id=?', actor.sessionId, actor.id)
   const headers = new Headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
-  if (existing) {
-    insist(existing.revoked_at === null && existing.proof_hash === await sha256Hex(deviceProof(request)), 'offline_device_unavailable', 403)
-    headers.append('Set-Cookie', deviceBindingCookie(new URL(request.url), existing.id))
-    return Response.json({ id: existing.id }, { headers })
+  const id = existing?.id ?? newId()
+  const proof = existing ? deviceProof(request) : `${newId()}${newId()}`
+  const digest = await sha256Hex(proof)
+  if (!existing) {
+    const session = humanSessionSql(actor)
+    await commit(env, [guard(env, 'access_ended', session.sql, ...session.params),
+      guard(env, 'offline_device_already_enrolled', 'NOT EXISTS(SELECT 1 FROM gk_offline_devices WHERE session_id=?)', actor.sessionId),
+      stmt(env, 'INSERT INTO gk_offline_devices (id,member_id,session_id,name,proof_hash,enrolled_at) VALUES (?,?,?,?,?,?)',
+        id, actor.id, actor.sessionId, name, digest, Date.now())],
+    { actor: actor.id, action: 'device.enroll', subject: actor.id, detail: { device: id } })
   }
-  const id = newId(), proof = `${newId()}${newId()}`, session = humanSessionSql(actor)
-  await commit(env, [guard(env, 'access_ended', session.sql, ...session.params),
-    guard(env, 'offline_device_already_enrolled', 'NOT EXISTS(SELECT 1 FROM gk_offline_devices WHERE session_id=?)', actor.sessionId),
-    stmt(env, 'INSERT INTO gk_offline_devices (id,member_id,session_id,name,proof_hash,enrolled_at) VALUES (?,?,?,?,?,?)',
-      id, actor.id, actor.sessionId, name, await sha256Hex(proof), Date.now())],
-  { actor: actor.id, action: 'device.enroll', subject: actor.id, detail: { device: id } })
+  const device = await currentDevice(env, actor, digest)
+  insist(device, 'offline_device_unavailable', 403)
+  const maxAge = Math.ceil((device.session_expires_at - Date.now()) / 1000)
+  insist(maxAge > 0, 'offline_device_unavailable', 403)
   const url = new URL(request.url)
-  headers.append('Set-Cookie', deviceCookie(url, proof))
-  headers.append('Set-Cookie', deviceBindingCookie(url, id))
+  headers.append('Set-Cookie', deviceCookie(url, proof, maxAge))
+  headers.append('Set-Cookie', deviceBindingCookie(url, id, maxAge))
   return Response.json({ id }, { headers })
 }
 
@@ -80,15 +84,17 @@ function liveDevice(actor: Actor, proof: string) {
   }
 }
 
+function currentDevice(env: Bindings, actor: Actor, digest: string) {
+  const live = liveDevice(actor, digest)
+  return one<Device>(env, `SELECT d.id,s.expires_at AS session_expires_at ${live.sql}`, ...live.params)
+}
+
 async function offlineAuthority(env: Bindings, actor: Actor, request: Request) {
   insist(canUseDevices(actor), 'forbidden', 403)
   const proof = deviceProof(request)
   insist(/^[a-f0-9-]{72}$/.test(proof), 'offline_device_unavailable', 403)
   const digest = await sha256Hex(proof)
-  const lookup = () => {
-    const live = liveDevice(actor, digest)
-    return one<Device>(env, `SELECT d.id,s.expires_at AS session_expires_at ${live.sql}`, ...live.params)
-  }
+  const lookup = () => currentDevice(env, actor, digest)
   const device = await lookup()
   insist(device, 'offline_device_unavailable', 403)
   return { device, lookup, fence: () => {
