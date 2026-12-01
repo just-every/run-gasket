@@ -19,5 +19,15 @@ function reportDatabase(db) {
   }; originals.set(wrapped,statement);return wrapped }
   return { prepare: query => wrap(db.prepare(query), query), batch: statements => db.batch(statements.map(s=>originals.get(s)??s)), exec: query => db.exec(query) }
 }
-export default { ...worker, scheduled(controller, env, ctx) { return worker.scheduled(controller, { ...env, DB: reportDatabase(env.DB) }, ctx) } }
+export default { ...worker,
+  fetch(request, env, ctx) {
+    const url = new URL(request.url)
+    if (url.pathname === '/cdn-cgi/gasket-test-clock') {
+      globalThis.__gasketInstant = Number(url.searchParams.get('instant'))
+      return new Response(null, { status: 204 })
+    }
+    return worker.fetch(request, env, ctx)
+  },
+  scheduled(controller, env, ctx) { return worker.scheduled(controller, { ...env, DB: reportDatabase(env.DB) }, ctx) },
+}
 `

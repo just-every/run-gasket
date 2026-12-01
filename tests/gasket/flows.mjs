@@ -5,6 +5,7 @@ import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
 import { siteAccessJourney } from './site-access.mjs'
 import { reportSchedulesJourney } from './report-schedules.mjs'
+import { monthlyMaintenanceJourney } from './monthly-maintenance.mjs'
 import { genericMigrationJourney } from './generic-migration.mjs'
 import { apiJourney } from './api.mjs'
 import { safetyJourney } from './safety.mjs'
@@ -57,6 +58,7 @@ const requiredMigrationJourney=()=>genericMigrationJourney({requiredRows:2_000})
 const independent = new Map([
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
+  [monthlyMaintenanceJourney, 'reports'],
   [privateFileLinksJourney, 'automation'],
   [requiredMigrationJourney,'inventory-1'],
   [safetyJourney,'inventory-3'],
@@ -2583,6 +2585,7 @@ try {
   await check('REPORT-009 definitions and data quality', async () => { await metricsJourney(h, cookie, ids) })
 
   await check('Weekly report delivery and recipient authorization', reportSchedulesJourney)
+  await check('REPORT-006 monthly maintenance pack', monthlyMaintenanceJourney)
   await check('2,000-row spreadsheet migration and source reconciliation', requiredMigrationJourney)
   await check('REPORT-010 work PDF and bulk ZIP', workPdfJourney)
   let laborContext

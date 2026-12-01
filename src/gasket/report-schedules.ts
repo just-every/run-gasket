@@ -1,10 +1,10 @@
 import type { Bindings } from '../auth.server'
 import { can, capabilitySql, type Actor } from './actor'
 import { all, commit, GasketError, guard, insist, newId, now, one, stmt, type Row } from './core'
-import { addDays, isDate, localNow, today, zonedInstant } from './dates'
+import { addDays, addMonths, isDate, localNow, today, zonedInstant } from './dates'
 import type { Input } from './input'
 import { localDevelopment, mailOffResult, operatorMail } from '../mail.server.mjs'
-import { REPORTS, reportPack, packCsv, packPdf, type ReportKind } from './report-packs'
+import { MONTHLY_MAINTENANCE, REPORTS, previousMonth, reportPack, packCsv, packPdf, type ReportKind } from './report-packs'
 
 async function author(env:Bindings,actor:Actor,row?:Row|null){
   insist(!actor.service&&can(actor,'board.read')&&can(actor,'history.export')&&(actor.role==='owner'||row?.editor_id===actor.id),'forbidden',403)
@@ -24,15 +24,20 @@ export async function saveReportSchedule(env:Bindings,actor:Actor,input:Input){
   if(editor)insist(await member(env,editor,actor.zone),'editor_forbidden',403)
   const paused=delegated||input.flag('paused')
   const revision=input.integer('revision',{min:0})!,name=input.text('name',{max:100}),report=input.text('report',{max:30}) as ReportKind
-  const weekday=input.integer('weekday',{min:0,max:6})!,clock=input.text('clock',{max:5}),firstDay=input.text('firstDay',{max:10})
+  const clock=input.text('clock',{max:5}),firstDay=input.text('firstDay',{max:10})
   insist(Object.hasOwn(REPORTS,report),'invalid_report');insist(/^([01]\d|2[0-3]):[0-5]\d$/.test(clock),'invalid_clock')
-  insist(isDate(firstDay)&&firstDay>=reportActor.today&&new Date(firstDay+'T12:00:00Z').getUTCDay()===weekday,'invalid_firstDay')
+  insist(isDate(firstDay)&&firstDay>=reportActor.today,'invalid_firstDay')
+  const firstWeekday=new Date(firstDay+'T12:00:00Z').getUTCDay()
+  const monthly=report===MONTHLY_MAINTENANCE
+  const weekday=monthly?firstWeekday:input.integer('weekday',{min:0,max:6})!
+  insist(monthly?Number(firstDay.slice(8))<=28:weekday===firstWeekday,'invalid_firstDay')
   const recipients=[...new Set(input.list('recipients'))];insist(recipients.length>0&&recipients.length<=20,'invalid_recipients')
   for(const recipient of recipients)insist(await member(env,recipient,actor.zone),'recipient_forbidden',403)
   const filters:Record<string,string>={};const team=input.text('team',{optional:true,max:100}),asset=input.text('asset',{optional:true,max:100})
-  insist(!(team&&report!=='performance')&&!(asset&&['performance','valuation'].includes(report)),'invalid_report_filter')
+  insist(!(team&&report!=='performance')&&!(asset&&(monthly||report==='performance'||report==='valuation')),'invalid_report_filter')
   if(team)filters.team=team;if(asset)filters.asset=asset
-  await reportPack(env,reportActor,report,filters,firstDay)
+  // The monthly pack has no saved record filters to validate. Its first reporting month may still be in the future.
+  if(!monthly)await reportPack(env,reportActor,report,filters,firstDay)
   insist(old || revision===0,'stale',409)
   const admission=capabilitySql(actor.sessionId,delegated?'history.export':'site.manage')
   const values=[name,report,JSON.stringify(filters),JSON.stringify(recipients),weekday,clock,zone,firstDay,paused?1:0]
@@ -56,7 +61,9 @@ export async function previewReportPack(env:Bindings,actor:Actor,id:string){
 async function result(env:Bindings,id:string,state:string,error:string|null,extra:{provider?:string|null;providerMessageId?:string|null;fingerprint?:string;scope?:unknown}={}){
   await commit(env,[stmt(env,'UPDATE gk_report_deliveries SET state=?,error=?,finished_at=?,provider=?,provider_message_id=?,fingerprint=?,scope_json=? WHERE id=?',state,error,now(),extra.provider??null,extra.providerMessageId??null,extra.fingerprint??null,JSON.stringify(extra.scope??null),id)],{actor:'scheduler',action:'report.result',subject:id,detail:{state,error,...extra}})
 }
-async function deliver(env:Bindings,row:Row,occasion:string,recipient:string){
+async function deliver(env:Bindings,row:Row,recipient:string){
+  // Key monthly claims by the reporting month, even if an owner changes the delivery day.
+  const occasion=row.report===MONTHLY_MAINTENANCE?previousMonth(row.next_day).from.slice(0,7):row.next_day
   const id=newId()
   try{await commit(env,[guard(env,'stale','EXISTS(SELECT 1 FROM gk_report_schedules WHERE id=? AND revision=? AND paused=0) AND NOT EXISTS(SELECT 1 FROM gk_report_deliveries WHERE schedule_id=? AND occasion=? AND recipient_id=?)',row.id,row.revision,row.id,occasion,recipient),stmt(env,"INSERT INTO gk_report_deliveries(id,schedule_id,revision,occasion,recipient_id,state,claimed_at) VALUES (?,?,?,?,?,'unconfirmed',?)",id,row.id,row.revision,occasion,recipient,now())],{actor:'scheduler',action:'report.claim',subject:id,detail:{schedule:row.id,revision:row.revision,occasion,recipient}})}catch(e){if(e instanceof GasketError&&e.code==='stale')return;throw e}
   try{
@@ -66,7 +73,7 @@ async function deliver(env:Bindings,row:Row,occasion:string,recipient:string){
       await result(env, id, mailOffResult.status, mailOffResult.code, { provider: mailOffResult.provider })
       return
     }
-    const pack=await reportPack(env,actor,row.report,JSON.parse(row.filters_json),occasion),csv=new TextEncoder().encode(packCsv(pack)),pdf=await packPdf(pack)
+    const pack=await reportPack(env,actor,row.report,JSON.parse(row.filters_json),row.next_day),csv=new TextEncoder().encode(packCsv(pack)),pdf=await packPdf(pack)
     insist(csv.length+pdf.length<=5_000_000,'report_pack_too_large',422)
     // Rendering can yield: recheck both principals and the saved revision immediately before submission.
     const current=await one(env,'SELECT * FROM gk_report_schedules WHERE id=?',row.id),senderNow=await member(env,row.owner_id,row.zone),recipientNow=await member(env,recipient,row.zone)
@@ -93,8 +100,9 @@ export async function runReportSchedules(env:Bindings){
   const rows=await all(env,'SELECT * FROM gk_report_schedules WHERE paused=0 ORDER BY id')
   for(const row of rows){
     const day=today(row.zone,now());if(row.next_day>day||deliveryInstant(row.zone,`${row.next_day}T${row.clock}`)>now())continue
-    // Recover one oldest outstanding weekly occurrence per tick. Claims survive process restarts.
-    for(const recipient of JSON.parse(row.recipients_json))await deliver(env,row,row.next_day,recipient)
-    await env.DB.batch([stmt(env,'UPDATE gk_report_schedules SET next_day=? WHERE id=? AND revision=? AND next_day=?',addDays(row.next_day,7),row.id,row.revision,row.next_day)])
+    // Recover one oldest outstanding occurrence per tick. Claims survive process restarts.
+    for(const recipient of JSON.parse(row.recipients_json))await deliver(env,row,recipient)
+    const next=row.report===MONTHLY_MAINTENANCE?addMonths(row.next_day,1):addDays(row.next_day,7)
+    await env.DB.batch([stmt(env,'UPDATE gk_report_schedules SET next_day=? WHERE id=? AND revision=? AND next_day=?',next,row.id,row.revision,row.next_day)])
   }
 }

@@ -631,7 +631,9 @@ Conservative policy approved with ct riders on 26 October 2026: only owners expl
 
 ### Scheduled report packs
 
-Active human owners use `POST /api/gasket/report.schedule` with a name, report (`performance`, `reliability`, `availability` or `bad-actors`), revision (zero for a new schedule), Sunday-zero weekday, `HH:MM` clock, firstDay, recipient member ids, optional team or asset filter, optional paused flag and explicit consent. Existing schedules also supply their schedule id and current revision. Team filters apply to Performance; asset filters apply to the other packs.
+Active human owners use `POST /api/gasket/report.schedule` with a name, report, revision (zero for a new schedule), `HH:MM` clock, firstDay, recipient member ids, optional paused flag and explicit consent. Existing schedules also supply their schedule id and current revision. The weekly reports (`performance`, `reliability`, `availability`, `bad-actors`, `history` and `valuation`) take a Sunday-zero weekday. Performance accepts a team filter. Reliability, Availability and Downtime Pareto accept an asset filter, and History requires one.
+
+Choose `monthly-maintenance` and a firstDay from the 1st through the 28th of a month for a site-wide pack on the same day and site time each month. This pack uses no weekday, team or asset filter. One message per recipient contains a PDF and CSV covering the previous site-local calendar month. Delivery results identify the reporting month as `YYYY-MM`, which also serves as the occurrence key for retries and changes to the delivery day.
 
 `GET /api/gasket/report-schedules` lists saved schedules and durable delivery results for owners. The Settings screen is `/app/settings/reports`. Owner previews are `/app/report-packs/:id.pdf` and `/app/report-packs/:id.csv`; they never send mail. Each weekly pack covers the seven completed site dates before the occurrence. Saved zones follow daylight saving, use the later repeated time and the first valid minute after a missing time. The installation scheduler catches up one oldest occurrence per tick.
 

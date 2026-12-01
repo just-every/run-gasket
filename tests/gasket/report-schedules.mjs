@@ -4,29 +4,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { file, harness } from './harness.mjs'
 import { installation } from './installation.mjs'
 import { scheduleRiders } from './report-schedule-riders.mjs'
-import { assertPack } from './report-pack-assertions.mjs'
+import { assertPack, dataset, readCsv } from './report-pack-assertions.mjs'
 import { interruptClaim } from './report-interruption.mjs'
 import { reportScheduleScreens } from './report-schedule-browser.mjs'
-
-function readCsv(text){
-  const rows=[];let row=[],value='',quoted=false
-  for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){value+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){row.push(value);value=''}else if(c==='\n'&&!quoted){row.push(value.replace(/\r$/,''));rows.push(row);row=[];value=''}else value+=c}
-  return rows
-}
-function dataset(text){
-  const root={}
-  for(const [path,type,raw]of readCsv(text).slice(1)){
-    const keys=[...path.matchAll(/\[("(?:\\.|[^"\\])*")\]/g)].map(m=>JSON.parse(m[1]))
-    const value=raw.startsWith("'")&&/^[=+\-@\t]/.test(raw.slice(1))?raw.slice(1):raw
-    let current=root
-    for(let n=0;n<keys.length;n++){
-      const key=keys[n]
-      if(n===keys.length-1)current[key]=type==='null'?null:type==='number'?Number(value):type==='boolean'?value==='true':type==='array'?[]:type==='object'?{}:value
-      else current=current[key]??=(/^\d+$/.test(keys[n+1])?[]:{})
-    }
-  }
-  return root
-}
 
 // A single weekly delivery journey through real scheduled events and the provider edge.
 export async function reportSchedulesJourney(){

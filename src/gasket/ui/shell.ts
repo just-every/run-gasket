@@ -35,7 +35,7 @@ export const NAV: Destination[] = [
 export const SETTINGS: Destination[] = [
   { href:'/app/settings/language', label:'Display language', detail:'Your intake language and the organization default.', icon:ICON.site, show:actor=>actor.role!=='agent' },
   { href:'/app/settings/erasure', label:'Record erasure', detail:'Dependency preview and owner-confirmed erasure.', icon:ICON.site, show:actor=>actor.role==='owner' },
-  { href:'/app/settings/reports', label:'Scheduled reports', detail:'Weekly report packs and delivery results.', icon:ICON.clock, show:actor=>can(actor,'history.export') },
+  { href:'/app/settings/reports', label:'Scheduled reports', detail:'Weekly and monthly report packs and delivery results.', icon:ICON.clock, show:actor=>can(actor,'history.export') },
   { href:'/app/planning', label:'Work calendar', detail:'Capacity, planned slots and conflicts.', icon:ICON.clock, show:actor=>can(actor,'work.assign') },
   { href:'/app/settings/resources', label:'Resource settings', detail:'Availability, qualifications and calibrated tools.', icon:ICON.people, show:actor=>can(actor,'work.assign') },
   { href: '/app/settings/rules', label: 'Automation rules', detail: 'Versioned site rules, previews and execution results.', icon: ICON.clock, show: actor => can(actor,'register.manage') },
