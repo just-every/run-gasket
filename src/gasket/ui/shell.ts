@@ -74,7 +74,10 @@ const headers = {
 const accent = /^#[0-9a-f]{6}$/i.test(branding.primaryColor) ? branding.primaryColor : '#1a40e2'
 const accentText = ink(accent)
 const accentShade = accentText === '#ffffff' ? 'black' : 'white'
-const brandStyle = `:root{--gk-accent:${accent};--rer-accent-text:${accentText};--gk-accent-strong:color-mix(in srgb,${accent} 80%,${accentShade});--gk-accent-soft:color-mix(in srgb,${accent} 8%,white)${accentText === '#ffffff' ? `;--rer-link:${accent};--rer-focus:${accent}` : ''}}`
+// A light setup colour can fill a control with dark text. Text and focus
+// indicators on pale surfaces use a darker colour.
+const accentInk = accentText === '#ffffff' ? `color-mix(in srgb,${accent} 85%,black)` : '#1a40e2'
+const brandStyle = `:root{--gk-accent:${accent};--rer-accent-text:${accentText};--gk-accent-ink:${accentInk};--rer-link:${accentInk};--rer-focus:${accentInk};--gk-accent-strong:color-mix(in srgb,${accent} 80%,${accentShade});--gk-accent-soft:color-mix(in srgb,${accent} 8%,white)}`
 let brandStyleHash: Promise<string> | undefined
 
 const current = (path: string) => path === '/app' || path.startsWith('/app/work') ? '/app'

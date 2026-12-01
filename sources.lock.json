@@ -924,7 +924,7 @@
       "executable": false
     },
     "public/gasket.css": {
-      "sha256": "4bdcc6ec28f490666160fe88cd743c735cf0ec730ff3242c79154539193d0100",
+      "sha256": "443e380f5571c4cf5fb73a729b48d642af0c80fbedfa5a837b6473307938d38e",
       "executable": false
     },
     "public/label-scan.js": {
@@ -2388,7 +2388,7 @@
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
-      "sha256": "495f7d39f45b1701d7c5d7f21910cc4025aa24839544821e053656fd05a4fdbf",
+      "sha256": "a66bd6c00d5facab6787e15b871d8cd46f2fc5ba45a95ba63d4c1a47a92cc6d2",
       "executable": false
     },
     "src/gasket/ui/spend-policy.ts": {
