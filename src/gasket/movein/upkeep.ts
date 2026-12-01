@@ -1,6 +1,6 @@
-// Normalize UpKeep export columns while the journal retains the unmodified source row.
+// Normalize UpKeep exports while retaining the original values for reconciliation.
 import { insist, type Row } from '../core'
-import { columns } from './csv'
+import { columnKey } from './csv'
 import type { SheetKind } from './generic-mapping'
 
 const SOURCE_IDS = {
@@ -12,16 +12,32 @@ const SOURCE_IDS = {
 export type UpkeepKind = keyof typeof SOURCE_IDS
 export const isUpkeepKind = (kind: SheetKind): kind is UpkeepKind => Object.hasOwn(SOURCE_IDS, kind)
 
+type Get = (...names: string[]) => string
+
 export function upkeepColumns(kind: UpkeepKind, header: string[]) {
-  const read = columns(header)
-  insist(SOURCE_IDS[kind].some(id => read.has(id)), `UpKeep ${kind}: include the ${SOURCE_IDS[kind][0]} column`)
+  const names = new Map(header.map(name => [columnKey(name), name]))
+  insist(names.size === header.length && !names.has(''), 'UpKeep export has ambiguous or empty column names')
+  insist(SOURCE_IDS[kind].some(id => names.has(columnKey(id))), `UpKeep ${kind}: include the ${SOURCE_IDS[kind][0]} column`)
   return (cells: Record<string, string>) => {
-    const values = header.map(name => cells[name])
-    return (...names: string[]) => names.map(name => read.get(values, name)).find(Boolean) ?? ''
+    const used = new Set<string>()
+    const read = (mark: boolean, aliases: string[]) => {
+      for (const alias of aliases) {
+        const name = names.get(columnKey(alias))
+        const value = name === undefined ? '' : cells[name].trim()
+        if (!value) continue
+        if (mark) used.add(name!)
+        return value
+      }
+      return ''
+    }
+    return {
+      get: (...aliases: string[]) => read(false, aliases),
+      use: (...aliases: string[]) => read(true, aliases),
+      originalOnly: () => header.filter(name => cells[name].trim() && !used.has(name)),
+    }
   }
 }
 
-type Get = (...names: string[]) => string
 export const upkeepSourceId = (kind: UpkeepKind, get: Get) => get(...SOURCE_IDS[kind])
 
 function splitDate(date: string, time = '') {
@@ -33,85 +49,90 @@ function splitDate(date: string, time = '') {
 
 const cost = (value: string) => value.replace(/^USD\s*/i, '').replace(/\s+USD$/i, '')
 const weekdays = ['mo', 'tu', 'we', 'th', 'fr', 'sa', 'su']
+const statusOf = (value: string) => value.toLowerCase().replaceAll('_', ' ').split(/\s+-\s+/, 1)[0]
+const statusColumns = ['Work Order Status', 'Status']
 
-export function upkeepRow(kind: UpkeepKind, get: Get): Record<string, string> {
-  const sourceId = upkeepSourceId(kind, get)
+export function upkeepRow(kind: UpkeepKind, get: Get, use: Get): Record<string, string> {
+  const sourceId = upkeepSourceId(kind, use)
   if (kind === 'assets') return {
     'Source ID': sourceId,
-    Tag: get('Barcode', 'QR Code', 'Asset Tag') || `UK-${sourceId}`,
-    Name: get('Name', 'Asset Name'),
-    Location: get('Location Name', 'Location'),
-    Category: get('Category', 'Asset Category'),
-    Serial: get('Serial Number'),
-    Notes: [get('Description'), get('Additional Information')].filter(Boolean).join('\n'),
+    Tag: use('Barcode', 'QR Code', 'Asset Tag') || `UK-${sourceId}`,
+    Name: use('Name', 'Asset Name'),
+    Location: use('Location Name', 'Location'),
+    Category: use('Category', 'Asset Category'),
+    Serial: use('Serial Number'),
+    Notes: [use('Description'), use('Additional Information')].filter(Boolean).join('\n'),
   }
 
-  const asset = get('Asset ID', 'Asset Name', 'Asset')
-  const location = get('Location Name', 'Location')
+  const asset = use('Asset ID', 'Asset Name', 'Asset')
+  const status = statusOf(get(...statusColumns))
+  const history = /^(complete[d]?|closed|done)$/.test(status)
+  const location = !asset && !history ? use('Location Name', 'Location') : ''
   const links = {
     'Source ID': sourceId,
     'Asset ID': asset,
-    Location: asset ? '' : location,
-    Assignee: get('Primary Assignee ID', 'Assigned To Email', 'Primary Assignee Email', 'Assigned To', 'Primary Assignee'),
-    Team: get('Team ID', 'Team Assigned Name', 'Team Name', 'Team'),
+    Location: location,
+    Assignee: use('Primary Assignee ID', 'Assigned To Email', 'Primary Assignee Email', 'Assigned To', 'Primary Assignee'),
+    Team: use('Team ID', 'Team Assigned Name', 'Team Name', 'Team'),
   }
   if (kind === 'pms') {
-    const unit = get('This Reoccurs Every (Days/Weeks/Months/Years)', 'Frequency Unit', 'Recurrence Unit').toLowerCase().replace(/\(s\)$|s$/g, '')
-    const interval = get('This Reoccurs Every (Number)', 'Frequency Interval', 'Recurrence Interval')
-    const days = get('Every Days') || (/^\d+$/.test(interval) && ['day', 'week'].includes(unit) ? String(Number(interval) * (unit === 'week' ? 7 : 1)) : '')
+    const unit = use('This Reoccurs Every (Days/Weeks/Months/Years)', 'Frequency Unit', 'Recurrence Unit').toLowerCase().replace(/\(s\)$|s$/g, '')
+    const interval = use('This Reoccurs Every (Number)', 'Frequency Interval', 'Recurrence Interval')
+    const days = use('Every Days') || (/^\d+$/.test(interval) && ['day', 'week'].includes(unit) ? String(Number(interval) * (unit === 'week' ? 7 : 1)) : '')
     return {
       ...links,
-      Title: get('Work Order Name', 'PM Name', 'Title', 'Name'),
-      Checklist: get('Checklist ID (separated by comma)', 'Checklist ID', 'Checklist Name', 'Checklist'),
+      Title: use('Work Order Name', 'PM Name', 'Title', 'Name'),
+      Checklist: use('Checklist ID (separated by comma)', 'Checklist ID', 'Checklist Name', 'Checklist'),
       'Every days': days,
-      'First due': splitDate(get('Next Due Date', 'Next Scheduled Date', 'Starts on Date', 'Start Date')),
-      Cadence: /^yes$/i.test(get('Is Next Occurrence Based on Completion')) ? 'completion' : 'fixed',
-      Weekdays: get('On Day(s) of Week').split(/[\s,;]+/).filter(Boolean).map(day => String(weekdays.indexOf(day.toLowerCase()) + 1)).join(','),
+      'First due': splitDate(use('Next Due Date', 'Next Scheduled Date', 'Starts on Date', 'Start Date')),
+      Cadence: /^yes$/i.test(use('Is Next Occurrence Based on Completion')) ? 'completion' : 'fixed',
+      Weekdays: use('On Day(s) of Week').split(/[\s,;]+/).filter(Boolean).map(day => String(weekdays.indexOf(day.toLowerCase()) + 1)).join(','),
       'Observe closures': 'no',
-      'Estimate hours': get('Work Order Estimated Duration', 'Estimate Hours'),
+      'Estimate hours': use('Work Order Estimated Duration', 'Estimate Hours'),
       Active: 'no',
     }
   }
 
-  const status = get('Work Order Status', 'Status')
-  const lower = status.toLowerCase().replaceAll('_', ' ')
-  const created = get('Created On', 'Created At', 'Date Created', 'Created Date')
-  const parts = cost(get('Parts Cost', 'Total Parts Cost', 'Parts Cost USD'))
-  const labor = cost(get('Labor Cost', 'Total Labor Cost', 'Time Cost', 'Total Time Cost', 'Labor Cost USD'))
-  const additional = cost(get('Additional Cost', 'Additional Costs', 'Other Cost', 'Other Cost USD'))
+  // Keep custom suffixes in the original row when only the parent status maps.
+  if (!/\s+-\s+/.test(get(...statusColumns))) use(...statusColumns)
+  const category = (history ? use : get)('Category', 'Work Order Category')
+  const workType = get('Work Type')
+  if (/^(preventive|preventative|reactive|corrective)$/i.test(workType)) use('Work Type')
+  const parts = history ? cost(use('Parts Cost', 'Total Parts Cost', 'Parts Cost USD')) : ''
+  const labor = history ? cost(use('Labor Cost', 'Total Labor Cost', 'Time Cost', 'Total Time Cost', 'Labor Cost USD')) : ''
+  const additional = history ? cost(use('Additional Cost', 'Additional Costs', 'Other Cost', 'Other Cost USD')) : ''
+  const created = history ? '' : use('Created On', 'Created At', 'Date Created', 'Created Date')
   return {
     ...links,
-    Title: get('Work Order Title', 'Title', 'Name'),
-    Description: get('Work Order Description', 'Description'),
-    Status: /^(complete[d]?|closed|done)(?:$|\s+-\s+)/.test(lower) ? 'completed'
-      : /^in progress(?:$|\s+-\s+)/.test(lower) ? 'in_progress'
-      : /^open(?:$|\s+-\s+)/.test(lower) ? 'open' : status,
-    'Work type': /prevent/i.test(get('Work Type', 'Category')) ? 'preventive' : 'corrective',
-    Category: get('Category', 'Work Order Category'),
-    'Created on': created ? splitDate(created) : splitDate(get('Start Date (Date)', 'Start Date'), get('Start Date (Time)')),
-    'Due date': splitDate(get('Due Date (Date)', 'Due Date', 'Due On'), get('Due Date (Time)')),
-    'Completed on': splitDate(get('Completed On (Date)', 'Completed On', 'Date Completed', 'Completed Date', 'Completion Date', 'Completed At'), get('Completed On (Time)')),
-    'Completed by': get('Completed By Email', 'Completed By'),
-    Priority: get('Priority').toLowerCase().replace(/^(medium|-?none-?)$/, 'normal'),
-    'Estimate hours': get('Estimate Hours', 'Estimated Hours'),
+    Title: use('Work Order Title', 'Title', 'Name'),
+    Description: use('Work Order Description', 'Description'),
+    Status: history ? 'completed' : status === 'in progress' ? 'in_progress' : status,
+    'Work type': /prevent/i.test(workType || category) ? 'preventive' : 'corrective',
+    Category: category,
+    'Created on': history ? '' : created ? splitDate(created) : splitDate(use('Start Date (Date)', 'Start Date'), use('Start Date (Time)')),
+    'Due date': history ? '' : splitDate(use('Due Date (Date)', 'Due Date', 'Due On')),
+    'Completed on': history ? splitDate(use('Completed On (Date)', 'Completed On', 'Date Completed', 'Completed Date', 'Completion Date', 'Completed At'), use('Completed On (Time)')) : '',
+    'Completed by': history ? use('Completed By Email', 'Completed By') : '',
+    Priority: history ? '' : use('Priority').toLowerCase().replace(/^(medium|-?none-?)$/, 'normal'),
+    'Estimate hours': history ? '' : use('Estimate Hours', 'Estimated Hours'),
     'Parts cost USD': parts,
     'Labor cost USD': labor,
-    'Other cost USD': additional || (!parts && !labor ? cost(get('Total Cost', 'Work Order Cost')) : ''),
+    'Other cost USD': additional || (history && !parts && !labor ? cost(use('Total Cost', 'Work Order Cost')) : ''),
   }
 }
 
 export function validateUpkeepRow(kind: UpkeepKind, get: Get, cells: Record<string, string>) {
+  const files = get('File ID', 'File IDs', 'Attachment ID', 'Attachment IDs')
+  insist(!files, `Unresolved UpKeep file IDs: ${files}`)
   if (kind === 'assets') {
     const parent = get('Parent Asset ID', 'Parent Asset Name', 'Parent Asset')
     insist(!parent, `Parent asset ${parent} needs hierarchy mapping before import`)
     return
   }
   const location = get('Location ID')
-  insist(!location || cells['Asset ID'] || cells.Location, `Unresolved location ${location}: include its location name`)
+  insist(!location || cells['Asset ID'] || cells.Location, `Unresolved UpKeep location: ${location}`)
   if (kind === 'work') {
-    const files = get('File ID', 'File IDs')
-    insist(!files, `Unresolved UpKeep file IDs: ${files}`)
-    insist(['open', 'in_progress', 'completed'].includes(cells.Status), `Unsupported UpKeep work status: ${cells.Status || '(blank)'}`)
+    insist(['open', 'in_progress', 'completed', 'on hold'].includes(cells.Status), `Unsupported UpKeep work status: ${cells.Status || '(blank)'}`)
     return
   }
   const schedule = get('Schedule Type')
@@ -120,7 +141,6 @@ export function validateUpkeepRow(kind: UpkeepKind, get: Get, cells: Record<stri
   insist(!cells.Weekdays.includes(','), 'PMs that repeat on multiple weekdays need a calendar mapping before import')
   insist(!get('On Day(s) of Month'), 'Day-of-month PM rules need a calendar mapping before import')
   insist(!get('Ends on Date', 'Inactive Periods'), 'PM end dates and inactive periods need a calendar mapping before import')
-  insist(!cells.Checklist.includes(','), 'Choose one Gasket checklist before importing this PM')
 }
 
 export function resolveUpkeepAsset(reference: string, mapped: string | undefined, sourceTarget: string | undefined, assets: Row[]) {
@@ -132,6 +152,6 @@ export function resolveUpkeepAsset(reference: string, mapped: string | undefined
 
 export const UPKEEP_SCOPE = [
   'Upload one export at a time. Import assets first, then work orders or calendar PMs. Calendar PMs use day or week intervals and stay paused for cutover.',
-  'Work goes into All open or asset history. Historical people stay as source text. An open work order needs a due date and a creation or start date.',
+  'Historical people stay as source text. Open work needs a due date and a creation or start date. Gasket stores due days and completion times to the minute. Two-digit years are read as 2000–2099.',
   'Parent links, original attachments, parts, meters, and PM rules outside the listed calendar intervals need separate migration.',
 ]

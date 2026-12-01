@@ -9,12 +9,12 @@ async function custom(db: D1Database, kind: string, id: string) {
     : kind === 'open' ? (await db.prepare('SELECT field_id,value,1 AS revision FROM gk_work_field_values WHERE work_order_id=? ORDER BY field_id').bind(id).all<any>()).results : []
   return { values: Object.fromEntries(rows.map(r=>[r.field_id,type ? JSON.parse(r.value) : r.value])), changed: rows.some(r=>r.revision!==1) }
 }
-export function genericTargets(importer: string, provider: 'spreadsheet' | 'upkeep' = 'spreadsheet'): D1TargetAdapter {
+export function genericTargets(importer: string, provider: 'spreadsheet' | 'upkeep' = 'spreadsheet', upkeep = false): D1TargetAdapter {
   return {
     async read(db,destination,kind,id) {
       const row = await db.prepare('SELECT * FROM gk_spreadsheet_rows WHERE id=? AND kind=? AND provider=?').bind(id,kind,provider).first<any>()
       if (!row) return
-      const actual = await readNative(db,kind,id)
+      const actual = await readNative(db,kind,id,upkeep)
       if (!actual) return
       const fields = await custom(db,kind,id)
       return { destination,targetKind:kind,targetId:id,revision:row.import_revision,value:{ native:actual.native,customValues:fields.values,sourceId:row.source_id,source:JSON.parse(row.source_json),...(actual.changed||fields.changed?{changed:true}:{}) } }
@@ -24,14 +24,14 @@ export function genericTargets(importer: string, provider: 'spreadsheet' | 'upke
       if (!row) return sql(`NOT EXISTS(SELECT 1 FROM gk_spreadsheet_rows WHERE id=?) AND (${absent.sql})`,id,...absent.params??[])
       const v=row.value as any
       if(v.changed) return sql('0')
-      const match=nativeMatch(kind,id,kind==='assets'?{...v.native,customValues:v.customValues}:v.native,row.revision),type=entity(kind)
+      const match=nativeMatch(kind,id,kind==='assets'?{...v.native,customValues:v.customValues}:v.native,row.revision,upkeep),type=entity(kind)
       const table=type?'gk_custom_values':'gk_work_field_values',where=type?'entity_type=? AND entity_id=?':'work_order_id=?',args=type?[type,id]:[id]
       const values=JSON.stringify(Object.fromEntries(Object.entries(v.customValues).map(([key,value])=>[key,type?JSON.stringify(value):value])))
       return sql(`EXISTS(SELECT 1 FROM gk_spreadsheet_rows WHERE id=? AND kind=? AND provider=? AND source_id IS ? AND source_json IS ? AND import_revision IS ?) AND (${match.sql}) AND (SELECT COUNT(*) FROM ${table} WHERE ${where})=? AND NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE NOT EXISTS(SELECT 1 FROM ${table} WHERE ${where} AND field_id=e.key AND value=e.value))`,id,kind,provider,v.sourceId,JSON.stringify(v.source),row.revision,...match.params??[],...args,Object.keys(v.customValues).length,values,...args)
     },
     write(row) {
       const v=row.value as any,id=row.targetId,kind=row.targetKind,type=entity(kind),at=now()
-      const writes=[...nativeWrite(kind,id,v.native,row.revision,provider),sql('INSERT INTO gk_spreadsheet_rows(id,kind,source_id,source_json,import_revision,provider) VALUES(?,?,?,?,?,?)',id,kind,v.sourceId,JSON.stringify(v.source),row.revision,provider)]
+      const writes=[...nativeWrite(kind,id,v.native,row.revision,provider,upkeep),sql('INSERT INTO gk_spreadsheet_rows(id,kind,source_id,source_json,import_revision,provider) VALUES(?,?,?,?,?,?)',id,kind,v.sourceId,JSON.stringify(v.source),row.revision,provider)]
       if(type)writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'custom_field_changed',NOT EXISTS(SELECT 1 FROM gk_custom_fields f WHERE f.entity_type=? AND f.retired=0 AND f.required=1 AND (f.scope!='category' OR f.category=? COLLATE NOCASE) AND NOT EXISTS(SELECT 1 FROM json_each(?) e WHERE e.key=f.id))`,type,v.native.category??null,JSON.stringify(v.customValues)))
       for(const [field,value]of Object.entries(v.customValues)) {
         if(type)writes.push(sql(`INSERT INTO gk_guard(code,ok) SELECT 'custom_field_changed',EXISTS(SELECT 1 FROM gk_custom_fields WHERE id=? AND entity_type=? AND retired=0 AND (scope!='category' OR category=? COLLATE NOCASE))`,field,type,v.native.category??null),sql('INSERT INTO gk_custom_values(entity_type,entity_id,field_id,value,revision,changed_by,changed_at) VALUES(?,?,?,?,1,?,?)',type,id,field,JSON.stringify(value),importer,at),sql('INSERT INTO gk_custom_history(entity_type,entity_id,field_id,value,revision,changed_by,changed_at) VALUES(?,?,?,?,1,?,?)',type,id,field,JSON.stringify(value),importer,at))

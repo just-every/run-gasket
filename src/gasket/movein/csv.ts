@@ -28,12 +28,13 @@ export function readCsv(bytes: Uint8Array, name = 'csv'): Table {
   return { name, rows: rows.filter(cells => cells.some(cell => cell.trim() !== '')) }
 }
 
-/** Reads cells by MaintainX's documented column names, matched case- and spacing-insensitively. */
+export const columnKey = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/** Reads cells by export column names, matched case- and spacing-insensitively. */
 export function columns(header: string[]) {
-  const normal = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
-  const index = new Map(header.map((name, position) => [normal(name), position]))
+  const index = new Map(header.map((name, position) => [columnKey(name), position]))
   return {
-    has: (name: string) => index.has(normal(name)),
-    get: (cells: string[], name: string) => { const position = index.get(normal(name)); return position === undefined ? '' : (cells[position] ?? '').trim() },
+    has: (name: string) => index.has(columnKey(name)),
+    get: (cells: string[], name: string) => { const position = index.get(columnKey(name)); return position === undefined ? '' : (cells[position] ?? '').trim() },
   }
 }

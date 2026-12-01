@@ -32,7 +32,7 @@ function reference(text:string,rows:Row[],keys:string[],explicit:Record<string,s
   insist(matches.length===1,`Unknown or ambiguous ${label}: ${text}`)
   return matches[0]
 }
-export function mapWorkRow(cells:Record<string,string>,context:MappingContext,sourceSystem:'Spreadsheet'|'UpKeep'='Spreadsheet'):{kind:'open'|'history';native:Record<string,Json>;customValues:Record<string,Json>} {
+export function mapWorkRow(cells:Record<string,string>,context:MappingContext,sourceSystem:'Spreadsheet'|'UpKeep'='Spreadsheet',original=cells):{kind:'open'|'history';native:Record<string,Json>;customValues:Record<string,Json>} {
   const header=Object.keys(cells),read=columns(header),values=Object.values(cells),get=(key:string)=>read.get(values,key)
   const {actor,order}=context,history=/^(completed|closed|done)$/i.test(get('Status'))
   insist(history||/^(open|in_progress)$/i.test(get('Status')),'Status must be open, in_progress or completed')
@@ -46,8 +46,9 @@ export function mapWorkRow(cells:Record<string,string>,context:MappingContext,so
   const type=get('Work type').toLowerCase()||'corrective'
   insist(['corrective','preventive',...(history?['other']:[])].includes(type),'Invalid work type')
   const fields:Record<string,Json>={}
+  const originalRead=columns(Object.keys(original)),originalValues=Object.values(original)
   for(const field of context.workFields){
-    const value=get(`Custom: ${field.label}`)||get(field.label)
+    const value=originalRead.get(originalValues,`Custom: ${field.label}`)||originalRead.get(originalValues,field.label)
     insist(!field.required||value,`Required work field: ${field.label}`)
     if(!value)continue
     insist(value.length<=500,`Work field too long: ${field.label}`)
@@ -59,7 +60,7 @@ export function mapWorkRow(cells:Record<string,string>,context:MappingContext,so
     const completed=dateValue(get('Completed on'),order,actor.zone)
     insist(completed&&completed<=localNow(actor.zone),'A valid nonfuture completion is required')
     const costs:Record<string,Json>={}
-    for(const [key,column]of [['partsCents','Parts cost USD'],['laborCents','Labor cost USD'],['otherCents','Other cost USD']]){const amount=cents(get(column));insist(amount!==undefined,`Invalid USD amount: ${column}`);costs[key]=amount}
+    for(const [key,column]of [['partsCents','Parts cost USD'],['laborCents','Labor cost USD'],['otherCents','Other cost USD']]){const amount=cents(get(column));insist(amount===null||(amount!==undefined&&Number.isSafeInteger(amount)),`Invalid USD amount: ${column}`);costs[key]=amount}
     return {kind:'history',customValues:{},native:{asset:asset!.id,sourceRef:get('Source ID'),title,kind:type,description:get('Description')||null,completedOn:completed,completedBy:get('Completed by')||null,assignedTo:get('Assignee')||null,categories:sourceSystem==='UpKeep'?get('Category')||null:null,recurrence:null,failureMode:null,...costs,sourceSystem,details:{customValues:fields,team:get('Team')||null,consumption:get('Historical consumption')||null}}}
   }
   const assignee=reference(get('Assignee'),context.members,['id','email','name'],context.userMapping,'assignee')
@@ -74,7 +75,7 @@ export function mapWorkRow(cells:Record<string,string>,context:MappingContext,so
   return {kind:'open',customValues:fields,native:{asset_id:asset?.id??null,location,title,description:get('Description')||null,kind:type,due_date:due.slice(0,10),assignee_id:assignee?.id??null,team_id:team?.id??null,priority,estimate_minutes:minutes,status:get('Status').toLowerCase(),created_by:actor.id,created_at:zonedInstant(actor.zone,created),version:1}}
 }
 export function mappingObject(value:unknown):Record<string,string>{
-  if(value===undefined)return {}
+  if(value===undefined)return Object.create(null)
   if(typeof value==='string'){try{value=JSON.parse(value)}catch{throw new GasketError('invalid_source_mapping')}}
   insist(value&&typeof value==='object'&&!Array.isArray(value)&&Object.values(value).every(v=>typeof v==='string'),'invalid_source_mapping')
   return Object.assign(Object.create(null),value) as Record<string,string>

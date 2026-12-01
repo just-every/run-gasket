@@ -5,14 +5,14 @@ import * as XLSX from 'xlsx/xlsx.mjs'
 import { file, harness } from './harness.mjs'
 
 const assets = [
-  ['Asset ID', 'Name', 'Location Name', 'Barcode', 'Serial Number'],
-  ['0001700001', 'Chiller 17', 'Cold room', '00017', 'CH-17'],
+  ['Asset ID', 'Name', 'Location Name', 'Barcode', 'Serial Number', 'Manufacturer'],
+  ['0001700001', 'Chiller 17', 'Cold room', '00017', 'CH-17', 'Chiller supplier'],
 ]
 const work = [
-  ['Work Order ID', 'Work Order Title', 'Work Order Status', 'Asset ID', 'Asset Name', 'Location Name', 'Created At', 'Due Date (Date)', 'Completed On (Date)', 'Completed On (Time)', 'Completed By Email', 'Total Parts Cost', 'Total Time Cost', 'Additional Cost'],
+  ['Work Order ID', 'Work Order Title', 'Work Order Status', 'Asset ID', 'Asset Name', 'Location Name', 'Created At', 'Due Date (Date)', 'Completed On (Date)', 'Completed On (Time)', 'Completed By Email', 'Total Parts Cost', 'Total Time Cost', 'Additional Cost', 'Closeout Notes', 'Due Date (Time)'],
   ['0007100001', 'Check the condenser', 'Open', '0001700001', '', 'Cold room', '01/04/27', '01/16/27', '', '', '', '', '', ''],
   ['0007100002', 'Repair the pump', 'In Progress', '', 'Chiller 17', '', '01/04/27', '01/17/27', '', '', '', '', '', ''],
-  ['0007100003', 'Changed the belt', 'Complete', '0001700001', '', '', '', '', '01/05/27', '14:36', 'former@example.test', '$12.34', '56.78', '9.00'],
+  ['0007100003', 'Changed the belt', 'Complete', '0001700001', '', '', '', '', '01/05/27', '14:36', 'former@example.test', '$12.34', '56.78', '9.00', 'Belt tension verified'],
   ['0007100004', 'Check the backup', 'Open', 'unknown-upkeep-asset', '', '', '01/04/27', '01/17/27', '', '', '', '', '', ''],
 ]
 const pms = [
@@ -65,8 +65,17 @@ export async function upkeepMigrationJourney() {
     assert.equal(spreadsheetJob.state, 'completed')
 
     const assetCsv = csv(assets), assetFile = 'upkeep-assets.csv'
-    assert.match(await previewHtml('assets', assetFile, assetCsv), /UpKeep preview[\s\S]*1 accepted · 0 rejected[\s\S]*Chiller 17/)
+    const assetHtml = await previewHtml('assets', assetFile, assetCsv)
+    assert.match(assetHtml, /UpKeep preview[\s\S]*1 accepted · 0 rejected[\s\S]*Chiller 17/)
+    assert.match(assetHtml, /Fields retained in the journal[\s\S]*Manufacturer/)
     const assetPreview = await preview('assets', assetFile, assetCsv)
+    assert.deepEqual(assetPreview.fieldCoverage, [{ field: 'Manufacturer', rows: 1 }])
+    await h.api('spreadsheet.preview', lead, { provider: 'upkeep', entity: 'assets', spreadsheet: file('ambiguous.csv', csv([
+      ['Asset ID', 'Asset-ID', 'Name'], ['one', 'two', 'Chiller'],
+    ])) }, 400)
+    await h.api('spreadsheet.preview', lead, { provider: 'upkeep', entity: 'assets', spreadsheet: file('extra-cell.csv', csv([
+      ['Asset ID', 'Name'], ['one', 'Chiller', 'overflow'],
+    ])) }, 400)
     const asset = assetPreview.accepted[0].targetId
     await h.api(`assets/${asset}`, lead, undefined, 404)
     assert.deepEqual((await journal()).map(job => job.id), [spreadsheetJob.job])
@@ -93,6 +102,7 @@ export async function upkeepMigrationJourney() {
     const workPreview = await preview('work', workFile, workCsv)
     assert.equal(workPreview.accepted.length, 3)
     assert.equal(workPreview.rejected.length, 1)
+    assert.deepEqual(workPreview.fieldCoverage.find(item => item.field === 'Closeout Notes'), { field: 'Closeout Notes', rows: 1 })
     assert.equal((await h.api(`assets/${asset}/history`, lead)).events.some(event => event.kind === 'history'), false)
     await h.api('spreadsheet.apply', lead, { ...reviewed(workPreview), assetMapping: { 'unknown-upkeep-asset': asset } }, 409)
     await h.api('spreadsheet.preview', tech, { provider: 'upkeep', entity: 'work', spreadsheet: file(workFile, workCsv) }, 403)
@@ -127,6 +137,20 @@ export async function upkeepMigrationJourney() {
     assert.equal(conflicting.accepted.length, 0)
     assert.match(conflicting.rejected[0].reason, /already imported with different values/)
     assert.equal((await history()).events.filter(event => event.kind === 'history').length, 1)
+
+    const heldSource = [...work[1]]
+    heldSource[0] = '0007100005'
+    heldSource[2] = 'On Hold - Waiting Parts'
+    heldSource[14] = '15:45'
+    const heldFile = csv([work[0], heldSource])
+    const unresolvedHold = await preview('work', 'upkeep-held.csv', heldFile)
+    assert.match(unresolvedHold.rejected[0].reason, /Unresolved UpKeep waiting status: Waiting Parts/)
+    const waiting = (await h.api('workstatus.save', lead, { label: 'Waiting for supplies', role: ['lead'] })).id
+    const held = await preview('work', 'upkeep-held.csv', heldFile, { statusMapping: { 'Waiting Parts': waiting } })
+    assert.deepEqual(held.fieldCoverage, [{ field: 'Work Order Status', rows: 1 }, { field: 'Location Name', rows: 1 }, { field: 'Due Date (Time)', rows: 1 }])
+    const [heldRow] = await reconcile((await apply(held)).job)
+    const heldWork = await h.api(`work/${heldRow.targetId}`, lead)
+    assert.deepEqual([heldWork.status, heldWork.waiting_label, heldRow.value.source['Work Order Status']], ['open', 'Waiting for supplies', 'On Hold - Waiting Parts'])
 
     const checklist = (await h.api('checklist.create', lead, { name: 'Chiller inspection', items: ['Check the condenser'] })).id
     const pmData = workbook(pms), pmFile = 'upkeep-pm.xlsx'
@@ -178,6 +202,20 @@ export async function upkeepMigrationJourney() {
     assert.equal((await schedules()).length, 1)
     assert.equal((await h.api('spreadsheet.job', lead, { job: importedPm.id, action: 'undo' })).state, 'undone')
     assert.equal((await schedules()).length, 0)
+
+    const locationPm = workbook([
+      ['Schedule ID', 'Work Order Name', 'Schedule Type', 'Location ID', 'Starts on Date', 'This Reoccurs Every (Number)', 'This Reoccurs Every (Days/Weeks/Months/Years)'],
+      ['0008100003', 'Inspect the loading dock', 'Calendar', 'LOC-17', '01/11/2027', 4, 'Days'],
+      ['0008100004', 'Monthly review', 'Calendar', 'LOC-17', '01/11/2027', 1, 'Months'],
+    ])
+    const unlinkedLocation = await preview('pms', 'location-pm.xlsx', locationPm, { defaultChecklist: checklist })
+    assert.ok(unlinkedLocation.rejected.every(row => row.reason === 'Unresolved UpKeep location: LOC-17'))
+    const located = await preview('pms', 'location-pm.xlsx', locationPm, { defaultChecklist: checklist, locationMapping: { 'LOC-17': 'Loading dock' } })
+    assert.equal(located.accepted.length, 1)
+    assert.match(located.rejected[0].reason, /day or week interval/)
+    assert.equal((await apply(located)).state, 'completed')
+    const [importedLocation] = await schedules()
+    assert.deepEqual([importedLocation.location, importedLocation.asset_id, importedLocation.active], ['Loading dock', null, 0])
   } finally {
     await h.close()
   }
