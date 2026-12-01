@@ -12,6 +12,23 @@ export interface Event { when: string; at: number; kind: string; workOrder: stri
 
 const name = (row: { who?: string | null }) => row.who ?? null
 
+const closedRepairs = "gk_work_orders WHERE asset_id=? AND status='closed' AND kind='corrective'"
+type ChecklistRepair = { id: string; title: string; number: number; version: number; description: string | null }
+
+export const checklistRepairChoices = (env: Bindings, asset: string) =>
+  all<Omit<ChecklistRepair, 'description'>>(env, `SELECT id,title,number,version FROM ${closedRepairs} ORDER BY closed_at DESC,number DESC LIMIT 100`, asset)
+
+export async function checklistRepair(env: Bindings, asset: string, id: string) {
+  const repair = await one<ChecklistRepair>(env, `SELECT id,title,number,version,description FROM ${closedRepairs} AND id=?`, asset, id)
+  insist(repair, 'checklist_repair_unavailable', 409)
+  const results = await all<{ item: number; note: string }>(env, 'SELECT item,note FROM gk_results WHERE work_order_id=? AND length(trim(note))>0 ORDER BY item LIMIT 20', id)
+  return { ...repair, results }
+}
+
+export function currentChecklistRepair(asset: string, id: string, version: number) {
+  return { sql: `SELECT 1 FROM ${closedRepairs} AND id=? AND version=?`, params: [asset, id, version] }
+}
+
 export async function assetHistory(env: Bindings, actor: Actor, id: string) {
   const asset = await assetDetail(env, actor, id)
   const orders = await all(env, `SELECT w.id, w.number, w.title, w.kind, w.status, w.due_date, w.created_at, w.closed_at, c.name AS checklist, r.number AS revision

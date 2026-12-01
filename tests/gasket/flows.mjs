@@ -3,6 +3,7 @@ import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
 import { privateFileLinksJourney } from './private-file-links.mjs'
+import { checklistDraftsJourney } from './checklist-drafts.mjs'
 import { siteAccessJourney } from './site-access.mjs'
 import { reportSchedulesJourney } from './report-schedules.mjs'
 import { genericMigrationJourney } from './generic-migration.mjs'
@@ -64,6 +65,7 @@ const independent = new Map([
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
+  [checklistDraftsJourney, 'workspace'],
   [outcomeJourney, 'reports'], [agentOutcomePolicyJourney, 'workspace'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
@@ -106,6 +108,7 @@ try {
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)
   await check('Private manual links retain session and revision boundaries', privateFileLinksJourney)
+  await check('AGENT-007 Source-linked checklist drafts and fresh review', checklistDraftsJourney)
   await check('Versioned API paging and durable write retries', apiJourney)
   await check('Isolation evidence and portable compliance pack',safetyJourney)
   await check('Qualification expiry and resource booking constraints',qualificationPlanningJourney)

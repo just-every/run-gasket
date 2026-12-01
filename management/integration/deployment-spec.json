@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_checklist_drafts.sql",
+      "sha256": "05a237be8ca8ab106b77cfe8c50b1e05d05db9eb2f25f9008bf9d27ec1356277",
+      "sql": "CREATE TABLE gk_checklist_drafts (\n  id TEXT PRIMARY KEY,\n  asset_id TEXT NOT NULL REFERENCES gk_assets(id),\n  name TEXT NOT NULL,\n  manual_revision_id TEXT NOT NULL REFERENCES gk_document_revisions(id),\n  repair_id TEXT NOT NULL REFERENCES gk_work_orders(id),\n  repair_version INTEGER NOT NULL,\n  evidence_json TEXT NOT NULL,\n  created_at INTEGER NOT NULL,\n  published_revision_id TEXT UNIQUE REFERENCES gk_checklist_revisions(id),\n  resolution TEXT\n);\nCREATE INDEX gk_checklist_drafts_asset ON gk_checklist_drafts(asset_id, created_at);\nCREATE INDEX gk_checklist_drafts_repair ON gk_checklist_drafts(repair_id);\n\nCREATE TRIGGER gk_checklist_sources_guard BEFORE INSERT ON gk_guard\nWHEN NEW.ok IS NOT 1 AND NEW.code='checklist_sources_changed'\nBEGIN SELECT RAISE(ABORT,'gasket_guard_checklist_sources_changed'); END;\n\nCREATE TRIGGER gk_checklist_published_guard BEFORE INSERT ON gk_guard\nWHEN NEW.ok IS NOT 1 AND NEW.code='checklist_draft_published'\nBEGIN SELECT RAISE(ABORT,'gasket_guard_checklist_draft_published'); END;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

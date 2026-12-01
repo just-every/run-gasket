@@ -158,10 +158,22 @@ export async function readableDocumentRevision(env: Bindings, actor: Actor, id: 
       AND o.status='active' AND m.status='active' AND (o.role='owner' OR EXISTS(
         SELECT 1 FROM gk_site_memberships sm WHERE sm.member_id=m.id AND sm.site_id='primary' AND sm.status='active'))`, actor.sessionId, actor.id, Date.now())
   insist(allowed, 'forbidden', 403)
-  const row = await one<Row>(env, `SELECT r.*, d.asset_id, d.kind FROM gk_document_revisions r
+  const row = await one<Row>(env, `SELECT r.*, d.asset_id, d.kind, d.title FROM gk_document_revisions r
     JOIN gk_documents d ON d.id=r.document_id JOIN gk_assets a ON a.id=d.asset_id WHERE r.id=?`, id)
   insist(row, 'document_not_found', 404)
   return row
+}
+
+const checklistManuals = `gk_documents d JOIN gk_document_revisions r ON r.document_id=d.id AND r.revision=d.current_revision
+  WHERE d.asset_id=? AND d.kind='manual' AND r.media_type='text/plain' AND (d.expires_on IS NULL OR d.expires_on>?)`
+
+export const checklistManualChoices = (env: Bindings, actor: Actor, asset: string) =>
+  all<{ id: string; title: string; revision: number }>(env, `SELECT r.id,d.title,r.revision FROM ${checklistManuals} ORDER BY d.title,r.id`, asset, actor.today)
+
+export function currentChecklistManual(actor: Actor, asset: string, revision: string) {
+  const sql = `SELECT 1 FROM ${checklistManuals} AND r.id=?`
+  const params = [asset, actor.today, revision]
+  return { sql, params }
 }
 
 /** Original bytes with a sandbox and no browser or intermediary cache. */

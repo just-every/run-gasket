@@ -67,6 +67,13 @@ const ERRORS: Record<string, string> = {
   parent_level: 'that parent cannot hold this level: buildings hold lines, lines hold machines, machines hold components.',
   active_children: 'move or retire the assets under this one first.',
   parent_retired: 'the parent is retired.',
+  checklist_manual_unavailable: 'choose a current, unexpired text manual for this asset.',
+  checklist_manual_unreadable: 'this manual has no readable UTF-8 text. Upload a text revision and try again.',
+  checklist_repair_unavailable: 'choose a closed corrective work order for this asset.',
+  checklist_sources_changed: 'the asset or its sources changed. Draft again and review the current sources.',
+  checklist_draft_published: 'this draft has already been published.',
+  checklist_review_required: 'confirm that you reviewed the cited sources and final steps.',
+  checklist_conflict_resolution_required: 'record how you resolved the flagged differences.',
 }
 export const describeError = (code: string) => Object.hasOwn(ERRORS, code) ? ERRORS[code] : code.replace(/_/g, ' ') + '.'
 

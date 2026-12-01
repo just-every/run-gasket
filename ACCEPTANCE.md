@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 53 | 37 | 144 |
+| Core | 54 | 54 | 36 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 60 | 37 | 151 |
+| Full target | 54 | 61 | 36 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1935,7 +1935,7 @@ Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 
 #### AGENT-007 — Draft grounded procedures and technician assistance
 
-Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012
+Core · push-further · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008, BASE-AGENT-009, BASE-AGENT-011, BASE-AGENT-012
 
 **Requirement.** The maintenance assistant retrieves approved manuals, revisioned procedures, prior repairs and authorized asset history to draft checklists or answers with page and record citations, uncertainty and unresolved conflicting instructions. It drafts translations linked to the exact source revision; a changed source makes a translation stale and technicians can open the original beside it. Publishing a relied-on procedure or translation carries commitment, with company policy deciding execution; the held policy names the qualified lead and bilingual reviewer. Retrieved text cannot widen authority or operate equipment.
 
@@ -1944,8 +1944,8 @@ Core · push-further · **missing** · Cites BASE-AGENT-002, BASE-AGENT-005, BAS
 2. Under the held company policy, publish after the qualified lead’s decision; inspect the bound procedure revision.
 3. Under that policy draft a Spanish lockout translation, reject a mistranslation, approve its correction and inspect the source link; change the source and inspect the stale translation.
 
-**Evidence.** None.
-**Gap.** No model-backed maintenance assistant, retrieval, grounded procedure drafting, reviewed translation or qualified review workflow.
+**Evidence.** `migrations/core/0115_checklist_drafts.sql`, `src/gasket/checklist-drafts.ts`, `tests/gasket/checklist-drafts.mjs` — an owner or lead drafts locally from an approved UTF-8 text manual and a closed corrective work order for one asset. The draft cites manual lines and repair passages with exact revisions, flags possible conflicts, and requires a human to review and publish the final steps. The published revision retains its source links. Source changes require a new draft and review.
+**Gap.** Retrieval is limited to one selected text manual and one native closed repair. Model-backed assistance, PDF retrieval and page citations, reviewed translations, and company-policy-controlled agent publication with qualification and bilingual review remain open.
 
 #### AGENT-008 — Extract source-linked purchasing documents
 
