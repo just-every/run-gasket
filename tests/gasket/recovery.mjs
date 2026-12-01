@@ -96,7 +96,7 @@ export async function recoveryJourney() {
     const enrolled=await h.raw('/api/gasket/offline/enroll',{cookie:owner,body:{name:'Source offline browser'}})
     assert.equal(enrolled.status,200)
     const offlineCookies=enrolled.headers.getSetCookie().map(cookie=>cookie.split(';')[0]).join('; ')
-    const offlineSession=`${owner}; ${offlineCookies}`
+    const offlineSession=`${owner.split('; ')[0]}; ${offlineCookies}`
     const offlineWork=await printPackFixture(h,owner,member)
     const offlinePack=await h.api('offline/download',offlineSession,{workOrder:offlineWork.work})
     await h.api('offline/sync',offlineSession,{download:offlinePack.id,outcome:['pass'],value:[''],note:['Accepted offline before export']})
@@ -132,7 +132,7 @@ export async function recoveryJourney() {
       assert.equal((await restored.raw('/api/gasket/v1/assets', { headers: { authorization: `Bearer ${credential.token}` } })).status, 401, 'restore never reactivates a source service credential')
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
       assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
-      assert.equal((await restored.raw('/api/gasket/offline/device',{cookie:`${signed}; ${offlineCookies}`})).status,403)
+      assert.equal((await restored.raw('/api/gasket/offline/device',{cookie:`${signed.split('; ')[0]}; ${offlineCookies}`})).status,403)
       assert.doesNotMatch(await (await restored.raw('/app/settings/devices',{cookie:signed})).text(),/Source offline browser/)
       assert.deepEqual(await restored.api(`work/${offlineWork.work}`,signed),offlineSnapshot,'accepted offline edits survive archive restore')
       assert.deepEqual(Buffer.from(await (await restored.raw(`/app/request-files/${photo}`, { cookie: signed })).arrayBuffer()), png, 'restored original attachment bytes reconcile')
