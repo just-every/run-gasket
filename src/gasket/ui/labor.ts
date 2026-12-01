@@ -48,7 +48,7 @@ export interface LaborView {
   mayManage: boolean
 }
 
-interface WorkContext { id: string; back: string; recording: boolean }
+interface WorkContext { externalRepair?: boolean; id: string; back: string; recording: boolean }
 
 function entryFields(actor: Actor, personField: Html, entry?: LaborEntry) {
   return h`${personField}<div class="gk-grid">${select('Time category', 'category', CATEGORIES, entry?.category ?? 'wrench')}
@@ -101,7 +101,7 @@ function payPolicy(labor: LaborView, work: WorkContext) {
 function contractorInvoices(labor: LaborView, work: WorkContext) {
   return h`<details class="gk-details"><summary>Contractor invoices · owner only</summary>
     ${labor.invoices?.length ? table(['Contractor', 'Invoice reference', 'Time', 'Amount (USD)', 'State'], labor.invoices.map(invoice => [invoice.contractor, invoice.reference, minutes(invoice.minutes), usd(invoice.cents), tag(stateLabel(invoice.state))]), 'Contractor invoices', { wrap: [0, 1] }) : h`<p class="gk-muted">No contractor invoices recorded.</p>`}
-    ${form('labor.invoice', work.back, h`${hidden('workOrder', work.id)}<div class="gk-grid">${field('Contractor', 'contractor')}${field('Invoice reference', 'reference')}${field('Minutes worked', 'minutes', { type: 'number', attrs: 'min="0" step="1"' })}${field('Invoice amount (USD)', 'amount', { type: 'number', attrs: 'min="0" step="0.01"' })}</div>${area('Invoice note', 'note')}`, 'Record contractor invoice', { secondary: true })}</details>`
+    ${work.externalRepair ? '' : form('labor.invoice', work.back, h`${hidden('workOrder', work.id)}<div class="gk-grid">${field('Contractor', 'contractor')}${field('Invoice reference', 'reference')}${field('Minutes worked', 'minutes', { type: 'number', attrs: 'min="0" step="1"' })}${field('Invoice amount (USD)', 'amount', { type: 'number', attrs: 'min="0" step="0.01"' })}</div>${area('Invoice note', 'note')}`, 'Record contractor invoice', { secondary: true })}</details>`
 }
 
 export function laborCard(labor: LaborView, actor: Actor, work: WorkContext) {

@@ -1,3 +1,6 @@
+import { checkContractorLink, contractorPath, contractorSession, enterContractorRepair, submitContractorRepair } from './contractor-access'
+import { maySeeRepairs, repairEvidenceFile } from './contractor-repairs'
+import { contractorEntryPage, contractorFailurePage, contractorPortal } from './ui/contractor-repairs'
 import { printPackPage, printPreviewPage, printSheetPage } from './ui/print-packs'
 import { paperOriginal, printPackPdf } from './print-packs'
 import { printError, printText } from './print-catalog'
@@ -110,6 +113,8 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
   const url = new URL(request.url)
   const scan=url.pathname.match(/^\/scan(?:\/([\w-]+))?$/)
   const publicRequest=url.pathname.match(/^\/request\/([\w-]+)(?:\/received\/([\w-]+))?$/)
+  const contractor = url.pathname.match(/^\/contractor-repairs\/([\w-]+)(?:\/(enter|evidence\/([\w-]+)))?$/)
+  if (contractor) return await contractorResponse(env, request, url, contractor[1], contractor[2], contractor[3])
   const api = url.pathname.startsWith('/api/gasket/')
   if (!scan && !publicRequest && !api && url.pathname !== '/app' && !url.pathname.startsWith('/app/')) return null
   if (request.method === 'POST' && request.headers.get('origin') !== env.AUTH_ORIGIN) return api ? json({ error: 'invalid_origin' }, 403) : new Response('Forbidden', { status: 403 })
@@ -131,7 +136,7 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
       const [,id,key]=publicRequest
       if(request.method==='POST') {
         if(key) throw new GasketError('not_found',404)
-        const input = await requestIntakeInput(request)
+        const input = await boundedIntakeInput(request)
         try {
           const result=await submitRequest(env,actor,id,input,request)
           if(request.headers.get('accept')?.includes(['application', 'json'].join('/'))) return json(result)
@@ -194,11 +199,47 @@ export async function gasketResponse(request: Request, original: Bindings): Prom
 }
 
 // Bound streamed bodies before multipart/JSON parsing, including chunked uploads.
-async function requestIntakeInput(request:Request) {
+async function boundedIntakeInput(request:Request) {
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0
   if(reader) while(true) {const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8_000_000){await reader.cancel();throw new GasketError('request_too_large',413)}chunks.push(value)}
   const bytes=new Uint8Array(size);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length}
   return Input.from(new Request(request.url,{method:request.method,headers:request.headers,body:bytes}))
+}
+
+async function contractorResponse(env: Bindings, request: Request, url: URL, repair: string, action?: string, evidence?: string) {
+  const enhanced = request.headers.get('accept')?.includes('application/json')
+  const base = contractorPath(repair)
+  const render = async (response: Response | Promise<Response>) => {
+    const original = await response, headers = new Headers(original.headers)
+    headers.set('referrer-policy', 'no-referrer')
+    return new Response(request.method === 'HEAD' ? null : original.body, { status: original.status, headers })
+  }
+  try {
+    if (!['GET', 'HEAD', 'POST'].includes(request.method)) return new Response(null, { status: 405, headers: { allow: 'GET, HEAD, POST' } })
+    const posting = request.method === 'POST'
+    if (posting && (request.headers.get('origin') !== env.AUTH_ORIGIN || evidence)) throw new GasketError('forbidden', 403)
+    if (action === 'enter') {
+      if (!posting) {
+        const proof = url.searchParams.get('proof') ?? ''
+        await checkContractorLink(env, repair, proof)
+        return render(contractorEntryPage(env, repair, proof))
+      }
+      const input = await boundedIntakeInput(request)
+      const cookie = await enterContractorRepair(env, repair, input.text('proof', { max: 64 }))
+      return new Response(null, { status: 303, headers: { location: base, 'set-cookie': cookie, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } })
+    }
+    const session = await contractorSession(env, request, repair)
+    if (evidence) return render(repairEvidenceFile(env, evidence, repair))
+    if (!posting) return render(contractorPortal(env, session.job, url.searchParams.get('saved') === '1' && session.job.state === 'submitted'))
+    const result = await submitContractorRepair(env, session, await boundedIntakeInput(request))
+    if (enhanced) return json(result)
+    return new Response(null, { status: 303, headers: { location: `${base}?saved=1`, 'cache-control': 'no-store' } })
+  } catch (error) {
+    const { code, status } = failure(error)
+    const message = describeError(code)
+    return enhanced ? json({ error: code, message }, status) : render(contractorFailurePage(env, status, message,
+      !action && status !== 403 ? h`<p><a href="${base}">Return to the repair</a></p>` : undefined))
+  }
 }
 
 async function apiResponse(env: Bindings, actor: Actor, request: Request, url: URL) {
@@ -365,6 +406,7 @@ const pages: Record<string, Page> = {
   nested: (env, actor, url) => nestedPage(env, actor, url),
   automation: (env, actor, url) => automationPage(env, actor, url),
   purchasing: (env, actor, url) => purchasingPage(env, actor, url),
+  contractorEvidence: guarded(maySeeRepairs, (env, _actor, _url, id) => repairEvidenceFile(env, id)),
   supplier: (env, actor, url, id) => supplierPage(env, actor, id, url),
   requisition: (env, actor, url, id) => requisitionPage(env, actor, id, url),
   work: (env, actor, url) => workPage(env, actor, url),

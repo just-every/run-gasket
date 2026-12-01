@@ -1,7 +1,7 @@
 // Clause 11: one asset's whole history, in time order, with who did what.
 // The CSV download is the same rows; installation export/restore is Base's.
 import type { Bindings } from '../auth.server'
-import { requireCapability, type Actor } from './actor'
+import { can, requireCapability, type Actor } from './actor'
 import { all, insist, one } from './core'
 import { showInstant, showLocal, zonedInstant } from './dates'
 import { assetDetail } from './assets'
@@ -56,6 +56,14 @@ export async function assetHistory(env: Bindings, actor: Actor, id: string) {
   }
   for (const row of await all(env, 'SELECT f.work_order_id, f.item, f.severity, f.text, f.follow_up_id, f.recorded_at, m.name AS who FROM gk_findings f LEFT JOIN gk_members m ON m.id = f.recorded_by WHERE f.asset_id = ? ORDER BY f.recorded_at, f.id', id)) {
     push(row.recorded_at, 'finding', row.work_order_id, `Finding (${row.severity})${row.item !== null ? ` on checklist item ${row.item + 1}` : ''}: ${row.text}${row.follow_up_id ? ' — follow-up raised' : ''}`, name(row))
+  }
+  if (can(actor, 'history.export') && !actor.service) {
+    for (const row of await all(env, `SELECT i.*,m.name AS who FROM gk_contractor_repairs r
+      JOIN gk_contractor_invoices i ON i.id=r.invoice_id JOIN gk_work_orders w ON w.id=i.work_order_id
+      LEFT JOIN gk_members m ON m.id=i.recorded_by WHERE w.asset_id=? ORDER BY i.recorded_at,i.id`, id)) {
+      push(row.recorded_at, 'contractor_invoice', row.work_order_id,
+        `Matched contractor invoice ${row.reference} · ${row.contractor} · ${usd(row.cents)}`, name(row))
+    }
   }
   // MIG-002: completed work moved in from MaintainX, at its completion time.
   const money = (cents: number | null) => cents === null ? null : `$${(cents / 100).toFixed(2)}`

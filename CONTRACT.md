@@ -1858,8 +1858,8 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 14 | 2 | 0 | 16 |
-| Target and push further | 40 | 58 | 37 | 135 |
-| All | 54 | 60 | 37 | 151 |
+| Target and push further | 40 | 59 | 36 | 135 |
+| All | 54 | 61 | 36 | 151 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1958,7 +1958,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 | `BUY-004` | Partial receiving, inspection and returns | target | done | `tests/gasket/receiving.mjs` — "receivingJourney" |  |
 | `BUY-005` | Bills, match exceptions and financial handoff | target | missing |  | No delivery bills, three-way matching, credits or ledger reconciliation. |
 | `BUY-006` | Vendor delivery follow-up and replenishment control | target | done | `tests/gasket/vendor-follow-up.mjs` — "vendorFollowUpJourney"; `tests/gasket/replenishment.mjs` — "replenishmentJourney" |  |
-| `BUY-007` | Contractor and external repair work | target | missing |  | No external repair lifecycle, contractor qualification, service acceptance or invoice capture. |
+| `BUY-007` | Contractor and external repair work | target | partial | `migrations/core/0115_contractor_repairs.sql`, `src/gasket/contractor-repairs.ts`, `src/gasket/contractor-access.ts`, `tests/gasket/contractor-repairs.mjs` — contractorRepairJourney: a lead scopes and approves a supplier quote against expiring qualification and insurance, grants one-job access, and a supervisor returns incomplete or unmatched submissions before posting the corrected invoice once to work actuals and asset history. | Primary-site web workflow with one approved quote per repair, exact invoice total matching and one-time supplier email access. Full contractor identities, phone invitations and native access remain under ADMIN-004, ADMIN-014 and FIELD-001. Live-provider delivery and broader contractor qualification management remain unproved. |
 | `BUY-008` | Purchasing visibility and vendor performance | target | partial | `src/gasket/purchase-report.ts`; `src/gasket/vendor-follow-up.ts`; `src/gasket/receiving.ts`; `tests/gasket/spend.mjs`; `tests/gasket/vendor-follow-up.mjs`; `tests/gasket/receiving.mjs` | Source-linked purchasing commitments, releases/emergencies, open/late delivery lines and receipt/quarantine quantities exist; consolidated monthly purchasing downloads, actual bills/financial IDs, vendor quality/lead-time aggregation, approval/exception age and complete site/asset/cost-center reconciliation remain absent. |
 | `REPORT-001` | Work and asset maintenance costing | target | done | `tests/gasket/work-costing.mjs` — "costingJourney"; `tests/gasket/labor-costs.mjs` — "laborJourney" |  |
 | `REPORT-002` | Downtime and production availability | target | done | `tests/gasket/flows.mjs` — "REPORT-002 downtime and production availability" |  |
