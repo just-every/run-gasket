@@ -41,6 +41,13 @@ export const REQUEST_EVIDENCE_RETAINED = `EXISTS(SELECT 1 FROM gk_requests r JOI
  EXISTS(SELECT 1 FROM gk_signatures s WHERE s.work_order_id=w.id) OR
  EXISTS(SELECT 1 FROM gk_evidence e WHERE e.work_order_id=w.id AND e.certificate=1) OR
  EXISTS(SELECT 1 FROM gk_calibration_certificates c WHERE c.work_order_id=w.id)))`
+// Original intake photos share the request's timestamp. Reply photos use the
+// timestamp of their own message, which may have arrived much later.
+export const REQUEST_ATTACHMENTS_OLD_ENOUGH = `NOT EXISTS(
+  SELECT 1 FROM gk_request_files f JOIN gk_requests r ON r.id=f.request_id
+  LEFT JOIN gk_request_events e ON e.seq=f.event_seq
+  WHERE f.request_id=? AND COALESCE(e.at,r.created_at)>?-COALESCE(
+    (SELECT minimum_days FROM gk_retention_policies WHERE kind='attachments'),0)*86400000)`
 export async function retentionPreview(env: Bindings, actor: Actor, url: URL) {
   ownerOnly(actor)
   if (url.searchParams.get('kind') === 'attachment') return attachmentErasurePreview(env, actor, url.searchParams.get('id') ?? '')
@@ -52,9 +59,10 @@ export async function retentionPreview(env: Bindings, actor: Actor, url: URL) {
   const files = (await one<{ count: number; bytes: number }>(env, 'SELECT COUNT(*) AS count,COALESCE(SUM(size),0) AS bytes FROM gk_request_files WHERE request_id=?', id))!
   const settings = await retentionSettings(env, actor)
   const contactDays = settings.policies.find(row => row.kind === 'request_contacts')!.minimum_days
-  const attachmentDays = files.count ? settings.policies.find(row => row.kind === 'attachments')!.minimum_days : 0
+  const instant = now()
+  const attachmentsOldEnough = Boolean(await one(env, `SELECT 1 WHERE ${REQUEST_ATTACHMENTS_OLD_ENOUGH}`, id, instant))
   const evidenceRetained = Boolean(await one(env, `SELECT 1 WHERE ${REQUEST_EVIDENCE_RETAINED}`, id))
-  const eligible = !evidenceRetained && !held && !request.erased_at && request.created_at <= now()-Math.max(contactDays, attachmentDays)*86400000
+  const eligible = !evidenceRetained && !held && !request.erased_at && attachmentsOldEnough && request.created_at <= instant-contactDays*86400000
   const dependencies = await requestErasureCounts(env, id)
   const result = await one(env, 'SELECT result_json FROM gk_request_erasure_results WHERE request_id=?', id)
   return { eligible, evidenceRetained, dependencies, result: result ? JSON.parse(result.result_json) : null, id, version: request.version, held, erased: Boolean(request.erased_at), files, linkedWork: request.work_order_id,

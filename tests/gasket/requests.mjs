@@ -139,7 +139,7 @@ async function requestScreens(f,requestId) {
   finally {await context.close();await browser.close()}
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {
-  const journeys={portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
+  const journeys={portal:requestPortalJourney,drafts:requestDraftJourney,labels:labelsJourney,triage:requestTriageJourney,requester:requesterJourney,report:requestReportJourney,response:requestResponseJourney,strategy:strategyRolloutJourney}
   const task=process.env.REQUEST_JOURNEY || 'all'
   assert.ok(task==='all' || Object.hasOwn(journeys,task),`Unknown request journey: ${task}`)
   for(const journey of task==='all'?Object.values(journeys):[journeys[task]])await journey()
@@ -326,6 +326,9 @@ export async function requestTriageJourney() {
     assert.ok((await detail(root)).timeline.some(e=>e.kind==='duplicate_linked'))
     await h.api('request.triage',cookie.lead,{request:root,version:(await detail(root)).version,decision:'duplicate',canonical:elsewhere,reason:'Cannot turn a root with children into a duplicate'},409)
     await decide(root,'approve',{reason:'Confirmed bearing fault; repair is authorized for scheduling',impact:'stopped'})
+    const duplicateView=await h.api(`requests/${duplicate}`,cookie.other)
+    assert.equal(duplicateView.requesterStatus,'Planned','the linked fault is planned before work conversion')
+    assert.ok(!JSON.stringify(duplicateView).includes(root),'the requester view hides the original report ID')
     assert.equal((await h.api('requests?criticality=critical&urgency=high&impact=stopped',cookie.lead)).find(r=>r.id===root).impact,'stopped')
     await decide(third,'decline',{reason:'Explained: this report describes the already scheduled cosmetic repair'})
     assert.equal((await detail(third)).status,'declined');assert.match((await detail(third)).timeline.at(-1).text,/Explained/)
@@ -376,6 +379,191 @@ export async function requestTriageJourney() {
   } finally {await context?.close();await browser?.close();await h.close()}
 }
 
+
+export async function requesterJourney() {
+  const instant=Date.now(),day=86_400_000
+  const {h,cookie,asset,payload,post}=await requestFixture({clockInstant:instant,pmGate:true})
+  let browser,context
+  try {
+    const {receipt}=await post()
+    await post({...payload,submissionKey:randomUUID(),description:'Other operator’s separate report'},cookie.other)
+    const requests=await h.api('requests',cookie.lead)
+    const request=requests.find(row=>row.description===payload.description)
+    const other=requests.find(row=>row.id!==request.id)
+    const apiPath=`requests/${request.id}`, staffPath=`/app/${apiPath}`, myPath=`/app/my-requests/${request.id}`
+    const detail=()=>h.api(apiPath,cookie.tech)
+    const triage=async (decision,reason,id=request.id,extra={})=>h.api('request.triage',cookie.lead,{
+      request:id,version:(await h.api(`requests/${id}`,cookie.lead)).version,decision,reason,...extra,
+    })
+    async function assertStatus(status) {
+      await page.goto(h.origin+myPath)
+      assert.equal(await page.locator('main .gk-tag').first().textContent(),status)
+      assert.equal((await detail()).requesterStatus,status)
+    }
+
+    ;({browser,context}=await browserContext(h,cookie.tech))
+    const page=await context.newPage()
+    await page.setViewportSize({width:390,height:900})
+    await page.goto(h.origin+receipt)
+    await page.getByRole('link',{name:'My Requests',exact:true}).click()
+    await page.getByRole('heading',{name:'My Requests',exact:true}).waitFor()
+    const row=page.getByRole('row').filter({hasText:payload.description})
+    assert.equal(await row.getByText('Submitted',{exact:true}).count(),1)
+    assert.equal(await page.getByText(other.description,{exact:true}).count(),0)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+    await row.getByRole('link',{name:`R-${request.number}`}).click()
+    await page.waitForURL(h.origin+myPath)
+
+    const assessment='Private assessment: procure against budget 3737'
+    await triage('assess',assessment)
+    await assertStatus('Acknowledged')
+    assert.ok(!(await page.locator('main').innerText()).includes(assessment))
+    const question='Which side of the guard is vibrating?'
+    await triage('ask_details',question)
+    await assertStatus('Waiting')
+    await page.getByText(question,{exact:true}).waitFor()
+    const awaiting=await detail()
+    await h.api('request.reply',cookie.tech,{request:request.id,version:awaiting.version,photo:file('forged.jpg','not an image','image/jpeg')},400)
+    assert.equal((await detail()).version,awaiting.version)
+    await h.api('request.reply',cookie.other,{request:request.id,version:awaiting.version,text:'Spoofed reply'},403)
+
+    const reply='The left guard vibrates during startup.'
+    await page.getByLabel('Your reply',{exact:true}).fill(reply)
+    await page.getByLabel('Photo',{exact:true}).setInputFiles({name:'vibration.png',mimeType:'image/png',buffer:png})
+    await page.getByRole('button',{name:'Supply requested details'}).click()
+    const replyPhoto=page.getByRole('link',{name:'vibration.png',exact:true})
+    await replyPhoto.waitFor()
+    const photoPath=await replyPhoto.getAttribute('href')
+    const staffReply=(await h.api(apiPath,cookie.lead)).timeline.find(event=>event.kind==='details_supplied')
+    assert.equal(staffReply.text,reply)
+    assert.equal(staffReply.actor,'tech')
+    assert.equal(staffReply.files[0].sha256,createHash('sha256').update(png).digest('hex'))
+    await h.api('request.reply',cookie.tech,{request:request.id,version:awaiting.version,text:reply},409)
+    for(const who of [cookie.tech,cookie.lead]) {
+      const download=await h.raw(photoPath,{cookie:who})
+      assert.equal(download.status,200)
+      assert.equal(download.headers.get('cache-control'),'private, no-store')
+      assert.deepEqual(Buffer.from(await download.arrayBuffer()),png)
+    }
+
+    await triage('approve','Private scheduling details')
+    await assertStatus('Planned')
+    const work=(await h.api('request.convert',cookie.lead,{request:request.id,version:(await detail()).version})).id
+    const workPath=`work/${work}`, workPage=`/app/${workPath}`
+    await h.api('workorder.assign',cookie.lead,{workOrder:work,assignee:(await h.api('me',cookie.other)).id})
+    assert.ok(!(await h.api(workPath,cookie.other)).requestSources.flatMap(source=>source.files).some(photo=>photo.filename==='vibration.png'))
+    assert.equal((await h.raw(photoPath,{cookie:cookie.other})).status,403,'assignment does not expose conversation photos')
+    await h.api('workorder.assign',cookie.lead,{workOrder:work,assignee:(await h.api('me',cookie.lead)).id})
+    const waiting=(await h.api('workstatus.save',cookie.lead,{label:'Waiting on parts',role:['lead']})).id
+    await h.api('workorder.waiting',cookie.lead,{workOrder:work,status:waiting})
+    const update=await h.submit('request.reply',cookie.lead,{
+      request:request.id,version:(await detail()).version,text:'Waiting on parts. The replacement mount is on order.',
+      photo:new File([png],'replacement.png',{type:'image/png'}),
+    },staffPath)
+    assert.equal(update.pathname,staffPath)
+    assert.equal(update.searchParams.get('error'),null)
+    await assertStatus('Waiting')
+    await page.getByText('Waiting on parts. The replacement mount is on order.',{exact:true}).waitFor()
+    const triagePhotoPath=await page.getByRole('link',{name:'replacement.png',exact:true}).getAttribute('href')
+    assert.deepEqual(Buffer.from(await (await h.raw(triagePhotoPath,{cookie:cookie.tech})).arrayBuffer()),png)
+
+    const internalWork='Internal work comment about vendor rate 341 dollars.'
+    const internalAsset='Internal asset comment about a prior fault.'
+    const internalReview='Internal review reason about staffing.'
+    await h.api('comment.post',cookie.lead,{workOrder:work,body:internalWork})
+    await h.api('comment.post',cookie.lead,{asset,body:internalAsset})
+    await h.api('workorder.waiting',cookie.lead,{workOrder:work,status:''})
+    await h.api('workorder.submit',cookie.lead,{workOrder:work,version:(await h.api(workPath,cookie.lead)).version})
+    await assertStatus('Planned')
+    assert.equal((await detail()).completion,null,'submission for review is not resolution')
+    const summary='We replaced the motor mount and verified a quiet startup.'
+    const reviewPage=await (await h.raw(workPage,{cookie:cookie.owner})).text()
+    assert.match(reviewPage,/Completion summary for requesters/)
+    const review=await h.submit('workorder.review',cookie.owner,{
+      workOrder:work,version:(await h.api(workPath,cookie.owner)).version,decision:'approve',reason:internalReview,requesterSummary:summary,
+    },workPage)
+    assert.equal(review.searchParams.get('error'),null)
+    await assertStatus('Resolved')
+    await page.getByRole('heading',{name:'Completion summary'}).waitFor()
+    assert.ok(await page.getByText(summary,{exact:true}).isVisible())
+    const closed=await detail()
+    assert.equal(closed.completion.summary,summary)
+    assert.equal(closed.completion.at,(await h.api(workPath,cookie.owner)).closed_at)
+    const html=await page.locator('main').innerHTML(), json=JSON.stringify(closed)
+    for(const secret of [work,other.description,assessment,internalWork,internalAsset,internalReview,'Private scheduling details']) {
+      assert.ok(!html.includes(secret) && !json.includes(secret),`requester view keeps ${secret} private`)
+    }
+    const originalPath=`/app/request-files/${closed.files[0].id}`
+    for(const path of [myPath,staffPath,originalPath,photoPath,triagePhotoPath]) {
+      assert.equal((await h.raw(path,{cookie:cookie.other})).status,403,path)
+      assert.equal((await h.raw(path)).status,303,path)
+    }
+    const planned=(await h.api('site.create',cookie.owner,{name:'Planned site',timezone:'UTC'})).id
+    await h.api('site.membership',cookie.owner,{site:planned,member:(await h.api('me',cookie.tech)).id,status:'active',revision:0})
+    for(const path of ['/app/my-requests',myPath,`/api/gasket/${apiPath}`,photoPath]) {
+      const response=await h.raw(path,{cookie:cookie.tech,headers:{'x-gasket-site':planned}})
+      assert.equal(response.status,409,path)
+      assert.ok(!(await response.text()).includes(payload.description))
+    }
+    await h.api(apiPath,cookie.other,undefined,403)
+    await h.api('request.reply',cookie.tech,{request:request.id,version:closed.version,text:'After resolution'},409)
+    const otherList=await (await h.raw('/app/my-requests',{cookie:cookie.other})).text()
+    assert.ok(otherList.includes(other.description) && !otherList.includes(payload.description))
+    const lateDescription='Same motor fault reported after repair'
+    await post({...payload,submissionKey:randomUUID(),description:lateDescription},cookie.other)
+    const late=(await h.api('requests',cookie.lead)).find(row=>row.description===lateDescription)
+    await h.api('request.triage',cookie.lead,{
+      request:late.id,version:late.version,decision:'duplicate',canonical:request.id,reason:'Private linking rationale',
+    })
+    const lateView=await h.api(`requests/${late.id}`,cookie.other)
+    assert.equal(lateView.requesterStatus,'Resolved')
+    assert.deepEqual(lateView.completion,closed.completion,'a late duplicate gets the explicitly shared work outcome')
+    for(const privateText of [payload.description,reply,internalReview,'Private linking rationale',request.id,work]) {
+      assert.ok(!JSON.stringify(lateView).includes(privateText),`the late duplicate hides ${privateText}`)
+    }
+    const otherPath=`requests/${other.id}`
+    const otherDetail=()=>h.api(otherPath,cookie.other)
+    assert.equal((await h.setClockInstant(instant+2*day)).status,204)
+    for(const filename of ['first.png','second.png']) {
+      await h.api('request.reply',cookie.other,{request:other.id,version:(await otherDetail()).version,photo:file(filename,png,'image/png')})
+    }
+    const lastSlotVersion=(await otherDetail()).version
+    const contenders=await Promise.all(['third.png','raced.png'].map(filename=>h.raw('/api/gasket/request.reply',{
+      cookie:cookie.other,body:{request:other.id,version:lastSlotVersion,photo:file(filename,png,'image/png')},
+    })))
+    assert.deepEqual(contenders.map(response=>response.status).sort(),[200,409],'only one reply can take the last photo slot')
+    const beforeLimit=await otherDetail()
+    const excess=await h.api('request.reply',cookie.other,{request:other.id,version:beforeLimit.version,photo:file('excess.png',png,'image/png')},409)
+    assert.equal(excess.error,'too_many_photos')
+    assert.deepEqual(await otherDetail(),beforeLimit,'photo-cap refusal saves neither a message nor a file')
+    const otherPhoto=beforeLimit.timeline.find(event=>event.kind==='requester_message').files[0]
+    const duplicateDescription='Second report of the separate fault'
+    await post({...payload,submissionKey:randomUUID(),description:duplicateDescription})
+    const duplicate=(await h.api('requests',cookie.lead)).find(row=>row.description===duplicateDescription)
+    await triage('duplicate','Same fault during the next shift',duplicate.id,{canonical:other.id})
+    await triage('decline','Private decline reason',other.id)
+    const declined=await otherDetail()
+    assert.equal(declined.requesterStatus,'Declined')
+    const duplicateDetail=()=>h.api(`requests/${duplicate.id}`,cookie.tech)
+    const declinedDuplicate=await duplicateDetail()
+    assert.equal(declinedDuplicate.requesterStatus,'Declined')
+    await h.api('request.reply',cookie.tech,{request:duplicate.id,version:declinedDuplicate.version,text:'After decline'},409)
+    await h.api('retention.policy',cookie.owner,{kind:'attachments',minimumDays:1,revision:0,reason:'Keep recent conversation photos'})
+    assert.equal((await h.api(`retention-preview?request=${other.id}`,cookie.owner)).eligible,false,'a new photo on an old report still has a minimum age')
+    const refused=await h.api('request.erase',cookie.owner,{request:other.id,version:declined.version,confirm:true},409)
+    assert.equal(refused.error,'retention_hold')
+    assert.equal((await h.raw(`/app/request-files/${otherPhoto.id}`,{cookie:cookie.other})).status,200)
+    assert.equal((await h.setClockInstant(instant+3*day)).status,204)
+    assert.equal((await h.api(`retention-preview?request=${other.id}`,cookie.owner)).eligible,true)
+    await h.api('request.erase',cookie.owner,{request:other.id,version:declined.version,confirm:true})
+    assert.equal((await h.raw(`/app/request-files/${otherPhoto.id}`,{cookie:cookie.owner})).status,404,'erasure removes conversation photos')
+    assert.deepEqual((await h.api(otherPath,cookie.owner)).timeline,[])
+    await h.api(otherPath,cookie.other,undefined,403)
+    assert.deepEqual(await duplicateDetail(),declinedDuplicate,'erasing the original preserves the duplicate status and its own conversation')
+    assert.equal((await h.raw('/app/my-requests',{cookie:cookie.agent})).status,403)
+    console.log('REQ-004 My Requests, staged status, two-way photo replies, resolution summary and privacy passed')
+  } finally {await context?.close();await browser?.close();await h.close()}
+}
 
 // Reconcile every measure to ordinary intake, triage and work public doors.
 export async function requestReportJourney() {

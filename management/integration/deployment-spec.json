@@ -768,6 +768,12 @@
       "name": "0118_vibration_manual_references.sql",
       "sha256": "1c2cb7d597adc7fcc99149af0f80641ee7d46174866cbb3e45423482f1888abe",
       "sql": "-- AGENT-001: a lead can pin the OEM manual revision and section used to set a watch.\nALTER TABLE gk_vibration_watches ADD COLUMN manual_revision_id TEXT REFERENCES gk_document_revisions(id);\nALTER TABLE gk_vibration_watches ADD COLUMN manual_section TEXT\n  CHECK ((manual_revision_id IS NULL) = (manual_section IS NULL));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0119_request_conversation.sql",
+      "sha256": "c293e5e7b8570dcca831976b64e9c0f5bd68f44aadf1b2c2d2948035b5714d48",
+      "sql": "-- A conversation photo belongs to its message. Intake photos keep a null event.\nALTER TABLE gk_request_files ADD COLUMN event_seq INTEGER REFERENCES gk_request_events(seq);\nCREATE INDEX gk_request_files_request ON gk_request_files(request_id);\nCREATE INDEX gk_request_events_request ON gk_request_events(request_id, kind, seq);\nCREATE INDEX gk_requests_requester ON gk_requests(requester_id, number);\nCREATE INDEX gk_requests_work ON gk_requests(work_order_id);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

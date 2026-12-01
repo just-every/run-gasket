@@ -84,6 +84,7 @@ export const PAGE_DOORS: [string, string][] = [
   ['^/app/work-reports\\.zip$', 'workPdfZip'],
   ['^/app/costing$', 'costing'], ['^/app/costing\\.csv$', 'costingCsv'],
   ['^/app/labels$', 'labels'],
+  ['^/app/my-requests$', 'myRequests'], ['^/app/my-requests/([\\w-]+)$', 'myRequest'],
   ['^/app/request-portals$', 'requestPortals'], ['^/app/requests$', 'requests'], ['^/app/requests/([\\w-]+)$', 'request'], ['^/app/request-files/([\\w-]+)$', 'requestFile'],
   ['^/app/part-photos/([\\w-]+)$','partPhoto'],
   ['^/app/parts/merge$','partMerge'],

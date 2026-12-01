@@ -310,7 +310,7 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
     : h`<p class="gk-bar-note">This work order is ready for review.</p><form method="post" action="/app/do/workorder.submit" class="gk-inline">${hidden('returnTo', back)}${ids}<button type="submit">Submit for review</button></form>`
   if (reviewing) bar = h`<p class="gk-bar-note">Reviewing records what was entered. It is not a safety sign-off.</p>
     <form method="post" action="/app/do/workorder.review" class="gk-inline gk-review">${hidden('returnTo', back)}${ids}${hidden('decision', 'return')}${field('Reason to return', 'reason')}<button type="submit" class="gk-secondary">Return for more work</button></form>
-    <form method="post" action="/app/do/workorder.review" class="gk-inline">${hidden('returnTo', back)}${ids}${hidden('decision', 'approve')}<button type="submit">Approve and close</button></form>`
+    <form method="post" action="/app/do/workorder.review" class="${w.requestSources.some(source => source.requester_id) ? 'gk-form' : 'gk-inline'}">${hidden('returnTo', back)}${ids}${hidden('decision', 'approve')}${w.requestSources.some(source => source.requester_id) ? area('Completion summary for requesters', 'requesterSummary', { required: false, hint: 'This outcome is visible to requesters whose reports are linked to this work, including future links.' }) : ''}<button type="submit">Approve and close</button></form>`
 
   const body = h`${backLink('/app', 'Work orders')}${band}
     ${actor.role !== 'agent' ? h`<p><a class="gk-button gk-secondary" href="/app/work/${w.id}/report.pdf">Download work PDF</a></p>` : ''}

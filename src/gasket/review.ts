@@ -10,6 +10,7 @@ import type { Input } from './input'
 import { releaseWithWork } from './reservations'
 import { advanceStatements } from './schedules'
 import { certificateStatements } from './calibration'
+import { DEFAULT_COMPLETION_SUMMARY } from './requests'
 import { OPEN, workOrder, workOrderDetail } from './work'
 import { applies, type Answer, type ChecklistItem } from './steps'
 
@@ -41,16 +42,23 @@ export async function review(env: Bindings, actor: Actor, input: Input) {
   const decision = input.text('decision', { max: 10 })
   insist(['approve', 'return'].includes(decision), 'invalid_decision')
   const reason = input.text('reason', { optional: decision === 'approve', max: 1000 }) || null
+  const requesterSummary = input.text('requesterSummary', { optional: true, max: 2000 })
+  const reviewedAt = now()
   const id = newId()
   const statements = [
     ...(decision === 'approve' ? await safetyGuards(env, actor, order) : []),
     guard(env, 'stale', "EXISTS(SELECT 1 FROM gk_work_orders WHERE id = ? AND version = ? AND status = 'submitted')", order.id, version),
-    stmt(env, 'INSERT INTO gk_reviews (id, work_order_id, version, decision, reason, reviewer, at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, order.id, version, decision === 'approve' ? 'approved' : 'returned', reason, actor.id, now()),
+    stmt(env, 'INSERT INTO gk_reviews (id, work_order_id, version, decision, reason, reviewer, at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, order.id, version, decision === 'approve' ? 'approved' : 'returned', reason, actor.id, reviewedAt),
     decision === 'approve'
-      ? stmt(env, "UPDATE gk_work_orders SET status = 'closed', version = version + 1, closed_at = ?, closed_by = ? WHERE id = ?", now(), actor.id, order.id)
+      ? stmt(env, "UPDATE gk_work_orders SET status = 'closed', version = version + 1, closed_at = ?, closed_by = ? WHERE id = ?", reviewedAt, actor.id, order.id)
       : stmt(env, "UPDATE gk_work_orders SET status = 'returned', version = version + 1 WHERE id = ?", order.id),
     // PART-002: closing ends what the work order still had reserved.
-    ...(decision === 'approve' ? [releaseWithWork(env, actor, order.id, 'Work order approved and closed')] : []),
+    ...(decision === 'approve' ? [
+      releaseWithWork(env, actor, order.id, 'Work order approved and closed'),
+      stmt(env, `INSERT INTO gk_request_events(request_id,kind,text,actor,at)
+        SELECT id,'completion_summary',?,?,? FROM gk_requests WHERE work_order_id=? AND requester_id IS NOT NULL AND erased_at IS NULL`,
+        requesterSummary || DEFAULT_COMPLETION_SUMMARY, actor.id, reviewedAt, order.id),
+    ] : []),
   ]
   // ASSET-010: approved calibration work keeps its certificate as the instrument's next version.
   if (decision === 'approve' && order.schedule_id) statements.push(...await certificateStatements(env, actor, order), ...await advanceStatements(env, order.schedule_id, actor.today))

@@ -80,21 +80,96 @@ export async function requestQueue(env:Bindings,actor:Actor,url:URL) {
     ORDER BY CASE r.impact WHEN 'stopped' THEN 0 WHEN 'reduced' THEN 1 ELSE 2 END,CASE r.urgency WHEN 'emergency' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,r.created_at,r.number`,impact,impact,status,status,urgency,urgency,criticality,criticality,target,target)
 }
 export async function requestDetail(env:Bindings,actor:Actor,id:string) {
-  const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,(SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id WHERE r.id=?`,id)
+  return can(actor, 'work.assign') ? triageRequestDetail(env, actor, id) : myRequestDetail(env, actor, id)
+}
+
+export const REQUEST_LIFECYCLE_JOINS = `LEFT JOIN gk_work_orders w ON w.id=r.work_order_id
+  LEFT JOIN gk_requests root ON root.id=r.duplicate_of`
+export const REQUEST_ACCEPTS_REPLIES = `r.erased_at IS NULL AND r.status NOT IN ('declined','abandoned')
+  AND (w.id IS NOT NULL OR COALESCE(root.status,'') NOT IN ('declined','abandoned'))
+  AND COALESCE(w.status,'') NOT IN ('closed','cancelled')`
+
+export async function triageRequestDetail(env:Bindings,actor:Actor,id:string) {
+  triager(actor)
+  const row=await one(env,`SELECT r.*,t.name AS target,a.criticality,w.status AS work_status,(${REQUEST_ACCEPTS_REPLIES}) AS reply_open,
+    (SELECT name FROM gk_teams WHERE id=r.team_id) AS routed_team,(SELECT name FROM gk_members WHERE id=r.assignee_id) AS routed_person
+    FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id LEFT JOIN gk_assets a ON a.id=r.asset_id
+    ${REQUEST_LIFECYCLE_JOINS} WHERE r.id=?`,id)
   insist(row,'request_not_found',404)
-  insist(can(actor,'work.assign') || row.requester_id===actor.id,'forbidden',403)
   const {submission_key:_,fingerprint:__,...safe}=row
   return {...safe,answers:JSON.parse(row.answers_json),form:JSON.parse(row.form_json),
-    files:await all(env,'SELECT id,field_key,filename,media_type,size,sha256 FROM gk_request_files WHERE request_id=? ORDER BY id',id),
-    timeline:await all(env,'SELECT e.kind,e.text,e.at,m.name AS actor FROM gk_request_events e LEFT JOIN gk_members m ON m.id=e.actor WHERE request_id=? ORDER BY seq',id),
-    clock:can(actor,'work.assign')?await requestClock(env,row):null,
-    linked:can(actor,'work.assign')?await all(env,'SELECT id,number,status,work_order_id FROM gk_requests WHERE duplicate_of=? OR id=?',row.duplicate_of || row.id,row.duplicate_of || row.id):[]}
+    ...await requestConversation(env, id, true),
+    clock:await requestClock(env,row),
+    linked:await all(env,'SELECT id,number,status,work_order_id FROM gk_requests WHERE duplicate_of=? OR id=?',row.duplicate_of || row.id,row.duplicate_of || row.id)}
 }
-async function photo(input:Input,name:string,optional:boolean) {
+
+export const canFollowRequests = (actor: Actor) => actor.role !== 'agent' && !actor.service
+export const DEFAULT_COMPLETION_SUMMARY = 'Maintenance work for this report was completed and approved.'
+
+const requesterColumns = `r.id,r.number,r.status,r.description,r.created_at,t.name AS target,
+  root.status AS root_status,w.status AS work_status,w.waiting_status,w.closed_at,
+  EXISTS(SELECT 1 FROM gk_request_events e WHERE e.request_id=r.id AND e.kind IN ('assess','ask_details','approve','duplicate')) AS acknowledged`
+const requesterFrom = `FROM gk_requests r JOIN gk_request_targets t ON t.id=r.target_id
+  ${REQUEST_LIFECYCLE_JOINS}`
+
+function requesterStatus(row: Row) {
+  if (row.status === 'declined' || row.status === 'abandoned' || row.work_status === 'cancelled') return 'Declined'
+  if (row.work_status === 'closed') return 'Resolved'
+  if (row.work_status) return row.waiting_status && ['open','in_progress','returned'].includes(row.work_status) ? 'Waiting' : 'Planned'
+  const status = row.root_status ?? row.status
+  if (status === 'declined' || status === 'abandoned') return 'Declined'
+  if (status === 'needs_details') return 'Waiting'
+  if (status === 'approved') return 'Planned'
+  return row.acknowledged ? 'Acknowledged' : 'Submitted'
+}
+
+export async function myRequests(env: Bindings, actor: Actor) {
+  insist(canFollowRequests(actor), 'forbidden', 403)
+  const rows = await all(env, `SELECT ${requesterColumns} ${requesterFrom} WHERE r.requester_id=? AND r.erased_at IS NULL ORDER BY r.number DESC`, actor.id)
+  return rows.map(row => ({ id: row.id, number: row.number, target: row.target, description: row.description, created_at: row.created_at, status: requesterStatus(row) }))
+}
+
+export async function myRequestDetail(env: Bindings, actor: Actor, id: string) {
+  insist(canFollowRequests(actor), 'forbidden', 403)
+  // Late duplicates can use the outcome already shared for this work at approval.
+  // Private review reasons and conversation messages never supply a summary.
+  const row = await one(env, `SELECT ${requesterColumns},
+    r.contact,r.urgency,r.version,r.answers_json,r.form_json,
+    (SELECT e.text FROM gk_requests source JOIN gk_request_events e ON e.request_id=source.id
+      WHERE source.work_order_id=w.id AND source.erased_at IS NULL AND e.kind='completion_summary' AND e.at=w.closed_at
+      ORDER BY (source.id=r.id) DESC,e.seq DESC LIMIT 1) AS summary
+    ${requesterFrom} WHERE r.id=? AND r.requester_id=? AND r.erased_at IS NULL`, id, actor.id)
+  insist(row, 'forbidden', 403)
+  const status = requesterStatus(row)
+  return { id: row.id, number: row.number, target: row.target, description: row.description, contact: row.contact,
+    urgency: row.urgency, version: row.version, created_at: row.created_at, status: row.status, requesterStatus: status,
+    answers: JSON.parse(row.answers_json), form: JSON.parse(row.form_json) as RequestField[],
+    clock: null, linked: [],
+    ...await requestConversation(env, id, false),
+    completion: status === 'Resolved' ? { at: row.closed_at, summary: row.summary || DEFAULT_COMPLETION_SUMMARY } : null }
+}
+
+async function requestConversation(env: Bindings, id: string, staff: boolean) {
+  const files = await all(env, 'SELECT id,field_key,filename,media_type,size,sha256,event_seq FROM gk_request_files WHERE request_id=? ORDER BY id', id)
+  const timeline = await all(env, `SELECT e.seq,e.kind,${staff ? 'e.text' : "CASE WHEN e.kind IN ('submitted','ask_details','details_supplied','requester_message','triage_message') THEN e.text ELSE '' END"} AS text,e.at,m.name AS actor
+    FROM gk_request_events e LEFT JOIN gk_members m ON m.id=e.actor WHERE e.request_id=?
+    ${staff ? '' : "AND e.kind IN ('submitted','assess','ask_details','details_supplied','requester_message','triage_message','approve','decline','abandon','duplicate','work_created')"}
+    ORDER BY e.seq`, id)
+  return { files: files.filter(file => file.event_seq === null).map(({ event_seq, ...file }) => file),
+    timeline: timeline.map(({ seq, ...event }) => ({ ...event, files: files.filter(file => file.event_seq === seq).map(({ event_seq, ...file }) => file) })) }
+}
+
+export async function requestPhoto(input:Input,name:string,optional:boolean) {
   const file=await input.file(name,{optional,maxBytes:1_500_000})
   if(!file) return null
   const clean=sanitiseRequestPhoto(file.bytes)
   return {id:newId(),field:name==='photo'?null:name.slice(6),filename:file.filename,mediaType:clean.mediaType,sha256:await sha256Hex(clean.bytes),bytes:clean.bytes}
+}
+
+export function storeRequestPhoto(env: Bindings, request: string, photo: NonNullable<Awaited<ReturnType<typeof requestPhoto>>>, inMessage = false) {
+  return stmt(env, `INSERT INTO gk_request_files(id,request_id,field_key,filename,media_type,size,sha256,bytes,event_seq)
+    VALUES(?,?,?,?,?,?,?,?,${inMessage ? '(SELECT MAX(seq) FROM gk_request_events WHERE request_id=?)' : 'NULL'})`,
+    photo.id, request, photo.field, photo.filename, photo.mediaType, photo.bytes.length, photo.sha256, photo.bytes, ...(inMessage ? [request] : []))
 }
 export async function submitRequest(env:Bindings,actor:Actor|null,portalId:string,input:Input,request:Request) {
   const targetId=input.text('target',{max:100}),key=input.text('submissionKey',{max:100});insist(UUID.test(key),'invalid_submission_key')
@@ -110,9 +185,9 @@ export async function submitRequest(env:Bindings,actor:Actor|null,portalId:strin
   const urgency=input.text('urgency');insist(['normal','high','emergency'].includes(urgency),'invalid_urgency')
   insist(!input.text('website',{optional:true,max:500}),'intake_refused',429)
   const fields:RequestField[]=prior?JSON.parse(prior.form_json):portal.fields, answers:Record<string,string>={}, files=[]
-  const main=await photo(input,'photo',true);if(main) files.push(main)
+  const main=await requestPhoto(input,'photo',true);if(main) files.push(main)
   for(const f of fields) {
-    if(f.type==='photo') {const file=await photo(input,`field_${f.key}`,!f.required);if(file) files.push(file);continue}
+    if(f.type==='photo') {const file=await requestPhoto(input,`field_${f.key}`,!f.required);if(file) files.push(file);continue}
     const value=input.text(`field_${f.key}`,{optional:!f.required,max:f.type==='text'?1000:100})
     if(value) {
       if(f.type==='choice') insist(f.options!.includes(value),'invalid_field_choice')
@@ -137,7 +212,7 @@ export async function submitRequest(env:Bindings,actor:Actor|null,portalId:strin
     stmt(env,`INSERT INTO gk_requests(id,number,portal_id,target_id,asset_id,location,description,urgency,contact,requester_id,answers_json,form_json,submission_key,fingerprint,created_at)
       VALUES(?,(SELECT COALESCE(MAX(number),0)+1 FROM gk_requests),?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,portalId,target.id,target.asset_id,target.kind==='asset'?null:target.name,description,urgency,contact,actor?.id??null,JSON.stringify(answers),JSON.stringify(fields),keyHash,fingerprint,now()),
     stmt(env,`INSERT INTO gk_request_clocks(request_id,policy_json) SELECT ?,policy_json FROM gk_request_response_policies WHERE urgency=? ORDER BY revision DESC LIMIT 1`,id,urgency),
-    ...files.map(f=>stmt(env,'INSERT INTO gk_request_files(id,request_id,field_key,filename,media_type,size,sha256,bytes) VALUES(?,?,?,?,?,?,?,?)',f.id,id,f.field,f.filename,f.mediaType,f.bytes.length,f.sha256,f.bytes)),
+    ...files.map(f=>storeRequestPhoto(env,id,f)),
     stmt(env,"INSERT INTO gk_request_events(request_id,kind,text,actor,at) VALUES(?,'submitted',?,?,?)",id,description,actor?.id??null,now()),
   ]
   try {
@@ -162,8 +237,9 @@ export async function confirmation(env:Bindings,portal:string,key:string) {
 }
 export async function requestFile(env:Bindings,actor:Actor,id:string) {
   const file=await one(env,'SELECT * FROM gk_request_files WHERE id=?',id);insist(file,'file_not_found',404)
-  const r=await one(env,'SELECT requester_id,work_order_id FROM gk_requests WHERE id=?',file.request_id)
-  insist(can(actor,'work.assign') || r?.requester_id===actor.id || (r?.work_order_id && await requestWorkAccess(env,actor,r.work_order_id)),'forbidden',403)
+  const r=await one(env,'SELECT requester_id,work_order_id FROM gk_requests WHERE id=? AND erased_at IS NULL',file.request_id)
+  insist(r && (can(actor,'work.assign') || (canFollowRequests(actor) && r.requester_id===actor.id) ||
+    (file.event_seq===null && r.work_order_id && await requestWorkAccess(env,actor,r.work_order_id))),'forbidden',403)
   return new Response(new Uint8Array(file.bytes),{headers:{'content-type':file.media_type,'content-disposition':`inline; filename="${file.filename.replace(/[^\x20-\x7e]|["\\]/g,'_')}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`,'cache-control':'private, no-store','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; sandbox"}})
 }
 
