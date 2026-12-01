@@ -1,4 +1,5 @@
 import { printPacksJourney } from './print-packs.mjs'
+import { fiixImportJourney } from './fiix-import.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
@@ -66,6 +67,7 @@ const independent = new Map([
   [ruleSourcesJourney, 'automation'], [rulesJourney, 'automation'], [customFieldsJourney, 'reports'], [nestedJourney, 'automation'], [automationJourney, 'automation'], [pmInterruptionJourney, 'automation'], [connectorJourney, 'automation'],
   [workReturnsJourney, 'inventory-3'], [replenishmentJourney, 'inventory-2'], [vendorFollowUpJourney, 'inventory-2'],
   [conditionalWorkspaceJourney, 'workspace'],
+  [fiixImportJourney, 'inventory-1'],
   [outcomeJourney, 'reports'], [agentRunJourney, 'reports'], [intervalJourney, 'automation'], [agentFollowUpJourney, 'reports'],
   [workPdfJourney, 'reports'], [retentionJourney, 'reports'],
 ])
@@ -104,6 +106,7 @@ const unzip = buffer => {
 
 try {
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
+  await check('Fiix asset CSV move-in', fiixImportJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
   await check('Intake language preferences and localized capture', languageJourney)

@@ -71,6 +71,8 @@ import { boardPage } from './ui/board'
 import { h } from './ui/html'
 import { page } from './ui/shell'
 import { moveInPage, previewPage } from './ui/movein'
+import { fiixPage, fiixPreviewPage, fiixReviewPage } from './ui/fiix-movein'
+import { fiixOriginal } from './movein/fiix-assets'
 import { genericPreviewPage, reconciliationPage } from './ui/generic-movein'
 import { HEADERS, type SheetKind } from './movein/generic-mapping'
 import { spreadsheetTemplate } from './movein/spreadsheet'
@@ -251,6 +253,7 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
     return page(env, 'Save receipt', actor, h`<h1>Save receipt</h1><p role="status">${saveMessage(receipt)}</p><p>Action: ${receipt.action}</p><p><a href="${receipt.destination || '/app'}">Inspect saved records</a></p>`, { url })
   }
   if (request.method === 'POST') {
+    if (path === '/app/move-in/fiix/preview') return fiixPreviewPage(env, actor, await Input.from(request), url)
     const previews: Record<string, { name: string; run: (bindings: Bindings, member: Actor, input: Input) => Promise<Response> }> = {
       '/app/parts/catalog-preview': { name: 'catalog.review', run: (bindings,member,input) => catalogPreviewPage(bindings,member,input,url) },
       '/app/move-in/preview': { name: 'movein.review', run: (bindings,member,input) => previewPage(bindings,member,input,url) },
@@ -328,6 +331,9 @@ const pages: Record<string, Page> = {
   languageCatalog:async(env,actor)=>new Response(JSON.stringify(await intakeCompleteness(env,actor),null,2),{headers:{'content-type':['application','json'].join('/'),'cache-control':'private, no-store','content-disposition':'attachment; filename=intake-catalog-completeness.json','x-content-type-options':'nosniff'}}),
   privateManualLink: privateManualLinkPage,
   privateManualFile: (env, actor, url, id) => downloadPrivateManual(env, actor, id, url),
+  fiixMoveIn: fiixPage,
+  fiixImportReview: (env, actor, url, id) => fiixReviewPage(env, actor, url, id),
+  fiixImportOriginal: (env, actor, _url, id) => fiixOriginal(env, actor, id),
   spreadsheetReconciliation: reconciliationPage,
   spreadsheetTemplate: guarded(actor=>can(actor,'import.run'),async(_env,_actor,_url,id)=>{
     const [kind,format]=id.split('.') as [SheetKind,'csv'|'xls'|'xlsx']

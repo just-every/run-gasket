@@ -13,13 +13,14 @@ const STATE: Record<string, string> = { completed: 'Completed', undone: 'Undone'
 
 export async function moveInPage(env: Bindings, actor: Actor, url: URL) {
   const jobs = await importJobs(env, actor)
-  const upload = card('Upload MaintainX exports', h`<form method="post" action="/app/move-in/preview" enctype="multipart/form-data" class="gk-form">
+  const upload = h`${card('Upload MaintainX exports', h`<form method="post" action="/app/move-in/preview" enctype="multipart/form-data" class="gk-form">
     ${fileField('Asset export (CSV)', 'assets', { required: true, accept: '.csv', hint: 'Reporting → Export Data → Assets, all columns.' })}
     ${fileField('Part export (CSV)', 'parts', { accept: '.csv', hint: 'Optional. Reporting → Export Data → Parts.' })}
     ${fileField('Meter reading export (CSV)', 'readings', { accept: '.csv', hint: 'Optional. Reporting → Export Data → Meter Readings, manual meters.' })}
     ${fileField('Work order export (CSV)', 'work', { accept: '.csv', hint: 'Optional. Work Orders → Export → CSV, all columns, for each date range. Completed work moves in as asset history.' })}
     ${select('Dates in the exports', 'dateFormat', [{ value: 'MDY', label: 'Month first (MaintainX default, 04/28/2026)' }, { value: 'DMY', label: 'Day first (28/04/2026)' }], 'MDY')}
-    <div class="gk-actions"><button type="submit">Dry run</button></div></form><p class="gk-hint">A dry run reads the files and writes nothing.</p>`, { id: 'upload' })
+    <div class="gk-actions"><button type="submit">Dry run</button></div></form><p class="gk-hint">A dry run reads the files and writes nothing.</p>`, { id: 'upload' })}
+    ${card('Fiix assets', h`<p><a href="/app/move-in/fiix">Move in from Fiix</a></p>`)}`
   const journal = card('Move-in journal', jobs.length ? table(['Applied', 'State'], jobs.map(job => [h`${showInstant(job.appliedAt, actor.zone)}<span class="gk-sub">${job.by ?? '—'} · ${showNumber(job.effects)} record${job.effects === 1 ? '' : 's'}</span>`,
     h`${tag(STATE[job.state] ?? job.state)}${job.state === 'completed' ? (job.blockers.length ? h`<span class="gk-sub">Undo blocked: ${job.blockers.length} record(s) were edited or built on since</span>` : form('import.job', '/app/move-in', h`${hidden('job', job.id)}${hidden('action', 'undo')}`, 'Undo this move-in', { secondary: true, layout: 'gk-inline' })) : ''}`]), 'Move-ins', { wrap: [1] }) : h`<p class="gk-muted">Nothing moved in yet.</p>`, { id: 'journal' })
   return page(env, 'Move in', actor, h`<h1>Move in</h1><p class="gk-lede">Review a spreadsheet, MaintainX export or UpKeep asset export before anything is written. Undo remains available until records are edited or built on.</p>${await genericUpload(env,actor)}<div class="gk-columns"><div class="gk-col-main">${upload}</div><div class="gk-col-side">${journal}</div></div>`, { url })

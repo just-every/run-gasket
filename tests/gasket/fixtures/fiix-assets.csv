@@ -1,0 +1,17 @@
+Location,Asset Status,Name,Code,Site,Vendors,Customers,Category,Description,Make,Model,Serial Number,Date Ordered,Date Received,Date of Expiry
+"Emballage, quai 2",on,"Convoyeur ""Nord"", ligne A",00017,"2,691,026",Mécano Service,,Conveyors,"Courroie alimentaire, largeur 600 mm",Mécano,CV-600,000009,"Jan 1, 2026","Jan 15, 2026","Jan 1, 2030"
+,off,Blast freezer,CF-002,"2,691,026",NordFroid,,Refrigeration,Awaiting motor replacement,NordFroid,BF-110,,"Nov 8, 2024",,
+Roof, on,Air handler No. 3,AHU-03,"2,691,026",,,HVAC,,Trane,AH3,AH00023,,,
+Boiler room,on,Water heater,WH-04,"2,691,026",,,Heating,Feeds sanitation circuit,,,HT-3921,,,
+Cuverie,on,Pompe de transfert,P-005,"2,691,026",,,Pumps,"Keep spare seal, 38 mm",Fristam,FP 3521,PS00002,,,
+Bottling floor,on,Return conveyor,CV-006,"2,691,026",,,Conveyors,,,,,,,
+Electrical room,on,Variable frequency drive,VFD-07,"2,691,026",,,Controls,,ABB,ACS580,ACS00045,,,
+Boiler room,on,Heat exchanger,EX-008,"2,691,026",,,Heating,,Alfa Laval,T6,AL00912,,,
+Laboratoire,on,Sonde pH,PH-09,"2,691,026",,,Instruments,,Endress+Hauser,CPS11D,PH31002,,,
+,on,Water treatment skid,WTR-010,"2,691,026",,,Utilities,Relocated during shutdown,,,,,,
+Production,on,Filler No. 2,FT-011,"2,691,026",,,Packaging,,Krones,Modulfill,K01002,,,
+Cold room,on,Duplicate freezer,cf-002,"2,691,026",,,Refrigeration,,,,,,,
+Loading bay,on,Backup dock leveler,,"2,691,026",,,Equipment,,,,,,,
+Maintenance shop,on,,FIX-013,"2,691,026",,,Equipment,,,,,,,
+Production,on,Legacy filler,EXIST-01,"2,691,026",,,Packaging,,,,,,,
+Roof,on,Malformed row,SHORT-01

@@ -48,6 +48,8 @@ const ERRORS: Record<string, string> = {
   part_number_taken: 'another part already uses that number.',
   proposal_stale: 'the records changed after this proposal was prepared. Ask for a new one.',
   reviewed_fingerprint_changed: 'the files changed since the dry run. Run the dry run again.',
+  fiix_destination_changed: 'the asset register changed before this batch could finish. Check the Fiix journal for progress before continuing or cancelling.',
+  fiix_review_required: 'preview the same Fiix CSV and apply the reviewed rows to continue.',
   undo_blocked: 'later Gasket records depend on this move-in. Reverse them first.',
   native_edit_conflict: 'an imported record was edited or has later dependencies. Inspect its reconciliation before retrying.',
   record_is_immutable: 'this record is kept as history and cannot be changed.',

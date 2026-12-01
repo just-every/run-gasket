@@ -8,10 +8,10 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 54 | 55 | 35 | 144 |
+| Core | 54 | 56 | 34 | 144 |
 | Agent surface | 0 | 7 | 0 | 7 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 54 | 62 | 35 | 151 |
+| Full target | 54 | 63 | 34 | 151 |
 
 Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451d3` (27 October 2026). HTTP-001 is judged from the candidate commit `HEAD` (31 October 2026). GAS-06 is judged from the candidate commit `HEAD` (30 October 2026). MIG-007 is judged from the candidate commit `HEAD` (30 October 2026). SURFACE-003 amendment evidence is judged from the candidate commit `HEAD` (30 October 2026). Field proof register: 21 rows; 0 passed, 0 failed, 21 not run.
 
@@ -1748,7 +1748,7 @@ Core · target · **partial**
 
 #### MIG-004 — Fiix complete maintenance migration
 
-Core · target · **missing**
+Core · target · **partial**
 
 **Requirement.** Move in Fiix page CSV and report CSV/XLSX for users/sites, businesses, assets, parts, task groups, scheduled maintenance, work, meter readings and asset events. Where available, the Enterprise database/SQL ZIP export with uploaded files supplies complete relational history and binaries; authorized API/supported extraction fills permitted source gaps. Map source v5/v6 schemas, codes and custom fields explicitly and keep migrated schedules inactive until approved.
 
@@ -1756,8 +1756,8 @@ Core · target · **missing**
 1. Import a Fiix CSV/report set and an available database/file ZIP through reviewed move-in, including failures, completed tasks and meter timestamps.
 2. Reconcile identities, work steps, PM recurrence, hours, costs and attachment digests; list missing source entitlements and prevent incomplete cutover.
 
-**Evidence.** None.
-**Gap.** No Fiix report/database/file importer, schema mapping or historical reconciliation.
+**Evidence.** `src/gasket/movein/fiix-assets.ts`; `tests/gasket/fiix-import.mjs`
+**Gap.** The v5 equipment CSV imports identity, location and explicit parent codes with field-level attention, row rejections, original CSV custody, checkpoints, replay and dependency-blocked undo. Hierarchy absent from the page CSV, broader v5/v6 entity and report mapping, database/file imports and full cutover reconciliation remain open.
 
 #### MIG-005 — Limble complete maintenance migration
 
