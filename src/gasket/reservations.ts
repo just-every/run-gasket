@@ -24,7 +24,7 @@ import { all, commit, guard, insist, newId, now, one, stmt, type Row } from './c
 import type { Input } from './input'
 import { fromMilli, toMilli } from './quantity'
 import { substitutionRefusal } from './bom'
-import { sourceAvailable, SOURCED_ON_HAND, SOURCED_RESERVED, SOURCE_PICKABLE, stockSources } from './stock-sources'
+import { sourceAvailable, sourcedReserved, SOURCED_ON_HAND, SOURCE_PICKABLE, stockSources } from './stock-sources'
 
 const OPEN = "('open', 'in_progress', 'returned')"
 const ON_HAND_OF = "(SELECT COALESCE(SUM(quantity_milli), 0) FROM gk_stock_moves WHERE part_id = ? AND storeroom = 'main')"
@@ -37,6 +37,9 @@ const outstanding = (where: string) => `(SELECT COALESCE(SUM(MAX(r.picks_milli,r
 export const RESERVED = outstanding('part_id=p.id')
 export const RESERVED_FOR_OTHERS = outstanding('part_id=? AND work_order_id<>?')
 export const RESERVED_OF = outstanding('part_id=?')
+export const WORK_BIN_PICKS = `(SELECT COALESCE(SUM(p.remaining_milli),0)
+  FROM gk_stock_reservations r JOIN gk_open_reservation_picks p ON p.reservation_id=r.id
+  WHERE r.part_id=? AND r.work_order_id=?)`
 
 async function part(env: Bindings, id: string) {
   const row = {...await canonicalPart(env, id), originalId:id}
@@ -129,9 +132,9 @@ export async function reserve(env: Bindings, actor: Actor, input: Input) {
     const { available, issued } = (await one<{ available: number; issued: number }>(env,
       `SELECT ${ON_HAND_OF} - ${RESERVED_OF} AS available,${ISSUED} AS issued FROM (SELECT ? AS part_id,? AS work_order_id) r`,
       chosen.id, chosen.id, chosen.id, order.id))!
-    insist(available >= line.quantity, 'insufficient_available', 409, { part: chosen.number, available: fromMilli(available) })
     const picks = []
     let untracked = Math.max(0, line.quantity - issued)
+    insist(available >= untracked, 'insufficient_available', 409, { part: chosen.number, available: fromMilli(available) })
     const sources = await stockSources(env, actor, chosen.id)
     insist(!untracked || !sources.some(source => source.reconciliationRequired), 'source_reconciliation_required', 409)
     for (const source of sources) {
@@ -154,7 +157,7 @@ export async function reserve(env: Bindings, actor: Actor, input: Input) {
         stmt(env, 'INSERT INTO gk_reservation_picks (reservation_id,receipt_line_id,quantity_milli,after_move_seq) VALUES (?,?,?,(SELECT COALESCE(MAX(seq),0) FROM gk_part_moves))', row.id, pick.source, pick.quantity),
       ]),
       guard(env, 'insufficient_available', `${ON_HAND_OF} - ${RESERVED_OF} >= 0`, row.part.id, row.part.id),
-      ...(row.untracked ? [guard(env, 'insufficient_available', `${ON_HAND_OF} - ${SOURCED_ON_HAND} >= ${RESERVED_OF} - ${SOURCED_RESERVED}`,
+      ...(row.untracked ? [guard(env, 'insufficient_available', `${ON_HAND_OF} - ${SOURCED_ON_HAND} >= ${RESERVED_OF} - ${sourcedReserved()}`,
         row.part.id, row.part.id, row.part.id, row.part.id)] : []),
     ]),
   ], { actor: actor.id, action: 'workorder.reserve', subject: order.id, detail: { kit: kitId, compatibility: basis, lines: rows.map(row => ({ reservation: row.id, part: row.part.id, ...(row.requested.id !== row.part.id ? { insteadOf: row.requested.id } : {}), quantity: fromMilli(row.quantity) })) } })
@@ -192,10 +195,12 @@ export async function reservations(env: Bindings, where: string, ...params: unkn
     const previous = rows.filter(other => other.part_id===row.part_id && other.work_order_id===row.work_order_id && !other.released_at && (other.reserved_at<row.reserved_at || other.reserved_at===row.reserved_at && other.id<row.id)).reduce((sum,other)=>sum+other.quantity_milli,0)
     row.issued_milli=Math.max(0,Math.min(row.quantity_milli,row.issued_milli-previous))
     const picks = JSON.parse(row.picks) as Pick[]
-    const needed = row.released_at ? 0 : Math.max(picks.reduce((sum, pick) => sum + pick.remaining, 0), row.quantity_milli - row.issued_milli)
+    const picked = picks.reduce((sum, pick) => sum + pick.remaining, 0)
+    const needed = row.released_at ? 0 : Math.max(picked, row.quantity_milli - row.issued_milli)
     return { id: row.id, workOrder: { id: row.work_order_id, number: row.work_number, title: row.work_title, status: row.work_status }, part: { id: row.part_id, number: row.part_number, name: row.part_name, unit: row.unit },
       insteadOf: row.requested_part_id !== row.part_id ? { id: row.requested_part_id, number: row.requested_number, name: row.requested_name } : null, kit: row.kit ?? null,
       quantity: fromMilli(row.quantity_milli), issued: fromMilli(Math.max(0, row.issued_milli)), stillNeeded: fromMilli(needed),
+      unallocated: fromMilli(needed - picked),
       picks: picks.map(({ remaining, ...pick }) => ({ ...pick, quantity: fromMilli(remaining) })),
       state: row.released_at ? 'released' : needed === 0 ? 'issued' : 'open', reservedBy: row.reserved_by_name, reservedAt: row.reserved_at,
       releasedBy: row.released_by_name ?? null, releasedAt: row.released_at ?? null, releaseReason: row.release_reason ?? null }

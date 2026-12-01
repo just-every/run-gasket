@@ -19,6 +19,8 @@ On-hand stock never goes below zero.
 
 A lead or owner can set stock aside for a work order before it starts. On the work order, **Reserve part** reserves one part, and **Reserve kit** reserves every part of a repair kit at once. Each part then shows what is **Reserved** for work and what is **Available** to anyone else; nothing leaves the shelf until it is issued. A reservation is refused when there is not enough available, so two jobs can never both count on the last unit, and issuing to one job never takes parts reserved for another.
 
+The work order's **Pick list** shows the quantity still needed from each receipt source, with its bin and any lot or serial. Choose that source under **Issue part** when taking controlled stock. Remaining quantities without an assigned source appear on a separate row.
+
 Under **Repair kits** on **Parts**, a lead makes a kit from up to four parts and quantities. On a part's page, **Approved substitutes** lets a lead approve another part that may fill in for it; when reserving, choose **Instead of** or **Use a substitute** to take the approved part. Unapproved substitutes are refused.
 
 A reservation ends when a lead releases it with a reason, or when its work order is cancelled, merged into another or approved and closed. Each part's **Reservations** card keeps every reservation with how and why it ended.

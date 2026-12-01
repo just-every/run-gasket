@@ -19,9 +19,11 @@ export const sourceAvailable = (othersOnly = false) => `(SELECT ${available(othe
 /** Binds a receipt line and the site's local day. */
 export const SOURCE_PICKABLE = `EXISTS(SELECT 1 FROM gk_receipt_lines l WHERE l.id=? AND ${PICKABLE})`
 
-/** Excludes receipt stock and source commitments from the untracked shelf pool. Each expression binds a part ID. */
+/** Receipt stock to exclude from the untracked shelf pool. Binds a part ID. */
 export const SOURCED_ON_HAND = `(SELECT COALESCE(SUM(MAX(0,${ON_HAND})),0) FROM gk_stock_receipt_lines l WHERE l.part_id=?)`
-export const SOURCED_RESERVED = `(SELECT COALESCE(SUM(${reserved(false)}),0) FROM gk_stock_receipt_lines l WHERE l.part_id=?)`
+/** Source commitments. Binds the excluded work order (if any), then the part ID. */
+export const sourcedReserved = (othersOnly = false) =>
+  `(SELECT COALESCE(SUM(${reserved(othersOnly)}),0) FROM gk_stock_receipt_lines l WHERE l.part_id=?)`
 
 type StockSource = {
   id: string; part_id: string; receipt_id: string; bin: string; lot: string; serial: string; expires_on: string
