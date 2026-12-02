@@ -198,11 +198,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "c73bd87683f1df63cb66376b15b2349d12f476ee3296872098e5ce012abf8d19",
+      "sha256": "ccb86bd828a0816d6d7f3b015f3ab28187cd841f78de838c5663e1399f46598b",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8513b55742b674824f78c864bc9155b4d62d602c563651948cbe4b5fcf3f3324",
+      "sha256": "945d39f79180191e2be32f149f11533b5e88d21425a63992cfd119fca966a9b6",
       "executable": false
     },
     "composition.lock.json": {
@@ -958,7 +958,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2ebd6fd35396cff2e7571f1b19bce17a04b8f1474124174b68f7a1f7917d22c8",
+      "sha256": "67ad27974ad25e30fbb3c14d57f2fde04fd11910e1bf5886ff6e940c49a58a77",
       "executable": false
     },
     "packaging.json": {
@@ -966,7 +966,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "4e59be51da26b9ec2c2febf072ce7e0a601f555992bae0f10755c385cf1f8ae7",
+      "sha256": "fc8f4521a02c097ca48442413d51686d1d0f99e783d56202fe549292cb5ad689",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1225,8 +1225,12 @@
       "sha256": "70c412c4d14f5e9357e05c2107aff282c88aa05a5e836637dee15a7a6855fa76",
       "executable": false
     },
-    "RELEASE.json": {
+    "release-history/0.1.4.json": {
       "sha256": "f42b18303498d2c68a6da86c46c06a6b70cbb86028fc9e596fa9284e062e00f4",
+      "executable": false
+    },
+    "RELEASE.json": {
+      "sha256": "5e8a1846ae148c76cdd7e395467a63b70732ad178b5fa1a15675658789470615",
       "executable": false
     },
     "rer-project.json": {
@@ -1454,7 +1458,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "eb0664f296ce281e2e8eb0ff2bfd20a5a842cd6f91e3793e1ed48d857ed7f3d7",
+      "sha256": "2918a7412c65bbb431e2975112b4666733c86318464a3d274b03cf1da13b2d74",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -1478,7 +1482,7 @@
       "executable": false
     },
     "src/base/deployment-health.ts": {
-      "sha256": "49f4dac80429ea7d9477b40799a6242f9af4870f3229df70d0ac1f635476b8b7",
+      "sha256": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31",
       "executable": false
     },
     "src/base/dispatch.ts": {

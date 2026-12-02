@@ -1,8 +1,11 @@
 # Gasket changelog
 
-## Unreleased
+## 0.1.5 — 2026-12-03
 
-rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins as an Agent on its first sign-in instead of being refused "not a member": it reads the register and work, and can only prepare proposals. No other account without a Gasket role gets in, and no member can change their own sign-in email to a @rer.invalid address. No migrations.
+Install and build use rer 0.2.179; src/base/deployment-health.ts is refreshed from Base a9f9e1b6.
+rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins as an Agent on its first sign-in instead of being refused "not a member": it reads the register and work, and can only prepare proposals. No other account without a Gasket role gets in, and no member can change their own sign-in email to a @rer.invalid address.
+Storeroom transfers with transit reconciliation, kit reservations across receipt bins, supplier bills and purchasing document drafts, repair plans and requisitions from a recorded fault, scoped contractor repairs with invoice acceptance, shutdown planning, work-order email alerts, relayed fault email in triage, overdue request routing, maintenance dashboards, vibration watches, an OPC UA gateway, browser-enrolled offline checklist work, source-linked checklist drafts, and UpKeep, Limble and Fiix move-in improvements.
+Migrations 0115_spreadsheet_source_namespaces.sql to 0138_checklist_drafts.sql (24); four (0115, 0116, 0122, 0130) rebuild an existing table in place (copy, then swap) and keep its rows, and 0131 fills existing requests' escalation routes, so back up before updating.
 
 ## 0.1.4 — 2026-12-01
 
