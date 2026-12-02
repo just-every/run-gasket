@@ -5062,7 +5062,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "a3879a81f8603a872112b3109e95f5ea542d518312c023fa64e39f45de43a093",
+      "sha256": "beaccd468e9a286fe23149116450d2c967ff1e46046bb0af74e0e2f289bc5800",
       "executable": false
     },
     "tests/email-link.mjs": {
