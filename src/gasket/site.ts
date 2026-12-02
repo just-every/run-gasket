@@ -70,13 +70,17 @@ export async function giveAccess(env: Bindings, actor: Actor, input: Input, requ
   const email = input.text('email', { max: 200 }).toLowerCase(), name = input.text('name', { max: 120 }), chosen = role(input)
   insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'invalid_email')
   const member = await one(env, 'SELECT * FROM gk_members WHERE email = ?', email)
-  insist(!member || member.status === 'ended', 'already_has_access', 409)
   const auth = operatorAuth(env)
   let operator = await operatorByEmail(env, request, email)
-  const invited = !operator
+  const needsInvite = operator && operator.status !== 'active'
+    && await one(env, 'SELECT 1 FROM oa_invitation_cancellations WHERE operator_id = ?', operator.id)
+  const retainedMember = member?.status === 'active' && needsInvite
+  insist(!member || member.status === 'ended' || retainedMember, 'already_has_access', 409)
+  insist(!retainedMember || member.role === chosen, 'invitation_role_conflict', 409)
   insist(operator?.role !== 'owner', 'owner_access_fixed', 409)
-  if (!operator) await auth.invite(request, { email, displayName: name, role: 'member', returnTo: '/app' })
-  else if (operator.status === 'inactive') await auth.setOperatorStatus(request, operator.id, 'active')
+  const invited = !operator || Boolean(needsInvite)
+  if (invited) await auth.invite(request, { email, displayName: name, role: operator?.role ?? 'member', returnTo: '/app' })
+  else if (operator?.status === 'inactive') await auth.setOperatorStatus(request, operator.id, 'active')
   operator ??= await operatorByEmail(env, request, email)
   insist(operator && (!member?.operator_id || member.operator_id === operator.id), 'account_mismatch', 409)
   const id = member?.id ?? newId()

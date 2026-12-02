@@ -270,8 +270,8 @@ rer dev
 Stop the running app so no operation can write during the backup. Export saves
 its domain data before reset removes the local installation. Reset makes the
 destination empty, as import requires. Import restores the saved domain data;
-setup then establishes the owner and private local configuration excluded from
-the archive. Start development to use the restored installation.
+setup then establishes the private local configuration excluded from the
+archive. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
@@ -294,9 +294,13 @@ writes any, because the archive opens with a manifest that holds the final part 
 stops part-way (the machine slept, or the process was killed), run the same command again: it removes
 the unfinished import's staged data, says so, and starts over. An unexpected failure names its error
 class and code, never row data, and says to run the same command again.
-After import, run setup to establish the owner and local configuration. Auth,
-private settings and transient runtime state are excluded. Remote
-transfer is unsupported by the maintained references and fails visibly.
+After import, run setup to establish local configuration. The archive excludes
+sessions, private settings and transient runtime state. Gasket retains the
+original owner claim and staff identities. Restored staff
+need a fresh invitation before they can sign in. In **People and access**, use
+**Send invitation** by the person marked **Invitation required**. Accepting
+the invitation reconnects their existing role and maintenance history.
+Remote transfer is unsupported by the maintained references and fails visibly.
 
 Import defaults to the local copy. If you supply `--origin URL`, a local import
 accepts only HTTP on exactly `localhost`, `127.0.0.1` or `[::1]` at this

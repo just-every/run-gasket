@@ -2642,17 +2642,34 @@ try {
       await empty.rer('import', '--input', archive, '--yes')
       const restored = await harness({ vars: h.vars, installation: empty })
       try {
-        const signedIn = { owner: await restored.signIn(h.vars.OWNER_EMAIL), sam: await restored.signIn('sam@example.test') }
+        const owner = await restored.signIn(h.vars.OWNER_EMAIL)
         // First-run confirmation belongs to an installation, not to its archive: the owner confirms the restored one.
-        assert.equal((await restored.raw('/setup', { cookie: signedIn.owner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
-        const after = await read(restored, signedIn)
+        assert.equal((await restored.raw('/setup', { cookie: owner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+        const sam = before.members.find(person => person.id === ids.sam)
+        assert.ok(sam)
+        const mailCount = restored.mails.length
+        assert.equal((await restored.raw('/auth/magic-link', { body: { email: sam.email } })).status, 202)
+        assert.equal(restored.mails.length, mailCount, 'restored staff cannot sign in before accepting a new invitation')
+        assert.match(await (await restored.raw('/app/access', { cookie: owner })).text(), /Invitation required/)
+        await restored.api('access.give', owner, { name: sam.name, email: sam.email, role: 'maintainer' }, 409)
+        // Capture the restored history before the owner records a new access decision.
+        const audit = await restored.api('audit', owner)
+        const auditCsv = await (await restored.raw('/app/audit.csv', { cookie: owner })).text()
+        assert.equal((await restored.submit('access.give', owner, { name: sam.name, email: sam.email, role: sam.role }, '/app/access')).searchParams.get('notice'), 'Saved.')
+        const staff = await restored.signIn(sam.email)
+        const admitted = await restored.api('me', staff)
+        assert.equal(admitted.id, sam.id)
+        assert.equal(admitted.role, sam.role)
+        const after = await read(restored, { owner, sam: staff })
+        assert.equal(after.audit.rows[0].action, 'access.give')
+        assert.equal(after.audit.rows[0].subject, sam.id)
         const expected = structuredClone(before)
         for (const schedule of expected.schedules) { schedule.active = 0; schedule.overdue = false }
         for (const history of expected.histories) for (const schedule of history.asset.schedules) schedule.active = 0
         expected.schedules.sort((a,b) => a.id.localeCompare(b.id))
         after.schedules.sort((a,b) => a.id.localeCompare(b.id))
         for (const rule of expected.automation.rules) { rule.paused = 1; rule.reason = 'Restored inactive; review before resuming.' }
-        assert.deepEqual(after, expected, 'restored records are preserved with schedules and automation inactive')
+        assert.deepEqual({ ...after, audit, auditCsv }, expected, 'restored records are preserved with schedules and automation inactive')
       } finally { await restored.close() }
     } finally { await empty.remove() }
   })

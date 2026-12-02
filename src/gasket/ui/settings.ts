@@ -29,13 +29,25 @@ export async function sitePage(env: Bindings, actor: Actor, url: URL, { first = 
 }
 
 export async function accessPage(env: Bindings, actor: Actor, url: URL) {
-  const people = await members(env)
+  const [people, restored] = await Promise.all([
+    members(env),
+    all<{ member: string; status: 'inactive' | 'invited' }>(env, `SELECT m.id AS member, o.status FROM gk_members m
+      JOIN oa_operators o ON o.id = m.operator_id JOIN oa_invitation_cancellations c ON c.operator_id = o.id
+      WHERE m.status = 'active' AND m.role != 'owner' AND o.status IN ('inactive', 'invited')`),
+  ])
+  const invitations = new Map(restored.map(person => [person.member, person.status]))
   const roleOptions = ROLES.map(role => ({ value: role, label: ROLE_LABELS[role] }))
   // An editable row's role is a select in the Role column; it belongs to the "Change role" form in the last column.
   const role = (person: typeof people[number]) => person.role === 'owner' || person.status !== 'active' ? ROLE_LABELS[person.role]
     : h`<label class="gk-visually-hidden" for="role-${person.id}">Role for ${person.name}</label><select class="gk-role" id="role-${person.id}" name="role" form="role-form-${person.id}">${roleOptions.map(option => h`<option value="${option.value}"${option.value === person.role ? raw(' selected') : ''}>${option.label}</option>`)}</select>`
-  const list = table(['Person', 'Role', 'Access', ''], people.map(person => [h`${person.name}<span class="gk-sub gk-email">${person.email}</span>`, role(person), tag(person.status === 'active' ? 'Active' : 'Ended'),
-    person.role === 'owner' || person.status !== 'active' ? '' : h`<div class="gk-split"><form method="post" action="/app/do/access.role" class="gk-form gk-inline" id="role-form-${person.id}">${hidden('returnTo', '/app/access')}${hidden('member', person.id)}<div class="gk-actions"><button type="submit" class="gk-secondary">Change role</button></div></form>${form('access.end', '/app/access', hidden('member', person.id), 'End access', { secondary: true, layout: 'gk-inline' })}</div>`]), 'People with access')
+  const list = table(['Person', 'Role', 'Access', ''], people.map(person => {
+    const invitation = invitations.get(person.id)
+    const status = invitation === 'inactive' ? 'Invitation required' : invitation === 'invited' ? 'Invitation pending' : person.status === 'active' ? 'Active' : 'Ended'
+    const resend = invitation ? form('access.give', '/app/access', h`${hidden('email', person.email)}${hidden('name', person.name)}${hidden('role', person.role)}`,
+      invitation === 'inactive' ? 'Send invitation' : 'Resend invitation', { secondary: true, layout: 'gk-inline' }) : ''
+    return [h`${person.name}<span class="gk-sub gk-email">${person.email}</span>`, role(person), tag(status),
+      person.role === 'owner' || person.status !== 'active' ? '' : h`<div class="gk-split">${resend}<form method="post" action="/app/do/access.role" class="gk-form gk-inline" id="role-form-${person.id}">${hidden('returnTo', '/app/access')}${hidden('member', person.id)}<div class="gk-actions"><button type="submit" class="gk-secondary">Change role</button></div></form>${form('access.end', '/app/access', hidden('member', person.id), 'End access', { secondary: true, layout: 'gk-inline' })}</div>`]
+  }), 'People with access')
   const give = card('Give someone access', h`<div class="gk-give">${form('access.give', '/app/access', h`<div class="gk-grid">${field('Name', 'name')}${field('Email', 'email', { type: 'email' })}${select('Role', 'role', roleOptions, 'maintainer')}</div>`, 'Give access')}
     <ul class="gk-roles"><li><strong>Maintenance lead:</strong> register, parts, checklists, schedules, assignment, move-in and approving proposals.</li><li><strong>Maintainer:</strong> records the work assigned to them.</li><li><strong>Supervisor:</strong> reviews finished work and watches overdue work and downtime.</li><li><strong>Agent:</strong> an AI agent's own sign-in that reads and prepares proposals only.</li></ul></div>`, { id: 'give' })
   return page(env, 'People and access', actor, h`<h1>People and access</h1><p class="gk-lede">Each person has one role. Ending access signs them out everywhere at once.</p>${list}${give}`, { url })

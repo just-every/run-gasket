@@ -1092,7 +1092,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "c820551e30a5b378d1c322c15f1099df0dd3c2e9874c35e8f41e56bfda04918f",
+      "sha256": "07b1855b84d3880b3cdcb454de25af4fb8a54bbc5f2f3b7a04b2a25614f376c0",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -2112,7 +2112,7 @@
       "executable": false
     },
     "src/gasket/site.ts": {
-      "sha256": "61ecc846f6a9aef8c86af2cd89c25a9fdabf16b742e2f3e25bf2e12ab55d373a",
+      "sha256": "9b8a9893558f9d1efeac0a97b7223e82f1d7269b01c605bf19cac43f5a5fd3cc",
       "executable": false
     },
     "src/gasket/spans.ts": {
@@ -2388,7 +2388,7 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "9c30b0fee7dfb33de6acc45cd47149d22f37b58d178c750f6c4cabfd01e86ec9",
+      "sha256": "dcf365579ee50623a9ce5327f6c9c4cf95b4d684c0947840205b0d3f11997015",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
@@ -4872,7 +4872,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "2bc0d8dee3ec234095952c8b479c7072c2a0a12b2ae89d0cb2760e2328f710ed",
+      "sha256": "e8aaf5c34a22a2d3caf063ad9aacb107d8e5370153acc4dfce22e0726e47ecb0",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
