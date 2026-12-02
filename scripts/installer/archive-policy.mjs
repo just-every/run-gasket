@@ -6,7 +6,9 @@
 // Owners must rotate the webhook signing key and explicitly resume each rule.
 export default {
   includeTables: ['oa_operators', 'oa_bootstrap', 'oa_external_identities', 'oa_invitation_cancellations', 'oa_auth_settings', 'oa_auth_audit', 'oa_domain_rules', 'oa_logout_events', 'oc_owner_claims', 'oc_idp_grants'],
-  excludeTables: ['rer_dependency_keys', 'rer_dependency_pending', 'rer_dependency_codes'],
+  // The first-run replay marker belongs to the installation. The site and
+  // its installer audit entry travel with the owner's maintenance history.
+  excludeTables: ['rer_dependency_keys', 'rer_dependency_pending', 'rer_dependency_codes', 'rer_first_run'],
   product: ['runeditrun', 'foundation'].join('/'),
   requiredConfiguration: ['OWNER_EMAIL', 'SESSION_SECRET', 'SETUP_TOKEN', 'AUTH_ORIGIN', 'MAIL_PROVIDER'],
   exportRow(table, row) {

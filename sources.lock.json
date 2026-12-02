@@ -1252,7 +1252,7 @@
       "executable": false
     },
     "scripts/installer/archive-policy.mjs": {
-      "sha256": "04a5c2aa5c88451123de2b524c6f177969c72473729574de316e04efc5b59db3",
+      "sha256": "3c260896836d6f849c9c801a2ff65c2bb126128e515c1208af365c3c2db1ebb6",
       "executable": false
     },
     "scripts/installer/local.mjs": {
