@@ -431,7 +431,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         // The first category that is a failure mode code (by key, label or import name) classifies it; otherwise it moves in unclassified.
         const categories = String(mapped.value.categories ?? '').split(',').map(name => name.trim()).filter(Boolean)
         const failureMode = categories.map(name => matchCode(catalog, 'failure_mode', name)).find(Boolean) ?? null
-        if (categories.length && !failureMode) notice(source, 'no failure mode code matches the categories; retained as text', 'Categories')
+        if (categories.length && !failureMode) notice(source, `#${id} ${mapped.value.title}: no failure mode code matches its categories (${categories.join(', ')}); it moves in unclassified`, 'Categories')
         mapped.value.failureMode = failureMode?.id ?? null
         if (conflict('work', targetId, source)) return reject(source, 'already moved in earlier with different values')
         fieldsOnly(['ID', 'Title', 'Status', 'Work Type', 'Description', 'Asset', 'Asset ID', 'Completed on', 'Completed by', 'Assigned to', 'Categories', 'Recurrence', 'Schedule', 'Total Parts Cost', 'Total Time Cost', 'Additional Costs'])
