@@ -2655,6 +2655,7 @@ try {
         // Capture the restored history before the owner records a new access decision.
         const audit = await restored.api('audit', owner)
         const auditCsv = await (await restored.raw('/app/audit.csv', { cookie: owner })).text()
+        const automation = await restored.api('/automation/jobs', owner)
         assert.equal((await restored.submit('access.give', owner, { name: sam.name, email: sam.email, role: sam.role }, '/app/access')).searchParams.get('notice'), 'Saved.')
         const staff = await restored.signIn(sam.email)
         const admitted = await restored.api('me', staff)
@@ -2663,13 +2664,14 @@ try {
         const after = await read(restored, { owner, sam: staff })
         assert.equal(after.audit.rows[0].action, 'access.give')
         assert.equal(after.audit.rows[0].subject, sam.id)
+        assert.deepEqual(after.automation, { ...automation, sourceRevision: after.audit.rows[0].seq })
         const expected = structuredClone(before)
         for (const schedule of expected.schedules) { schedule.active = 0; schedule.overdue = false }
         for (const history of expected.histories) for (const schedule of history.asset.schedules) schedule.active = 0
         expected.schedules.sort((a,b) => a.id.localeCompare(b.id))
         after.schedules.sort((a,b) => a.id.localeCompare(b.id))
         for (const rule of expected.automation.rules) { rule.paused = 1; rule.reason = 'Restored inactive; review before resuming.' }
-        assert.deepEqual({ ...after, audit, auditCsv }, expected, 'restored records are preserved with schedules and automation inactive')
+        assert.deepEqual({ ...after, audit, auditCsv, automation }, expected, 'restored records are preserved with schedules and automation inactive')
       } finally { await restored.close() }
     } finally { await empty.remove() }
   })
