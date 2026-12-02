@@ -1,4 +1,5 @@
 import { printPacksJourney } from './print-packs.mjs'
+import { companySetupJourney } from './company-setup.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
 import { languageJourney } from './languages.mjs'
@@ -101,6 +102,7 @@ const unzip = buffer => {
 }
 
 try {
+  await check('Company answers open the installed site and preserve records on rerun', companySetupJourney)
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)
@@ -2650,17 +2652,20 @@ try {
         const mailCount = restored.mails.length
         assert.equal((await restored.raw('/auth/magic-link', { body: { email: sam.email } })).status, 202)
         assert.equal(restored.mails.length, mailCount, 'restored staff cannot sign in before accepting a new invitation')
-        assert.match(await (await restored.raw('/app/access', { cookie: owner })).text(), /Invitation required/)
+        const accessPage = await restored.raw('/app/access', { cookie: owner })
+        assert.equal(accessPage.status, 200)
+        assert.match(await accessPage.text(), /action="\/app\/do\/access\.give"[^>]*>[\s\S]*?name="email" value="sam@example\.test"/)
         await restored.api('access.give', owner, { name: sam.name, email: sam.email, role: 'maintainer' }, 409)
         // Capture the restored history before the owner records a new access decision.
         const audit = await restored.api('audit', owner)
         const auditCsv = await (await restored.raw('/app/audit.csv', { cookie: owner })).text()
         const { computedAt, ...spendReport } = await restored.api('spend-report', owner)
-        assert.equal((await restored.submit('access.give', owner, { name: sam.name, email: sam.email, role: sam.role }, '/app/access')).searchParams.get('notice'), 'Saved.')
+        assert.equal((await restored.submit('access.give', owner, { name: 'Stale name on a saved form', email: sam.email, role: sam.role }, '/app/access')).searchParams.get('error'), null)
         const staff = await restored.signIn(sam.email)
         const admitted = await restored.api('me', staff)
         assert.equal(admitted.id, sam.id)
         assert.equal(admitted.role, sam.role)
+        assert.equal(admitted.name, sam.name, 'reissuing access preserves the archived display name')
         const after = await read(restored, { owner, sam: staff })
         assert.equal(after.audit.rows[0].action, 'access.give')
         assert.equal(after.audit.rows[0].subject, sam.id)

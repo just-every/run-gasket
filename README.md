@@ -81,10 +81,11 @@ For an agent setting up a company's maintenance workspace, include `company`
 in the answers file. Its name and time zone initialize the first site, with
 an installer entry in the audit trail. After the owner claim, visitors can
 report equipment trouble using the supplied public company email or phone.
-The company website is used when neither direct contact is available. Staff
-sign in to Work and can register or import equipment using their existing
-permissions. Public fault forms still require an owner-approved portal and
-published equipment or location label.
+The company website is used when neither direct contact is available. With
+no public contact, the homepage offers staff sign-in. Staff can register or
+import equipment from their workspace using their existing permissions.
+Public fault forms require an owner-approved portal and published equipment
+or location label. Gasket enters and reports maintenance costs in USD.
 
 Queue waits report immediately with a reason and numeric one-based position,
 then refresh about every 15 seconds while waiting. Package mode has no queue status command; a waiting command reports its live position.

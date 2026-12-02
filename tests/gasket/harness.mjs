@@ -8,7 +8,7 @@ import { emittedWorker } from '../emitted-worker.mjs'
 import { offset } from './clock.mjs'
 import { installation as newInstallation } from './installation.mjs'
 
-export async function harness({ vars, bindings = {}, installation, clockOffset = offset, clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate } = {}) {
+export async function harness({ vars, bindings = {}, installation, buildRoot, clockOffset = offset, clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate } = {}) {
   const secret = () => randomBytes(32).toString('base64url')
   vars ??= { OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: secret(), SETUP_TOKEN: secret() }
   vars = { ...vars, ...bindings }
@@ -17,7 +17,7 @@ export async function harness({ vars, bindings = {}, installation, clockOffset =
   let worker
   try {
     if (owned) await installation.migrate()
-    worker = await emittedWorker(vars, { installation: installation.root, offset: clockOffset, instant: clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate }).catch(cause => {
+    worker = await emittedWorker(vars, { installation: installation.root, buildRoot, offset: clockOffset, instant: clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate }).catch(cause => {
       throw new Error(`Gasket's test Worker could not start with the prepared local D1 database: ${cause.message}`, { cause })
     })
   } catch (error) {

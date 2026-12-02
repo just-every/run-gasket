@@ -154,7 +154,16 @@ export async function recoveryJourney() {
       await restored.api('recovery.drill', signed, { receipt: recovery.restore.id, confirm: true })
       assert.equal((await restored.api('audit?action=recovery.drill', signed)).rows.length, 1, 'drill confirmation is idempotent')
 
-      const restoredLead=await restored.reinvite(signed,(await restored.api('members',signed)).find(m=>m.id===recoveryLead).email)
+      const heldLead = (await restored.api('members', signed)).find(m => m.id === recoveryLead)
+      const invitation = { name: heldLead.name, email: heldLead.email, role: heldLead.role }
+      await restored.api('access.give', signed, invitation)
+      const link = restored.mails.at(-1)?.text.match(/https:\/\/\S+/)?.[0]
+      const pendingToken = link && new URL(link).searchParams.get('token')
+      assert.ok(pendingToken)
+      assert.equal((await restored.submit('access.end', signed, { member: recoveryLead }, '/app/access')).searchParams.get('error'), null)
+      assert.equal((await restored.raw('/auth/confirm', { body: { token: pendingToken } })).status, 400, 'ending access invalidates the pending link')
+      assert.equal((await restored.api('members', signed)).find(m => m.id === recoveryLead).status, 'ended')
+      const restoredLead = await restored.reinvite(signed, heldLead.email)
       assert.equal((await restored.raw(`/api/gasket/conversations/${direct}`,{cookie:owner})).status,401,'a source session cannot read restored messages')
       assert.deepEqual(await restored.api(`conversations/${direct}`,signed),directOwner,'restored originals and owner unread state reconcile')
       assert.deepEqual(await restored.api(`conversations/${direct}`,restoredLead),directLead,'each participant keeps their independent read marker')

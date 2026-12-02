@@ -72,19 +72,21 @@ export async function giveAccess(env: Bindings, actor: Actor, input: Input, requ
   const member = await one(env, 'SELECT * FROM gk_members WHERE email = ?', email)
   const auth = operatorAuth(env)
   let operator = await operatorByEmail(env, request, email)
-  const needsInvite = operator && operator.status !== 'active'
-    && await one(env, 'SELECT 1 FROM oa_invitation_cancellations WHERE operator_id = ?', operator.id)
+  insist(!member?.operator_id || member.operator_id === operator?.id, 'account_mismatch', 409)
+  const needsInvite = operator !== null && operator.status !== 'active'
+    && Boolean(await one(env, 'SELECT 1 FROM oa_invitation_cancellations WHERE operator_id = ?', operator.id))
   const retainedMember = member?.status === 'active' && needsInvite
   insist(!member || member.status === 'ended' || retainedMember, 'already_has_access', 409)
   insist(!retainedMember || member.role === chosen, 'invitation_role_conflict', 409)
   insist(operator?.role !== 'owner', 'owner_access_fixed', 409)
-  const invited = !operator || Boolean(needsInvite)
-  if (invited) await auth.invite(request, { email, displayName: name, role: operator?.role ?? 'member', returnTo: '/app' })
+  const invited = !operator || needsInvite
+  if (invited) await auth.invite(request, { email, displayName: retainedMember ? member.name : name, role: operator?.role ?? 'member', returnTo: '/app' })
   else if (operator?.status === 'inactive') await auth.setOperatorStatus(request, operator.id, 'active')
   operator ??= await operatorByEmail(env, request, email)
-  insist(operator && (!member?.operator_id || member.operator_id === operator.id), 'account_mismatch', 409)
+  insist(operator, 'account_mismatch', 409)
   const id = member?.id ?? newId()
-  await commit(env, [member
+  // Reissuing the sign-in link must not overwrite a retained name or a concurrent role or access decision.
+  await commit(env, retainedMember ? [] : [member
     ? stmt(env, "UPDATE gk_members SET operator_id = ?, name = ?, role = ?, status = 'active' WHERE id = ?", operator.id, name, chosen, id)
     : stmt(env, "INSERT INTO gk_members (id, operator_id, email, name, role, status, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?)", id, operator.id, email, name, chosen, now())],
   { actor: actor.id, action: 'access.give', subject: id, detail: { email, role: chosen, invited } })
@@ -110,7 +112,9 @@ export async function endAccess(env: Bindings, actor: Actor, input: Input, reque
   insist(member.role !== 'owner', 'owner_access_fixed', 409)
   insist(member.status === 'active', 'access_ended', 409)
   const auth = operatorAuth(env), operator = (await auth.listOperators(request)).find(operator => operator.id === member.operator_id)
-  if (operator && operator.status !== 'inactive') {
+  if (operator?.status === 'invited') {
+    await auth.cancelInvitation(request, operator.id)
+  } else if (operator?.status === 'active') {
     await auth.setOperatorStatus(request, operator.id, 'inactive')
     for (const session of await auth.listSessions(request, operator.id)) if (session.active) await auth.revokeSession(request, session.id)
   }

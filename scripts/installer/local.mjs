@@ -17,10 +17,14 @@ const lifecycle = operatorInstaller({
   const file = join(root, 'src/branding.json');
   const current = await readFile(file, 'utf8');
   const branding = JSON.parse(current);
+  const { content } = JSON.parse(await readFile(join(root, 'src/first-run.json'), 'utf8'));
+  // RER carries the old branding contact forward when the company answers omit every contact field.
+  const clearContact = branding.contact && content && !['email', 'phone', 'address', 'website'].some(key => content[key]);
   const next = JSON.stringify({
    ...branding,
    name: input.APP_NAME ?? branding.name,
    primaryColor: input.PRIMARY_COLOR ?? branding.primaryColor,
+   ...(clearContact ? { contact: {} } : {}),
   }, null, 2) + '\n';
   if (next === current) return;
   await store.step('Saving application branding');

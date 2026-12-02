@@ -100,7 +100,7 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 #### GAS-01 — Set up the site and its people
 
-**Requirement.** The owner manages the initial maintenance site, its time zone and lead, maintainer, supervisor and agent memberships. Company setup answers can initialize the first site with its name and time zone. Once the owner is claimed, staff sign in to the work page and visitors see how to report equipment trouble using the supplied public company contacts. Setup keeps the existing site and leaves equipment, work and membership to staff with the appropriate authority. Installations without a company name use the manual setup flow. Phone-only membership and Google sign-in are specified by ADMIN-014 and ADMIN-015.
+**Requirement.** The owner manages the initial maintenance site, its time zone and lead, maintainer, supervisor and agent memberships. Company setup answers can initialize the first site with its name and time zone. When the company object omits its name, Run Edit Run reports the application name it assumed. Once the owner is claimed, staff sign in to the work page and visitors see how to report equipment trouble when public company contacts are available. Setup keeps the existing site and leaves equipment, work and membership to staff with the appropriate authority. Installations without company answers use the manual setup flow. Phone-only membership and Google sign-in are specified by ADMIN-014 and ADMIN-015.
 
 **Acceptance.**
 1. Through site and access pages and JSON/form doors, configure a site, invite and sign in each role, change one role and end access.
@@ -218,7 +218,7 @@ The primary journey: Bring the equipment estate across, triage a fault, plan qua
 
 #### HTTP-001 — Health, Lobby and real 404s
 
-**Requirement.** The installed origin presents Gasket’s branded Lobby and deployment identity. After company setup has created the first site and the owner has been claimed, the installed homepage presents equipment reporting contacts and a staff sign-in link. Unknown maintenance document and API routes are real not-found responses. Gasket is a free, MIT-licensed edition.
+**Requirement.** The installed origin presents Gasket’s branded Lobby and deployment identity. After company setup has created the first site and the owner has been claimed, the installed homepage presents a staff sign-in link and any available public equipment reporting contacts. Unknown maintenance document and API routes are real not-found responses. Gasket is a free, MIT-licensed edition.
 
 **Acceptance.**
 1. Request the installed Lobby, deployment health, unknown maintenance document, unknown API and an unknown health subpath; inspect branding, deployment identity and status, then try a private maintenance page signed out.

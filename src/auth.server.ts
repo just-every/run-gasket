@@ -60,6 +60,7 @@ export function operatorAuth(env: Bindings) {
  }
  return { ...auth,
   emailSignInAvailable: env.MAIL_PROVIDER !== 'none' && auth.emailSignInAvailable,
+  cancelInvitation: (request: Request, operator: string) => attributed(request, 'operator.status', () => auth.cancelInvitation(request, operator)),
   setRole: (request: Request, operator: string, role: 'owner' | 'member') => attributed(request, 'operator.role', () => auth.setRole(request, operator, role)),
   setOperatorStatus: (request: Request, operator: string, status: 'active' | 'inactive') => attributed(request, 'operator.status', () => auth.setOperatorStatus(request, operator, status)),
  }

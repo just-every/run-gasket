@@ -1,5 +1,5 @@
 {
-  "opens": "equipment reporting contacts at / and the maintenance workspace at /app when a company name is supplied",
+  "opens": "staff sign-in and any supplied equipment reporting contacts at /, and the maintenance workspace at /app",
   "takes": {
     "name": { "label": "maintenance site name" },
     "timeZone": { "label": "maintenance site time zone" },
