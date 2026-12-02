@@ -67,6 +67,16 @@ export function operatorAuth(env: Bindings) {
 }
 
 const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' }
+
+/** rer keeps operator@rer.invalid for its own operator account: a self email change never takes a @rer.invalid address.
+ *  Reads the body as Base's readInput does (JSON or a urlencoded form; Base refuses duplicate fields), so it sees the email the route would. */
+async function reservedEmailChange(request: Request) {
+ if (new URL(request.url).pathname !== '/auth/email' || request.method !== 'POST') return false
+ const type = request.headers.get('content-type')?.split(';')[0], text = await request.clone().text().catch(() => '')
+ let email: unknown
+ try { email = type === 'application/json' ? (JSON.parse(text) as { email?: unknown })?.email : type === 'application/x-www-form-urlencoded' ? new URLSearchParams(text).get('email') : undefined } catch { return false }
+ return typeof email === 'string' && email.trim().toLowerCase().endsWith('@rer.invalid')
+}
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
  if (url.pathname.startsWith('/.well-known/rer-') || url.pathname.startsWith('/auth/dependencies/')) {
@@ -85,6 +95,7 @@ export async function authResponse(request: Request, original: Bindings): Promis
   const page = await createSignInHandler(operatorAuth(env), { defaultReturnTo: '/setup' })(request)
   if (page) return fontDocumentResponse(page)
  }
+ if (await reservedEmailChange(request)) return Response.json({ error: 'email_reserved' }, { status: 403, headers: privateHeaders })
  if (url.pathname.startsWith('/auth/')) {
   const response = await createAuthHandler(operatorAuth(env))(request)
   if (env.MAIL_PROVIDER === 'none' && response?.status === 503 && response.headers.get('content-type')?.startsWith('application/json')) {

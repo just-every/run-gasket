@@ -171,6 +171,9 @@ try {
     await h.api('access.give', cookie.owner, { name: 'Again', email: 'max@example.test', role: 'lead' }, 409)
     // rer's operator (the member account `rer signin --as operator` adds to sign-in) joins as an agent on first
     // sign-in: it reads the register and is refused a write. Any other member without a Gasket role stays out.
+    // Nobody takes the reserved address by changing their own sign-in email.
+    const taken = await h.raw('/auth/email', { cookie: cookie.max, body: { email: ' Operator@RER.invalid' } })
+    assert.deepEqual([taken.status, (await taken.json()).error], [403, 'email_reserved'])
     const db = await h.database()
     for (const [id, email] of [['rer-operator', 'operator@rer.invalid'], ['no-role', 'norole@example.test']]) await db.prepare("INSERT INTO oa_operators (id, email, display_name, role, status, created_at) VALUES (?, ?, ?, 'member', 'active', ?)").bind(id, email, email, Date.now()).run()
     const operator = await h.signIn('operator@rer.invalid')
