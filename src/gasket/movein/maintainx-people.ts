@@ -18,16 +18,23 @@ export function apiPage(bytes: Uint8Array, key: 'users' | 'maintenancePlans'): R
   let page
   try { page = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
   catch { insist(false, 'invalid_maintainx_api_json') }
+  if (key === 'users' && (Array.isArray(page) || page?.user)) {
+    const details = Array.isArray(page) ? page : [page]
+    insist(details.every(item => item?.user && typeof item.user === 'object' && !Array.isArray(item.user)), 'invalid_maintainx_user_details')
+    return details.map(item => item.user)
+  }
   insist(page && Array.isArray(page[key]) && page[key].every((user: unknown) => user && typeof user === 'object' && !Array.isArray(user)), 'invalid_maintainx_api_page')
   insist(page.nextCursor === null && page.nextPageUrl === null, 'maintainx_api_incomplete_page')
   return page[key]
 }
 
+export const sourceName = (user: Record<string, Json>) => [user.firstName, user.lastName].filter(part => typeof part === 'string').join(' ').trim()
+
 export function person(user: Record<string, Json>) {
   const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : ''
-  const name = [user.firstName, user.lastName].filter(part => typeof part === 'string').join(' ').trim()
+  const name = sourceName(user)
   const dated = (date: Json) => typeof date === 'string' && Number.isFinite(Date.parse(date))
-  if (!dated(user.createdAt)) return { reason: 'no current organization membership evidenced by createdAt' }
+  if (user.removedFromOrganization === true || !dated(user.createdAt)) return { reason: 'no current organization membership evidenced by createdAt' }
   if (!dated(user.lastVisitedAt)) return { reason: 'no prior organization visit or accepted membership evidenced' }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return { reason: 'no usable email; phone-only identities require separate mapping' }
   if (!name || name.length > 120) return { reason: 'no usable display name' }

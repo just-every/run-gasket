@@ -22,6 +22,7 @@ export async function moveInPage(env: Bindings, actor: Actor, url: URL) {
     ${fileField('Asset status export (CSV)', 'assetStatus', { accept: '.csv', hint: 'Optional. Completed Offline episodes become downtime history.' })}
     ${fileField('Maintenance plans (JSON)', 'plans', { accept: '.json', hint: 'Optional. Listed by ID in the receipt for separate schedule mapping.' })}
     ${can(actor, 'site.manage') ? fileField('MaintainX users (JSON)', 'users', { accept: '.json', hint: 'Optional. Owner only. Enrolls eligible active Full Users as maintainers without sending invitations.' }) : ''}
+    ${select('Currency used by MaintainX', 'sourceCurrency', [{value: '', label: 'Use currency in file, or report unconfirmed costs'}, {value: 'USD', label: 'I confirmed the export uses US dollars'}], '', {required: false})}
     ${select('Dates in the exports', 'dateFormat', [{ value: 'MDY', label: 'Month first (MaintainX default, 04/28/2026)' }, { value: 'DMY', label: 'Day first (28/04/2026)' }], 'MDY')}
     <div class="gk-actions"><button type="submit">Dry run</button></div></form><p class="gk-hint">A dry run reads the files and writes nothing.</p>`, { id: 'upload' })
   const journal = card('Move-in journal', jobs.length ? table(['Applied', 'State'], jobs.map(job => [h`${showInstant(job.appliedAt, actor.zone)}<span class="gk-sub">${job.by ?? '—'} · ${showNumber(job.effects)} source row${job.effects === 1 ? '' : 's'}</span>`,

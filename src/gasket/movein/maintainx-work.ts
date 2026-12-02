@@ -13,8 +13,8 @@ export const workKind = (text: string) => /^preventive$/i.test(text) ? 'preventi
 
 /** A MaintainX money cell ("$1,234.50", "86", blank) in whole cents; blank is not recorded; anything else is refused. */
 export function cents(text: string): number | null | undefined {
+  if (!text.trim()) return null
   const value = text.trim().replace(/^\$\s*/, '')
-  if (!value) return null
   if (!/^\d{1,3}(,\d{3})*(\.\d{1,2})?$|^\d+(\.\d{1,2})?$/.test(value)) return undefined
   const [whole, fraction = ''] = value.replace(/,/g, '').split('.')
   const amount = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))

@@ -862,7 +862,7 @@ legal retention, full metadata erasure or complete multi-site archive coverage.
 
 ## MaintainX move-in
 
-With a current native owner or maintenance-lead session, send `POST /api/gasket/import.preview` with the fields in [IMPORT.md](IMPORT.md). Use multipart files or JSON objects of the form `{"filename":"assets.csv","base64":"…","type":"text/csv"}`. A roster upload requires the owner session at preview, apply, resume and undo. No provider credentials are accepted.
+With a current native owner or maintenance-lead session, send `POST /api/gasket/import.preview` with the fields in [IMPORT.md](IMPORT.md). Use multipart files or JSON objects of the form `{"filename":"assets.csv","base64":"…","type":"text/csv"}`. When priced rows omit their currency code, use `sourceCurrency: "USD"` after confirming the source currency. A roster upload requires the owner session at preview, apply, resume and undo. No provider credentials are accepted.
 
 Review `entities` (input, create, unchanged and notCarried per source entity), `rejected` (source ID, file position and reason) and `attention` (reported field differences). The `conflicts` list identifies changed source rows or mappings already in the journal. These block apply before any writes. Send the same files and the reviewed `fingerprint` to `POST /api/gasket/import.apply`. The response includes the job ID, state, checkpoint, total and reviewed reconciliation. Counts describe the reviewed plan while a job is applying.
 

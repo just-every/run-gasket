@@ -17,7 +17,7 @@ import { WORK_NEEDS, cents, isOpenWork, mapOpenWork, mapWork } from './maintainx
 import { assetCustomMapping, type CustomMapping } from './maintainx-custom'
 import { KINDS, gasketTargets } from './target'
 
-import { apiPage, person, roster } from './maintainx-people'
+import { apiPage, person, roster, sourceName } from './maintainx-people'
 
 const namespace = 'maintainx', mappingVersion = 'maintainx-csv-1', destination = 'register'
 const FILE_BYTES = 4_000_000
@@ -31,6 +31,7 @@ const NEEDS: Record<typeof CSV_FILES[number], string[]> = {
   work: WORK_NEEDS,
   assetStatus: ['ID', 'Asset ID', 'Status', 'Started At'],
 }
+const METER_FIELDS = ['Meter ID', 'Meter Name', 'Asset Name', 'Unit of Measure (U/M)']
 const COUNTER_UNITS = /^(h|hr|hrs|hour|hours|km|kms|kilometres|kilometers|mi|mile|miles|cycle|cycles|count|counts|start|starts)$/i
 
 export type DateOrder = 'MDY' | 'DMY'
@@ -108,9 +109,17 @@ function importContext(actor: Actor, env: Bindings, includePeople = false): D1Im
  * against the readings dated before and after it, from the file and already in Gasket.
  * Returns the reason each refused row (by row number) is refused. */
 function counterOrder(table: { rows: { cells: string[]; row: number }[]; read: ReturnType<typeof columns> }, parse: (text: string) => string | null, today: string, native: { meter_id: string; value: string; takenOn: string }[]) {
+  const definitions = new Map<string, string[]>()
   const refused = new Map<number, string>(), byMeter = new Map<string, { row: number; value: string; takenOn: string }[]>()
   for (const { cells, row } of table.rows) {
     const meterId = table.read.get(cells, 'Meter ID'), takenOn = parse(table.read.get(cells, 'Entered On'))
+    const definition = METER_FIELDS.slice(1).map(key => table.read.get(cells, key))
+    const first = definitions.get(meterId)
+    if (first && first.some((value, i) => value !== definition[i])) {
+      refused.set(row, 'meter name, asset or unit differs from the definition for this Meter ID')
+      continue
+    }
+    if (!first) definitions.set(meterId, definition)
     if (!meterId || !takenOn || takenOn > today) continue
     let value: string
     try { value = meterNumber(table.read.get(cells, 'Reading')) } catch { continue }
@@ -133,8 +142,22 @@ function counterOrder(table: { rows: { cells: string[]; row: number }[]; read: R
 }
 
 async function build(env: Bindings, actor: Actor, input: Input) {
+  const uploadFields = FILES.flatMap(name => [name, name + '_b64', name + '_name'])
+  input.only([...uploadFields, 'dateFormat', 'fingerprint', 'returnTo', 'sourceCurrency', 'customMapping', 'customColumn', 'customField'])
+  const supplied = new Set<string>()
+  for (const [key] of input.entries()) {
+    if (!uploadFields.includes(key)) continue
+    insist(!supplied.has(key), 'duplicate_' + key)
+    supplied.add(key)
+  }
+  for (const name of FILES) {
+    insist(!(input.has(name) && input.has(name + '_b64')), 'duplicate_' + name)
+    insist(input.has(name + '_name') === input.has(name + '_b64'), 'incomplete_' + name)
+  }
   const order = (input.text('dateFormat', { optional: true, max: 3 }) || 'MDY') as DateOrder
   insist(order === 'MDY' || order === 'DMY', 'invalid_dateFormat')
+  const sourceCurrency = input.text('sourceCurrency', { optional: true, max: 3 }).toUpperCase()
+  insist(!sourceCurrency || /^[A-Z]{3}$/.test(sourceCurrency), 'invalid_sourceCurrency')
   const files: Partial<Record<FileName, KitFile>> = {}
   for (const name of FILES) { const file = await kitFile(input, name, name !== 'assets'); if (file) files[name] = file }
   const context = importContext(actor, env, !!files.users)
@@ -143,12 +166,20 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     const local = parse(text)
     if (!local) return null
     const offset = text.match(/(Z|[+-]\d{2}:?\d{2})$/)?.[1]
-    const value = offset ? Date.parse(text.replace(' ', 'T').replace(/T(\d):/, 'T0$1:')) : zonedInstant(actor.zone, local)
+    const seconds = text.trim().match(/\d{1,2}:\d{2}:(\d{2})(?:\.(\d+))?/)
+    if (seconds && Number(seconds[1]) > 59) return null
+    const subMinute = seconds ? Number(seconds[1]) * 1000 + Number((seconds[2] ?? '').padEnd(3, '0').slice(0, 3)) : 0
+    const value = offset ? Date.parse(text.replace(' ', 'T').replace(/T(\d):/, 'T0$1:')) : zonedInstant(actor.zone, local) + subMinute
     return Number.isFinite(value) ? value : null
   }
-  const carry: Record<string, string> = { dateFormat: order }
+  const carry: Record<string, string> = { dateFormat: order, sourceCurrency }
   const artifacts: SourceBundle['artifacts'] = [], records: SourceRecord[] = []
   const tables: Partial<Record<typeof CSV_FILES[number], { header: string[]; rows: { cells: string[]; row: number }[]; read: ReturnType<typeof columns>; hash: string; filename: string }>> = {}
+  const prior = new Map((await all<{ identity: string; source_hash: string; effects_hash: string; source_row: number | null }>(env,
+    `SELECT s.identity,s.source_hash,s.effects_hash,json_extract(p.record_json,'$.location.row') AS source_row
+     FROM ik_sources s JOIN ik_jobs j ON j.id=s.job_id LEFT JOIN ik_provenance p ON p.source_identity=s.identity AND p.job_id=s.job_id AND p.reversed=0
+     WHERE j.destination=? AND j.namespace=?`,
+    destination, namespace)).map(row => [row.identity, row]))
   const record = (kind: string, sourceId: string, payload: Json, file: { hash: string; filename: string }, row: number) =>
     records.push({ namespace, kind, sourceId, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: file.hash, location: { artifact: file.filename, row } })
   function jsonRecords(kind: string, rows: Record<string, Json>[], file: { hash: string; filename: string }) {
@@ -174,6 +205,8 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     const sheet = readCsv(file.bytes, file.filename)
     insist(sheet.rows.length >= 1, `${name}_empty`)
     const read = columns(sheet.rows[0])
+    insist(read.unique, name + '_duplicate_columns')
+    insist(sheet.rows.slice(1).every(row => row.length <= sheet.rows[0].length), name + '_extra_cells')
     const missing = NEEDS[name].filter(column => !read.has(column))
     if (missing.length) throw new GasketError(`${name}_columns`, 400, { needs: NEEDS[name], missing })
     tables[name] = { header: sheet.rows[0], rows: sheet.rows.slice(1).map((cells, index) => ({ cells, row: index + 2 })), read, hash, filename: file.filename }
@@ -181,6 +214,16 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   const custom = await assetCustomMapping(env, input, tables.assets!.header)
   carry.customMapping = custom.carry
   const cellsOf = (table: NonNullable<(typeof tables)[typeof CSV_FILES[number]]>, cells: string[]) => Object.fromEntries(table.header.map((header, index) => [header || `column ${index + 1}`, cells[index] ?? '']))
+  type CsvTable = NonNullable<typeof tables.assets>
+  function csvRecord(kind: string, id: string, table: CsvTable, cells: string[], row: number, extra?: { duplicate: boolean }) {
+    const allCells = cellsOf(table, cells)
+    // Existing journals from the original CSV adapter include the row number in the payload hash.
+    const previous = prior.get(sourceIdentity(destination, namespace, kind, id))
+    const legacy = { row: previous?.source_row ?? row, ...extra, cells: allCells }
+    const payload = previous?.source_hash === sha256(canonicalJson(legacy)) ? legacy
+      : { ...extra, cells: kind === 'meter' ? Object.fromEntries(METER_FIELDS.map(key => [key, table.read.get(cells, key)])) : allCells }
+    record(kind, id, payload, table, row)
+  }
   // Source identity follows MaintainX's ID, so a later export of the same record is recognised.
   // A repeated ID (or a row without one) gets its own identity and is rejected in mapping.
   for (const [name, kind] of [['assets', 'asset'], ['parts', 'part']] as const) {
@@ -189,28 +232,53 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       const id = table.read.get(row.cells, 'ID')
       const sourceId = id && !seen.has(id) ? `${kind}:${id}` : `${kind}:${id || 'no-id'}:row-${row.row}`
       if (id) seen.add(id)
-      record(kind, sourceId, { row: row.row, cells: cellsOf(table, row.cells) }, table, row.row)
+      csvRecord(kind, sourceId, table, row.cells, row.row)
     }
   }
+  const submittedReadings = new Set<string>()
   const readings = tables.readings
+  const priorReadings = readings ? await all<{ id: string; meter_id: string; value: string; takenOn: string; sourceId: string | null }>(env,
+    `SELECT r.id,r.meter_id,r.value,r.taken_on AS takenOn,json_extract(p.record_json,'$.sourceId') AS sourceId
+     FROM gk_readings r LEFT JOIN ik_provenance p ON p.destination=? AND p.target_kind='reading' AND p.target_id=r.id AND p.reversed=0
+     ORDER BY r.taken_on,r.id`, destination) : []
   if (readings) {
     const meters = new Map<string, number>()
     for (const row of readings.rows) { const id = readings.read.get(row.cells, 'Meter ID'); if (id && !meters.has(id)) meters.set(id, row.row) }
-    for (const [id, row] of meters) record('meter', `meter:${id}`, { row, cells: cellsOf(readings, readings.rows.find(item => item.row === row)!.cells) }, readings, row)
-    // A reading is identified by its content; identical repeated rows are numbered by occurrence.
+    for (const [id, row] of meters) csvRecord('meter', `meter:${id}`, readings, readings.rows.find(item => item.row === row)!.cells, row)
+    // The export has no reading ID. Use meter and source instant, distinguishing multiple readings at that instant.
     const occurrences = new Map<string, number>()
-    for (const row of readings.rows) {
-      const key = `reading:${readings.read.get(row.cells, 'Meter ID')}:${sha256(row.cells.join('\u001f')).slice(0, 24)}`
+    const occurrenceId = (key: string) => {
       const count = (occurrences.get(key) ?? 0) + 1
       occurrences.set(key, count)
-      record('reading', count === 1 ? key : `${key}:${count}`, { row: row.row, cells: cellsOf(readings, row.cells) }, readings, row.row)
+      return count === 1 ? key : `${key}:${count}`
+    }
+    const legacyByMinute = new Map<string, string[]>()
+    for (const prior of priorReadings) {
+      if (!prior.sourceId || !/:[0-9a-f]{24}(?::\d+)?$/.test(prior.sourceId)) continue
+      const key = prior.meter_id + ':' + prior.takenOn
+      const ids = legacyByMinute.get(key) ?? []
+      ids.push(prior.sourceId)
+      legacyByMinute.set(key, ids)
+    }
+    for (const row of readings.rows) {
+      const meter = readings.read.get(row.cells, 'Meter ID'), entered = readings.read.get(row.cells, 'Entered On')
+      const stableId = occurrenceId(`reading:${meter}:at-${instant(entered) ?? sha256(entered)}`)
+      const oldId = occurrenceId(`reading:${meter}:${sha256(row.cells.join('\u001f')).slice(0, 24)}`)
+      const known = (id: string) => prior.has(sourceIdentity(destination, namespace, 'reading', id))
+      const candidates = legacyByMinute.get(targetIds.meter(meter) + ':' + parse(entered))
+      const legacy = candidates?.find(id => !submittedReadings.has(targetIds.reading(meter, id)))
+      // Earlier adapters hashed the selected columns in their exported order. Reuse the journal identity
+      // or surface a source-content conflict if the old and new observations cannot be reconciled.
+      const sourceId = known(stableId) ? stableId : known(oldId) ? oldId : legacy ?? stableId
+      submittedReadings.add(targetIds.reading(meter, sourceId))
+      csvRecord('reading', sourceId, readings, row.cells, row.row)
     }
   }
   // Work history last, so an undo removes it before the assets it names.
   const work = tables.work, workSeen = new Set<string>()
   if (work) for (const row of work.rows) {
     const id = work.read.get(row.cells, 'ID')
-    record('work', id && !workSeen.has(id) ? `work:${id}` : `work:${id || 'no-id'}:row-${row.row}`, { row: row.row, cells: cellsOf(work, row.cells) }, work, row.row)
+    csvRecord('work', id && !workSeen.has(id) ? `work:${id}` : `work:${id || 'no-id'}:row-${row.row}`, work, row.cells, row.row)
     if (id) workSeen.add(id)
   }
 
@@ -220,8 +288,8 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     const id = assetStatus.read.get(row.cells, 'ID')
     const duplicate = statusRows.has(id)
     if (id) statusRows.add(id)
-    record('assetStatus', `assetStatus:${id || 'no-id'}${!id || duplicate ? `:row-${row.row}` : ''}`,
-      { row: row.row, duplicate, cells: cellsOf(assetStatus, row.cells) }, assetStatus, row.row)
+    csvRecord('assetStatus', `assetStatus:${id || 'no-id'}${!id || duplicate ? `:row-${row.row}` : ''}`,
+      assetStatus, row.cells, row.row, { duplicate })
   }
 
   // What Gasket already holds, so duplicates are refused rather than merged.
@@ -235,17 +303,23 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     const ids = assignable.get(key) ?? new Set<string>()
     ids.add(id); assignable.set(key, ids)
   }
-  for (const member of people) {
+  const rosterNames = new Map<string, number>()
+  for (const record of records) {
+    if (record.kind !== 'member') continue
+    const name = sourceName((record.payload as { fields: Record<string, Json> }).fields).toLowerCase()
+    rosterNames.set(name, (rosterNames.get(name) ?? 0) + 1)
+  }
+  for (const member of files.users ? [] : people) {
     if (member.admitted && member.operatorStatus === 'active' && ['owner', 'lead', 'maintainer'].includes(member.role)) addAssignee(member.name, member.id)
   }
   const assigneeFor = (name: string) => {
+    if (files.users && rosterNames.get(name.toLowerCase()) !== 1) return null
     const ids = assignable.get(name.toLowerCase())
     return ids?.size === 1 ? [...ids][0] : null
   }
   const emailSeen = new Set<string>()
   const existingAssets = await all<{ id: string; name: string }>(env, 'SELECT id, name FROM gk_assets WHERE retired_at IS NULL')
   const existingAssetIds = new Set(existingAssets.map(asset => asset.id))
-  const nativeReadings = await all<{ meter_id: string; value: string; takenOn: string }>(env, "SELECT meter_id, value, taken_on AS takenOn FROM gk_readings WHERE origin = 'native' ORDER BY taken_on")
   // ASSET-004: imported criticality and work categories map onto the central catalog.
   const catalog = await codeList(env)
   const claimed = new Map((await all(env, 'SELECT target_kind, target_id, record_json FROM ik_provenance WHERE destination = ? AND reversed = 0', destination)).map(row => [`${row.target_kind}:${row.target_id}`, JSON.parse(row.record_json).sourceIdentity as string]))
@@ -285,8 +359,8 @@ async function build(env: Bindings, actor: Actor, input: Input) {
   // Assets an earlier apply of this same export created are the same assets, not a second match.
   for (const asset of existingAssets) { const ids = assetsByName.get(asset.name.toLowerCase()) ?? []; if (!ids.includes(asset.id)) assetsByName.set(asset.name.toLowerCase(), [...ids, asset.id]) }
   const acceptedAssets = new Set<string>()
-  const meterAsset = new Map<string, string>(), meterKind = new Map<string, string>()
-  const counterRejections = readings ? counterOrder(readings, parse, today, nativeReadings) : new Map<number, string>()
+  const meterAsset = new Map<string, string>()
+  const counterRejections = readings ? counterOrder(readings, parse, today, priorReadings.filter(row => !submittedReadings.has(row.id))) : new Map<number, string>()
 
   const plan = await planD1Import({ artifacts, records, diagnostics: [] }, {
     version: mappingVersion,
@@ -305,20 +379,28 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         if (emailSeen.has(email)) return reject(source, 'duplicate email in this roster')
         emailSeen.add(email)
         if (existing?.role === 'owner' && fields.role === 'ADMIN' && existing.admitted && existing.operatorStatus === 'active') {
+          addAssignee(name, existing.id)
           matched.add(source.sourceId)
           if (existing.name !== name) notice(source, 'existing Gasket owner display name retained', 'firstName/lastName')
           return { effects: [], unmapped: [{ reason: 'Existing installation owner matched by email; existing access retained.' }] }
         }
         if (fields.role !== 'MEMBER' || fields.customRole) return reject(source, 'source role needs an explicit Gasket access decision; only standard Full Users are enrolled')
+        if (fields.removedFromOrganization !== false || fields.customRole !== null) return reject(source, 'standard Full User access is unconfirmed; include current user detail with removedFromOrganization false and customRole null')
         if (existing && (existing.id !== targetId || existing.role !== 'maintainer' || !existing.admitted || existing.operatorStatus !== 'active')) return reject(source, 'email already belongs to a Gasket account; existing access is unchanged')
         if (conflict('member', targetId, source)) return reject(source, 'source user ID is already associated with a different account')
         addAssignee(name, targetId)
         for (const field of ['phoneNumber', 'hourlyRate', 'extraFields']) if (fields[field] != null) notice(source, 'retained in source only', field)
         return { effects: [effect('member', targetId, { name, email, role: 'maintainer', createdAt: Date.parse(String(fields.createdAt)) })] }
       }
-      const payload = source.payload as { row: number; duplicate?: boolean; cells: Record<string, string> }
+      const rowNumber = source.location.row!
+      const payload = source.payload as { duplicate?: boolean; cells: Record<string, string> }
       const header = Object.keys(payload.cells), values = Object.values(payload.cells), read = columns(header)
       const get = (name: string) => read.get(values, name)
+      const currencyIssue = () => {
+        const currencies = [sourceCurrency, get('Currency').toUpperCase(), get('Currency Code').toUpperCase()].filter(Boolean)
+        if (!currencies.length) return 'source currency is unspecified; confirm USD to import monetary values'
+        if (currencies.some(currency => currency !== 'USD')) return 'source currency is not USD; no conversion applied'
+      }
       const fieldsOnly = (carried: string[]) => {
         const native = new Set(carried)
         for (const field of header) {
@@ -333,7 +415,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         const id = get('ID')
         if (!id || payload.duplicate) return reject(source, id ? 'duplicate asset status ID' : 'missing asset status ID')
         if (get('Status').toLowerCase() !== 'offline') return reject(source, 'status is not an Offline episode; no downtime is inferred')
-        if (!get('Ended At')) return reject(source, 'ongoing outage requires a current site-state decision; no live downtime was opened')
+        if (!get('Ended At') || /^current$/i.test(get('Ended At'))) return reject(source, 'ongoing outage requires a current site-state decision; no live downtime was opened')
         const asset = targetIds.asset(get('Asset ID'))
         if (!acceptedAssets.has(asset) && !existingAssetIds.has(asset)) return reject(source, 'asset ID does not resolve to a carried asset')
         const start = parse(get('Started At')), end = parse(get('Ended At'))
@@ -349,7 +431,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       if (source.kind === 'asset') {
         const id = get('ID'), name = get('Name'), location = get('Location')
         if (!id) return reject(source, 'no MaintainX ID')
-        if (assetRows.get(id) !== payload.row) return reject(source, `duplicate of row ${assetRows.get(id)} (same MaintainX ID)`)
+        if (assetRows.get(id) !== rowNumber) return reject(source, `duplicate of row ${assetRows.get(id)} (same MaintainX ID)`)
         if (!name) return reject(source, 'no asset name')
         if (!location) return reject(source, 'no location: set it in MaintainX and export again, or register the asset in Gasket')
         const tag = get('QR/Barcode') || `MX-${id}`
@@ -363,7 +445,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         let customValues: Record<string, Json>
         try { customValues = custom.values(payload.cells, category) }
         catch (error) { if (!(error instanceof GasketError)) throw error; return reject(source, error.code) }
-        tagsSeen.set(tag.toLowerCase(), payload.row)
+        tagsSeen.set(tag.toLowerCase(), rowNumber)
         acceptedAssets.add(targetId)
         const notes = [get('Description'), get('Notes'), [get('Manufacturer'), get('Model'), get('Year')].filter(Boolean).join(' '), get('Parent') ? `Parent asset in MaintainX: ${get('Parent')}` : ''].filter(Boolean).join('\n') || null
         if (get('Parent')) notice(source, 'parent retained as a note; the asset is not placed in a hierarchy', 'Parent')
@@ -379,18 +461,21 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       if (source.kind === 'part') {
         const id = get('ID'), name = get('Name')
         if (!id) return reject(source, 'no MaintainX ID')
-        if (partRows.get(id) !== payload.row) return reject(source, `duplicate of row ${partRows.get(id)} (same MaintainX ID)`)
+        if (partRows.get(id) !== rowNumber) return reject(source, `duplicate of row ${partRows.get(id)} (same MaintainX ID)`)
         if (!name) return reject(source, 'no part name')
         const number = get('Part Numbers').split(',')[0]?.trim() || `MX-${id}`
         if (partNumbers.has(number.toLowerCase())) return reject(source, 'part number is already used by another row in this export')
         if (occupiedNumbers.has(number.toLowerCase()) && occupiedNumbers.get(number.toLowerCase()) !== targetIds.part(id)) return reject(source, `part number ${number} is already used by a part entered in Gasket`)
         let opening: number, minimum: number
-        try { opening = toMilli(get('Quantity') || '0', 'quantity', { allowZero: true }) } catch { return reject(source, `quantity "${get('Quantity')}" is not a number of at most three decimal places`) }
+        try { opening = toMilli(get('Quantity'), 'quantity', { allowZero: true }) } catch { return reject(source, `quantity "${get('Quantity')}" is not a number of at most three decimal places`) }
         try { minimum = toMilli(get('Minimum Quantity') || '0', 'minimum', { allowZero: true }) } catch { return reject(source, `minimum quantity "${get('Minimum Quantity')}" is not a number of at most three decimal places`) }
         const targetId = targetIds.part(id)
         if (conflict('part', targetId, source)) return reject(source, 'already moved in earlier with different values')
         const unitPrice = cents(get('Unit Cost')), sourceTotal = cents(get('Total Cost'))
         if (unitPrice === undefined || sourceTotal === undefined) return reject(source, 'Unit Cost or Total Cost is not a supported USD amount')
+        const issue = currencyIssue()
+        if ((unitPrice !== null || sourceTotal !== null) && issue) return reject(source, issue)
+        if (opening === 0 && sourceTotal) return reject(source, 'nonzero Total Cost for zero opening quantity')
         const value = unitPrice === null ? null : (BigInt(unitPrice) * BigInt(opening) + 500n) / 1000n
         if (value !== null && value > BigInt(Number.MAX_SAFE_INTEGER)) return reject(source, 'opening valuation exceeds supported cents')
         const openingValueCents = value === null ? sourceTotal : Number(value)
@@ -404,7 +489,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       if (source.kind === 'work') {
         const id = get('ID')
         if (!id) return reject(source, 'no MaintainX ID')
-        if (workRows.get(id) !== payload.row) return reject(source, `duplicate of row ${workRows.get(id)} (same MaintainX ID)`)
+        if (workRows.get(id) !== rowNumber) return reject(source, `duplicate of row ${workRows.get(id)} (same MaintainX ID)`)
         const assetFor: Parameters<typeof mapWork>[1]['assetFor'] = (assetId, assetName) => {
           // By MaintainX asset ID when the export carries it, else by exact name, as meters are.
           const byId = assetId ? targetIds.asset(assetId) : null
@@ -428,6 +513,8 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         if (claimed.has(`open:${targetId}`)) return reject(source, 'source work is already native open work; reconcile its status in Gasket before cutover')
         const mapped = mapWork(get, { parse, today, assetFor })
         if ('refused' in mapped) return reject(source, mapped.refused)
+        const issue = currencyIssue()
+        if (issue && ['partsCents', 'laborCents', 'otherCents'].some(key => mapped.value[key] !== null)) return reject(source, issue)
         // The first category that is a failure mode code (by key, label or import name) classifies it; otherwise it moves in unclassified.
         const categories = String(mapped.value.categories ?? '').split(',').map(name => name.trim()).filter(Boolean)
         const failureMode = categories.map(name => matchCode(catalog, 'failure_mode', name)).find(Boolean) ?? null
@@ -447,7 +534,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
         const kind = COUNTER_UNITS.test(unit) ? 'counter' : 'gauge'
         const targetId = targetIds.meter(id)
         if (conflict('meter', targetId, source)) return reject(source, 'already moved in earlier with different values')
-        meterAsset.set(id, matches[0]); meterKind.set(id, kind)
+        meterAsset.set(id, matches[0])
         counted('meter', targetId)
         return { effects: [effect('meter', targetId, { asset: matches[0], name: get('Meter Name') || `Meter ${id}`, unit, kind })] }
       }
@@ -459,7 +546,7 @@ async function build(env: Bindings, actor: Actor, input: Input) {
       const takenOn = parse(get('Entered On'))
       if (!takenOn) return reject(source, `Entered On "${get('Entered On')}" is not a date and time Gasket can read`)
       if (takenOn > today) return reject(source, 'reading is dated in the future')
-      if (meterKind.get(meterId) === 'counter' && counterRejections.has(payload.row)) return reject(source, counterRejections.get(payload.row)!)
+      if (counterRejections.has(rowNumber)) return reject(source, counterRejections.get(rowNumber)!)
       const targetId = targetIds.reading(meterId, source.sourceId)
       if (conflict('reading', targetId, source)) return reject(source, 'already moved in earlier')
       fieldsOnly(['Meter ID', 'Meter Name', 'Asset Name', 'Unit of Measure (U/M)', 'Reading', 'Entered On', 'Entered By'])
@@ -468,9 +555,6 @@ async function build(env: Bindings, actor: Actor, input: Input) {
     },
   }, context)
 
-  const prior = new Map((await all<{ identity: string; source_hash: string; effects_hash: string }>(env,
-    'SELECT s.identity,s.source_hash,s.effects_hash FROM ik_sources s JOIN ik_jobs j ON j.id=s.job_id WHERE j.destination=? AND j.namespace=?',
-    destination, namespace)).map(row => [row.identity, row]))
   const conflicts: Preview['conflicts'] = []
   const entities: Preview['entities'] = {}
   for (const entry of plan.entries) {

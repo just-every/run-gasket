@@ -1,3 +1,4 @@
+import { maintainxReconciliation } from './maintainx-reconciliation.mjs'
 import { maintainxMigrationJourney } from './maintainx-migration.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { messagesJourney } from './messages.mjs'
@@ -102,6 +103,7 @@ const unzip = buffer => {
 }
 
 try {
+  await check('MaintainX source reconciliation and receipt access', maintainxReconciliation)
   await check('MaintainX organization export through the agent door', maintainxMigrationJourney)
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
@@ -536,7 +538,7 @@ try {
   })
 
   await check('GAS-12 MaintainX move-in', async () => {
-    const files = { assets: file('maintainx-assets.csv', assetsCsv), parts: file('maintainx-parts.csv', partsCsv), readings: file('maintainx-meter-readings.csv', readingsCsv) }
+    const files = { sourceCurrency: 'USD', assets: file('maintainx-assets.csv', assetsCsv), parts: file('maintainx-parts.csv', partsCsv), readings: file('maintainx-meter-readings.csv', readingsCsv) }
     await h.api('import.preview', cookie.max, files, 403)
     const before = (await h.api('assets', cookie.lead)).length
     const preview = await h.api('import.preview', cookie.lead, files)
@@ -647,7 +649,7 @@ try {
   })
 
   await check('MIG-002 MaintainX completed work history across date ranges', async () => {
-    const first = { assets: file('maintainx-assets-2.csv', historyAssetsCsv), work: file('maintainx-work-orders-q1.csv', workCsv) }
+    const first = { sourceCurrency: 'USD', assets: file('maintainx-assets-2.csv', historyAssetsCsv), work: file('maintainx-work-orders-q1.csv', workCsv) }
     const preview = await h.api('import.preview', cookie.lead, first)
     assert.deepEqual(preview.create, { assets: 2, meters: 0, readings: 0, parts: 0, work: 2 })
     const reasons = preview.rejected.map(row => row.reason).join(' | ')
@@ -1086,7 +1088,7 @@ try {
     await h.api('downtime.end', cookie.max, { workOrder: repair, endedOn: ago(5) })
     assert.deepEqual((await h.api(`assets/${pump}`, cookie.sam)).conflicts, [])
     // An imported failure code: MaintainX work categories map onto failure modes by import name; the rest move in unclassified.
-    const movein = { assets: file('maintainx-assets-2.csv', historyAssetsCsv), work: file('maintainx-work-orders-q1.csv', workCsv) }
+    const movein = { sourceCurrency: 'USD', assets: file('maintainx-assets-2.csv', historyAssetsCsv), work: file('maintainx-work-orders-q1.csv', workCsv) }
     const preview = await h.api('import.preview', cookie.lead, movein)
     assert.ok(preview.attention.some(row => /#7001 Quarterly freezer service: no failure mode code matches its categories \(Refrigeration\)/.test(row.reason)), JSON.stringify(preview.attention))
     await h.api('import.apply', cookie.lead, { ...movein, fingerprint: preview.fingerprint })

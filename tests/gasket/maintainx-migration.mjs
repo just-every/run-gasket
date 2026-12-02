@@ -6,11 +6,11 @@ import { file, harness } from './harness.mjs'
 
 const filenames = {
   assets: 'assets.csv', parts: 'parts.csv', readings: 'meter-readings.csv', work: 'work-orders.csv',
-  assetStatus: 'asset-status.csv', plans: 'maintenance-plans.json', users: 'users.json',
+  assetStatus: 'asset-status.csv', plans: 'maintenance-plans.json', users: 'user-details.json',
 }
 const expected = {
   asset: [97, 96, 1], part: [65, 64, 1], meter: [24, 24, 0], reading: [121, 120, 1],
-  work: [244, 240, 4], member: [34, 29, 5], assetStatus: [14, 12, 2], plan: [13, 0, 13],
+  work: [244, 238, 6], member: [34, 29, 5], assetStatus: [14, 12, 2], plan: [13, 0, 13],
 }
 const seconds = start => Math.round(performance.now() - start) / 1000
 
@@ -31,18 +31,22 @@ export async function maintainxMigrationJourney() {
     const files = Object.fromEntries(await Promise.all(Object.entries(filenames).map(async ([kind, name]) => [
       kind, file(name, await readFile(new URL(`fixtures/maintainx/${name}`, import.meta.url)), name.endsWith('.csv') ? 'text/csv' : 'application/json'),
     ])))
+    files.sourceCurrency = 'USD'
     const countsOf = receipt => Object.fromEntries(Object.entries(receipt.entities).map(([kind, count]) =>
       [kind, [count.input, count.create + count.unchanged, count.notCarried]]))
 
+    const listOnly = file('users.json', await readFile(new URL('fixtures/maintainx/users.json', import.meta.url)), 'application/json')
+    const summary = await h.api('import.preview', owner, {assets: files.assets, users: listOnly})
+    assert.deepEqual(summary.entities.member, {input: 34, create: 0, unchanged: 1, notCarried: 33})
     const previewStart = performance.now()
     const preview = await h.api('import.preview', owner, files)
     stages.preview = seconds(previewStart)
     assert.deepEqual(countsOf(preview), expected)
-    assert.equal(preview.rejected.length, 27)
+    assert.equal(preview.rejected.length, 29)
     assert.deepEqual(preview.entities.member, { input: 34, create: 28, unchanged: 1, notCarried: 5 })
     for (const [id, reason] of [
       ['asset:8001:row-98', /duplicate/], ['part:5099', /part number/], ['work:7291', /On Hold/], ['work:7292', /Canceled/],
-      ['work:7293', /exactly one active/], ['member:9091', /membership/], ['member:9092', /prior organization visit/],
+      ['work:7293', /exactly one active/], ['work:7001', /exactly one active/], ['work:7029', /exactly one active/], ['member:9091', /membership/], ['member:9092', /prior organization visit/],
       ['member:9093', /phone-only/], ['member:9094', /access decision/], ['member:9095', /duplicate email/], ['plan:4013', /archived/],
     ]) assert.match(preview.rejected.find(row => row.sourceId === id)?.reason ?? '', reason, id)
     assert.ok(preview.attention.some(row => row.sourceId === 'work:7049' && row.field === 'Attachments' && /file bytes/.test(row.reason)))
@@ -67,7 +71,7 @@ export async function maintainxMigrationJourney() {
     const parts = await h.api('parts', owner)
     const members = await h.api('members', owner)
     const work = await h.api('work?limit=100', owner)
-    assert.deepEqual([assets.length, parts.length, members.length - 1, work.length], [96, 64, 28, 48])
+    assert.deepEqual([assets.length, parts.length, members.length - 1, work.length], [96, 64, 28, 46])
     assert.equal(members.filter(row => row.role === 'maintainer' && row.status === 'active').length, 28)
     assert.equal((await h.api('schedules', owner)).length, 0)
     assert.equal((await h.api('notices', owner)).length, 0)
@@ -90,12 +94,15 @@ export async function maintainxMigrationJourney() {
       ['Joint d’étanchéité – 30 mm', 'Crib A, bin 03', 'each', '3.125', 1500, 4000])
     const member = members.find(row => row.name === 'Noémie Martín')
     assert.deepEqual([member.email, member.role, member.status], ['technician01@example.com', 'maintainer', 'active'])
-    const order = work.find(row => row.title === 'Inspecter la chaîne – entrée ①')
+    assert.ok(!work.some(row => row.title === 'Inspecter la chaîne – entrée ①'))
+    const assignee = members.find(row => row.email === 'technician02@example.com')
+    const assignedAsset = assets.find(row => row.name === 'Filler 02')
+    const order = work.find(row => row.title === 'Clean strainer #2')
     const orderDetail = await h.api(`work/${order.id}`, owner)
     assert.deepEqual([orderDetail.asset_id, orderDetail.assignee_id, orderDetail.created_by, orderDetail.created_at, orderDetail.due_date,
       orderDetail.status, orderDetail.priority, orderDetail.kind, orderDetail.description],
-      [asset.id, member.id, member.id, Date.parse('2026-06-08T00:45:00Z'), '2026-06-09', 'in_progress', 'high', 'corrective',
-        'Vérifier le bruit, puis noter « OK ».\nIsolate drive before service.'])
+      [assignedAsset.id, assignee.id, assignee.id, Date.parse('2026-06-08T00:45:00Z'), '2026-06-09', 'open', 'normal', 'corrective',
+        'Checked condition with the equipment stopped.'])
     const downtime = assetHistory.events.find(row => row.kind === 'downtime')
     assert.equal(downtime.at, Date.parse('2026-02-01T22:48:00Z'))
     assert.match(downtime.what, /Feb 1, 2026, 4:15 pm to Feb 1, 2026, 4:46 pm \(31 min\): Courroie rompue, arrêt contrôlé/)
@@ -132,7 +139,7 @@ export async function maintainxMigrationJourney() {
 
     // The fictional recipient has ordinary access immediately. Exercise a normal sign-in
     // only after proving that neither import requested one or created an invitation.
-    const recipient = await h.signIn('technician01@example.com')
+    const recipient = await h.signIn(assignee.email)
     const personalOrder = await h.api(`work/${order.id}`, recipient)
     assert.equal(personalOrder.mine, true)
     assert.deepEqual([personalOrder.title, personalOrder.description, personalOrder.status, personalOrder.due_date],
@@ -148,7 +155,7 @@ export async function maintainxMigrationJourney() {
       await page.context().addCookies([{ name: cookie.slice(0, split), value: cookie.slice(split + 1), url: h.origin }])
       assert.equal((await page.goto(`${h.origin}/app/work/${order.id}`)).status(), 200)
       await page.getByText(orderDetail.title, { exact: true }).first().waitFor()
-      await page.getByText(member.name, { exact: true }).first().waitFor()
+      await page.getByText(assignee.name, { exact: true }).first().waitFor()
     }
     assert.equal((await ownerPage.goto(`${h.origin}/app/assets/${asset.id}`)).status(), 200)
     await ownerPage.getByText(asset.name, { exact: true }).first().waitFor()

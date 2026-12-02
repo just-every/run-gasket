@@ -744,6 +744,12 @@
       "name": "0114_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0115_maintainx_move_in.sql",
+      "sha256": "02e303f1806c7cf4fc3040b0c4631ec046898d8db0df5b4b5a8a00d1aa12c9c4",
+      "sql": "ALTER TABLE gk_members ADD COLUMN maintainx_import_revision TEXT;\nALTER TABLE gk_work_orders ADD COLUMN maintainx_import_revision TEXT;\nALTER TABLE gk_downtime ADD COLUMN maintainx_import_revision TEXT;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

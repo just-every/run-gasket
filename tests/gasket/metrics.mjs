@@ -21,7 +21,7 @@ export async function metricsJourney(h, cookie, people) {
   await h.api('downtime.end', cookie.max, { workOrder: job, endedOn: local(now()-90*60000) })
   // This journey imports its own records: prior flows deliberately edit and retain their moved-in records.
   const ownSource=text=>text.replaceAll('82001','92001').replaceAll('82002','92002').replaceAll('HK-201','DQ-201').replaceAll('HK-202','DQ-202').replace(/700([1-8])/g,'9700$1')
-  const files = { assets: file('maintainx-assets-quality.csv', ownSource(historyAssetsCsv)), work: file('maintainx-incomplete-history.csv', ownSource(workCsv)) }
+  const files = { sourceCurrency: 'USD', assets: file('maintainx-assets-quality.csv', ownSource(historyAssetsCsv)), work: file('maintainx-incomplete-history.csv', ownSource(workCsv)) }
   const preview = await h.api('import.preview', cookie.lead, files)
   const imported = await h.api('import.apply', cookie.lead, { ...files, fingerprint: preview.fingerprint })
   const part=(await h.api('part.create',cookie.lead,{number:'DQ-5',name:'Pump drive bearing',unit:'ea',location:'M-4',minimum:'1'})).id

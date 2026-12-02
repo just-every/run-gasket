@@ -33,6 +33,7 @@ export function columns(header: string[]) {
   const normal = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]/g, '')
   const index = new Map(header.map((name, position) => [normal(name), position]))
   return {
+    unique: index.size === header.length,
     has: (name: string) => index.has(normal(name)),
     get: (cells: string[], name: string) => { const position = index.get(normal(name)); return position === undefined ? '' : (cells[position] ?? '').trim() },
   }
