@@ -300,6 +300,8 @@ original owner claim and staff identities. Restored staff
 need a fresh invitation before they can sign in. In **People and access**, use
 **Send invitation** by the person marked **Invitation required**. Accepting
 the invitation reconnects their existing role and maintenance history.
+For a recovery drill, confirm the restored record counts before issuing
+invitations or making other changes.
 Remote transfer is unsupported by the maintained references and fails visibly.
 
 Import defaults to the local copy. If you supply `--origin URL`, a local import

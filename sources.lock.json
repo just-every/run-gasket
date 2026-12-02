@@ -1092,7 +1092,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "07b1855b84d3880b3cdcb454de25af4fb8a54bbc5f2f3b7a04b2a25614f376c0",
+      "sha256": "64e35b05531288c0587d4fede3a4bf1d1562a21e13270645141c01611840760f",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -4996,7 +4996,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "8761144f3bdddd173f4604999043b7945376208dfce89737a32572ed593cb6dd",
+      "sha256": "3edf236f9c8376a1397515898b22770038812c3c3fa94eaf9018410ddb7b0952",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {
