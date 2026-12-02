@@ -2,12 +2,14 @@ import { attributedDatabase, withAccountAuthority } from './gasket/authority-aud
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
+import { admitted } from './base/setup-state'
 import { fontHead } from './base/font-head'
 import { fontDocumentResponse } from './base/font-response'
 import { themeFrame } from './base/theme-frame'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { localDevelopment, operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
+import { companySiteReady } from './gasket/first-run'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
@@ -105,6 +107,12 @@ export async function authResponse(request: Request, original: Bindings): Promis
   return fontDocumentResponse(response)
  }
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
+  if (admitted(request, env.AUTH_ORIGIN) && await companySiteReady(env)) {
+   if (url.pathname !== '/setup') return null
+   if (request.method === 'GET' || request.method === 'HEAD') {
+    return new Response(null, { status: 303, headers: { ...privateHeaders, location: '/app' } })
+   }
+  }
   const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
   if (setup) return setup
  }

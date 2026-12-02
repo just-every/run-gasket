@@ -1,0 +1,10 @@
+{
+  "opens": "equipment reporting contacts at / and the maintenance workspace at /app when a company name is supplied",
+  "takes": {
+    "name": { "label": "maintenance site name" },
+    "timeZone": { "label": "maintenance site time zone" },
+    "email": { "label": "public equipment reporting email" },
+    "phone": { "label": "public equipment reporting phone" },
+    "website": { "label": "public contact website when no email or phone is available" }
+  }
+}

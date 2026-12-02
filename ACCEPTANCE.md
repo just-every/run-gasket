@@ -23,7 +23,7 @@ Judged from the code and tests at commit `71ab859aee4bfeca7bdf810a0797ca708c5451
 
 Core · published · **done** · Cites BASE-ACCESS-001, BASE-ACCESS-002, BASE-ROLE-001, BASE-SIGNIN-001
 
-**Requirement.** The owner configures the initial maintenance site and time zone with lead, maintainer, supervisor and agent memberships. New owner installations start empty. Phone-only membership and Google sign-in are specified by ADMIN-014 and ADMIN-015.
+**Requirement.** The owner manages the initial maintenance site, its time zone and lead, maintainer, supervisor and agent memberships. Company setup answers can initialize the first site with its name and time zone. Once the owner is claimed, staff sign in to the work page and visitors see how to report equipment trouble using the supplied public company contacts. Setup keeps the existing site and leaves equipment, work and membership to staff with the appropriate authority. Installations without a company name use the manual setup flow. Phone-only membership and Google sign-in are specified by ADMIN-014 and ADMIN-015.
 
 **Acceptance.**
 1. Through site and access pages and JSON/form doors, configure a site, invite and sign in each role, change one role and end access.
@@ -216,7 +216,7 @@ Core · published · **partial** · Cites BASE-AGENT-002, BASE-AGENT-005, BASE-A
 
 Core · published · **done** · Cites BASE-OPS-001, BASE-ACCESS-002, BASE-INSTALL-001, BASE-DATA-005
 
-**Requirement.** The installed origin presents Gasket’s branded Lobby and deployment identity; unknown maintenance document and API routes are real not-found responses. Gasket is a free, MIT-licensed edition.
+**Requirement.** The installed origin presents Gasket’s branded Lobby and deployment identity. After company setup has created the first site and the owner has been claimed, the installed homepage presents equipment reporting contacts and a staff sign-in link. Unknown maintenance document and API routes are real not-found responses. Gasket is a free, MIT-licensed edition.
 
 **Acceptance.**
 1. Request the installed Lobby, deployment health, unknown maintenance document, unknown API and an unknown health subpath; inspect branding, deployment identity and status, then try a private maintenance page signed out.
