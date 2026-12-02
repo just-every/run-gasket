@@ -72,7 +72,8 @@ const privateHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-ref
  *  Reads the body as Base's readInput does (JSON or a urlencoded form; Base refuses duplicate fields), so it sees the email the route would. */
 async function reservedEmailChange(request: Request) {
  if (new URL(request.url).pathname !== '/auth/email' || request.method !== 'POST') return false
- const type = request.headers.get('content-type')?.split(';')[0], text = await request.clone().text().catch(() => '')
+ const type = request.headers.get('content-type')?.split(';')[0], text = await boundedText(request.clone())
+ if (text === null) return false
  let email: unknown
  try { email = type === 'application/json' ? (JSON.parse(text) as { email?: unknown })?.email : type === 'application/x-www-form-urlencoded' ? new URLSearchParams(text).get('email') : undefined } catch { return false }
  return typeof email === 'string' && email.trim().toLowerCase().endsWith('@rer.invalid')
@@ -123,4 +124,20 @@ export async function authResponse(request: Request, original: Bindings): Promis
   if (setup) return setup
  }
  return null
+}
+/** The body as UTF-8, read no further than Base's 8 KiB input limit (null past it or unreadable: Base refuses those too). */
+async function boundedText(request: { body: ReadableStream<Uint8Array> | null }) {
+ const reader = request.body?.getReader(), chunks: Uint8Array[] = []
+ let length = 0
+ if (!reader) return ''
+ try {
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+   length += next.value.byteLength
+   if (length > 8192) { await reader.cancel(); return null }
+   chunks.push(next.value)
+  }
+  const bytes = new Uint8Array(length); let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+ } catch { return null }
 }
