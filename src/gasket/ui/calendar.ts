@@ -4,6 +4,7 @@ import type { Actor } from '../actor'
 import { can } from '../actor'
 import { showDate, showInstant } from '../dates'
 import { card, field, form, h, hidden, raw, select, table, tag } from './html'
+import branding from '../../branding.json'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -40,7 +41,7 @@ export function pending(row: any, actor: Actor) {
 export function schedulerCard(health: any, actor: Actor) {
   const gaps = health.gaps.slice(0, 5).map((row: any) => h`<li>${tag('Missed runs')} Not running for ${row.minutes} minutes before ${showInstant(row.until, actor.zone)}</li>`)
   const late = health.late.slice(0, 10).map((row: any) => h`<li>${tag('Issued late')} <a href="/app/work/${row.id}">${row.title}</a>, due ${showDate(row.due_date)}, issued ${showDate(row.issued_on)}</li>`)
-  return card('Automatic scheduling', h`<p>${health.lastRun ? h`Gasket issues due work every 15 minutes; last run ${showInstant(health.lastRun, actor.zone)}.` : 'The scheduler has not run yet.'}</p>${gaps.length || late.length ? h`<ul class="gk-plain-list">${gaps}${late}</ul>` : h`<p class="gk-muted">No missed runs.</p>`}`, { id: 'scheduler' })
+  return card('Automatic scheduling', h`<p>${health.lastRun ? h`${branding.name} issues due work every 15 minutes; last run ${showInstant(health.lastRun, actor.zone)}.` : 'The scheduler has not run yet.'}</p>${gaps.length || late.length ? h`<ul class="gk-plain-list">${gaps}${late}</ul>` : h`<p class="gk-muted">No missed runs.</p>`}`, { id: 'scheduler' })
 }
 
 export function exceptionsCard(schedules: any[]) {

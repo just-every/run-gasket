@@ -54,6 +54,7 @@ import { purchaseAttachment } from './quotes'
 import { purchaseOrderPage, purchaseOrdersPage } from './ui/purchase-orders'
 import { nestedPage } from './ui/nested'
 import { runtimeBindings, type Bindings } from '../auth.server'
+import branding from '../branding.json'
 import { AuthError, safeReturnTo } from '../modules/operator-auth/index.mjs'
 import { actions } from './actions'
 import { can, currentActor, type Actor } from './actor'
@@ -377,7 +378,7 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
   // The owner names the site before anything else.
   if (!await site(env)) {
     if (actor.role === 'owner') return path === '/app/site' ? await sitePage(env, actor, url, { first: true }) : redirect('/app/site')
-    return page(env, 'Not ready', actor, h`<div class="gk-first"><h1>Gasket is not set up yet</h1><p>The owner needs to name the site first.</p></div>`)
+    return page(env, 'Not ready', actor, h`<div class="gk-first"><h1>${branding.name} is not set up yet</h1><p>The owner needs to name the site first.</p></div>`)
   }
   const found = match(PAGE_DOORS, path)
   if (!found) throw new GasketError('not_found', 404)

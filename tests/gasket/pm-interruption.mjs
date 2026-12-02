@@ -1,7 +1,7 @@
 // Real emitted Worker interruption and recovery through the maintenance doors.
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { harness } from './harness.mjs'
 
 const cron = '*/15 * * * *'
@@ -161,6 +161,7 @@ export async function pmInterruptionJourney() {
 
 async function browserProof(h, cookie, label) {
   const { chromium } = await import('@playwright/test')
+  const branding = JSON.parse(await readFile(new URL('../../src/branding.json', import.meta.url), 'utf8'))
   const browser = await chromium.launch({ headless: true, ...(process.env.GASKET_CHROMIUM ? { executablePath: process.env.GASKET_CHROMIUM } : {}), args: ['--no-sandbox', '--use-mock-keychain', '--password-store=basic'] })
   try {
     const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -168,13 +169,15 @@ async function browserProof(h, cookie, label) {
     const page = await context.newPage()
     const directory = process.env.PM_INTERRUPTION_SCREENSHOTS
     if (directory) await mkdir(directory, { recursive: true })
-    for (const width of directory ? [1440, 390] : [1440]) {
+    for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 })
       await page.goto(h.origin + '/app/automation')
+      assert.equal(await page.locator('.gk-brand [data-rer-name]').innerText(), branding.name)
+      assert.ok((await page.title()).includes(branding.name))
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
       if (width === 1440) {
         assert.ok(await page.getByRole('heading', { name: 'Automation', exact: true }).isVisible())
         assert.ok(await page.getByText(label === 'interrupted' ? 'Attempt expired. Catch-up reconciles committed work before issuing due work.' : 'pm interrupted', { exact: true }).isVisible())
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false)
         if (label === 'recovered') assert.ok(await page.getByRole('link', { name: 'Recovery attempt', exact: true }).isVisible())
       }
       if (directory) await page.screenshot({ path: `${directory}/pm-${label}-${width}.png`, fullPage: true })

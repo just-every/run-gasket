@@ -14,7 +14,21 @@ export async function harness({ vars, bindings = {}, installation, clockOffset =
   vars = { ...vars, ...bindings }
   const owned = !installation
   if (owned) installation = await migratedInstallation()
-  const worker = await emittedWorker(vars, { installation: installation.root, offset: clockOffset, instant: clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate }), origin = worker.origin
+  let worker
+  try {
+    worker = await emittedWorker(vars, { installation: installation.root, offset: clockOffset, instant: clockInstant, outbound, generationGate, formSaveFault, pmGate, proposalGate }).catch(cause => {
+      throw new Error(`Gasket's test Worker could not start with the prepared local D1 database: ${cause.message}`, { cause })
+    })
+  } catch (error) {
+    if (owned) {
+      try { await installation.remove() }
+      catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], error.message)
+      }
+    }
+    throw error
+  }
+  const { origin } = worker
   /** Stops the Worker and keeps the installation's data; close also removes an installation made here. */
   let stopped = false
   const stop = async () => { if (!stopped) { stopped = true; await worker.close() } }

@@ -2,6 +2,7 @@ import { intakeCompleteness, languageOptions, languagePreferences } from '../lan
 import { resourceGrants } from '../resource-authority'
 // Site, people and access, the audit trail and the More page.
 import type { Bindings } from '../../auth.server'
+import branding from '../../branding.json'
 import { ROLE_LABELS, ROLES, type Actor } from '../actor'
 import { showInstant } from '../dates'
 import { members, site } from '../site'

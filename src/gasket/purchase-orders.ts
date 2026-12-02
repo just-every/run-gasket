@@ -1,5 +1,6 @@
 // BUY-002: every approval and email refers to one immutable, numbered revision.
 import type { Bindings } from '../auth.server'
+import branding from '../branding.json'
 import { localDevelopment, operatorMail } from '../mail.server.mjs'
 import { can, capabilitySql, requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, newId, now, one, stmt } from './core'
@@ -128,7 +129,7 @@ export async function sendPurchaseOrder(env: Bindings, actor: Actor, input: Inpu
   const approvalId = current.approval?.id ?? newId()
   insist(env.MAIL_PROVIDER !== 'none', 'mail_off', 409)
   const sender = operatorMail(env); insist(sender, 'mail_not_configured', 409)
-  const from = env.MAIL_FROM || (localDevelopment(env) || env.RER_DEMO === '1' ? 'Gasket <local@example.test>' : '')
+  const from = env.MAIL_FROM || (localDevelopment(env) || env.RER_DEMO === '1' ? `${branding.name} <local@example.test>` : '')
   insist(from, 'mail_not_configured', 409)
   const recipient = current.snapshot.supplier.email, id = newId()
   const authority = purchaseWriteAuthority(env, actor, 'send', order.id, current.id, current.snapshot)
