@@ -235,6 +235,10 @@ g-id { white-space: nowrap; }
 .gk-facts span + span::before { content: '·'; margin: 0 10px; }
 .gk-band-meta { display: grid; gap: 12px; justify-items: start; }
 .gk-band-meta dl { display: flex; gap: 32px; margin: 0; }
+.gk-band[aria-labelledby="part-name"] .gk-band-meta dl { flex-wrap: wrap; }
+@media (min-width: 1181px) {
+  .gk-band[aria-labelledby="part-name"] { grid-template-columns: auto minmax(12rem, 1fr) minmax(0, 60%); }
+}
 .gk-band-meta dt { color: var(--rer-muted); font-size: 13px; line-height: 18px; }
 .gk-band-meta dd { margin: 2px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; font-weight: 600; }
 .gk-band-meta .gk-icon { color: var(--gk-accent); width: 20px; height: 20px; }
