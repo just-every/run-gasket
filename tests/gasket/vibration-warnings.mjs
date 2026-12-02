@@ -174,7 +174,7 @@ export async function vibrationWarningJourney() {
       const restored = await harness({ vars: h.vars, installation: empty, clockInstant: laterInstant })
       try {
         const restoredOwner = await restored.signIn(h.vars.OWNER_EMAIL)
-        const restoredLead = await restored.signIn('lead@example.test')
+        const restoredLead = await restored.reinvite('lead@example.test', restoredOwner)
         assert.equal((await restored.raw('/setup', { cookie: restoredOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
         const after = await restored.api(`assets/${main.asset}`, restoredOwner)
         assert.deepEqual(after.vibrationWatches, before.vibrationWatches.map(watch => ({ ...watch, enabled: 0 })))

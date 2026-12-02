@@ -172,7 +172,7 @@ export async function stockTransferJourney() {
       try {
         const restoredOwner = await restored.signIn(h.vars.OWNER_EMAIL)
         assert.equal((await restored.raw('/setup', { cookie: restoredOwner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
-        const restoredRecipient = await restored.signIn('supervisor@example.test')
+        const restoredRecipient = await restored.reinvite('supervisor@example.test', restoredOwner)
         assert.deepEqual((await restored.api('transfer.receive', restoredRecipient, partialReceipt)),
           { id: pending, quantity: '0.4', valueCents: 210, replayed: true })
         assert.deepEqual((await restored.api('stores', restoredRecipient)).transfers, expectedReport)

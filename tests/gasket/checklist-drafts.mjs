@@ -150,7 +150,8 @@ export async function checklistDraftsJourney() {
       const restored = await harness({ vars: h.vars, installation: target })
       try {
         await restored.api(`checklist-drafts/${fresh}`, lead, undefined, 401)
-        const restoredLead = await restored.signIn(leadEmail)
+        // The archive holds restored non-owner logins until the owner invites them again.
+        const restoredLead = await restored.reinvite(leadEmail, await restored.signIn(h.vars.OWNER_EMAIL))
         assert.deepEqual(await restored.api(`checklist-drafts/${fresh}`, restoredLead), publishedDraft)
         assert.deepEqual(await restored.api(path, restoredLead), staleDraft)
         assert.deepEqual((await restored.api(`checklists/${checklistId}`, restoredLead)).revisions, [revision])

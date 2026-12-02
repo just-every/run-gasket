@@ -2697,7 +2697,9 @@ try {
       await empty.rer('import', '--input', archive, '--yes')
       const restored = await harness({ vars: h.vars, installation: empty })
       try {
-        const signedIn = { owner: await restored.signIn(h.vars.OWNER_EMAIL), sam: await restored.signIn('sam@example.test') }
+        const signedIn = { owner: await restored.signIn(h.vars.OWNER_EMAIL) }
+        // The archive holds restored non-owner logins until the owner invites them again.
+        signedIn.sam = await restored.reinvite('sam@example.test', signedIn.owner)
         // First-run confirmation belongs to an installation, not to its archive: the owner confirms the restored one.
         assert.equal((await restored.raw('/setup', { cookie: signedIn.owner, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
         const after = await read(restored, signedIn)

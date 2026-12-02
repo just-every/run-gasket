@@ -1079,7 +1079,7 @@ export async function requestEscalationJourney() {
           assert.equal(response.status,200)
           assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'),photo.sha256)
         }
-        const restoredLead = await restored.signIn('lead@example.test')
+        const restoredLead = await restored.reinvite('lead@example.test', restoredOwner)
         const restoredNotices = (await restored.api('notices',restoredLead)).filter(row => row.link === link)
         assert.deepEqual(restoredNotices,archivedNotices)
         assert.equal((await restored.raw(link,{cookie:restoredLead})).status,200)

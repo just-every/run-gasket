@@ -234,7 +234,7 @@ export async function recoveryJourney() {
       const restoredGrant=(await restored.api('resource-records',signed)).grants.find(g=>g.id===stewardship)
       assert.equal(restoredGrant.active,0,'restoring an archive never reactivates stewardship')
       assert.equal(restoredGrant.effective,0)
-      const restoredLead=await restored.signIn((await restored.api('members',signed)).find(m=>m.id===recoveryLead).email)
+      const restoredLead=await restored.reinvite((await restored.api('members',signed)).find(m=>m.id===recoveryLead).email,signed)
       assert.equal((await restored.raw(dashboardPath, { cookie: lead })).status, 303, 'source sessions cannot open restored dashboards')
       assert.equal((await restored.raw(dashboardPath, { cookie: signed })).status, 404, 'restore preserves private dashboard ownership')
       const restoredDashboard = await restored.raw(dashboardPath, { cookie: restoredLead })

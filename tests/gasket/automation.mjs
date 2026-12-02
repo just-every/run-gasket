@@ -265,7 +265,9 @@ export async function connectorJourney() {
     const destination=await makeInstallation();restoredInstalls.push(destination)
     await destination.rer('import','--input',archive,'--yes')
     activeInstall=destination;await start()
-    for(const who of Object.keys(cookie))cookie[who]=await h.signIn(`${who}@example.test`)
+    // The archive holds restored non-owner logins until the owner invites them again.
+    cookie.owner=await h.signIn(h.vars.OWNER_EMAIL)
+    for(const who of Object.keys(cookie))if(who!=='owner')cookie[who]=await h.reinvite(`${who}@example.test`,cookie.owner)
     assert.equal((await h.raw('/setup',{cookie:cookie.owner,form:new URLSearchParams({confirm:'yes'})})).status,303)
     const afterRestore=await state(), expectedRestore=structuredClone(beforeRestore)
     for(const sub of expectedRestore.subscriptions)sub.paused=true

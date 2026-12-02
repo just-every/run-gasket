@@ -288,9 +288,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     try {
       await restored.rer('import','--input',archive,'--yes')
       reader=await harness({vars:h.vars,installation:restored})
-      const lead=await reader.signIn('lead@example.test')
+      // The archive holds restored non-owner logins until the owner invites them again.
+      const readerOwner=await reader.signIn(h.vars.OWNER_EMAIL)
+      const lead=await reader.reinvite('lead@example.test',readerOwner)
       assert.deepEqual(await reader.api(`parts/${result.controlled}`,lead),expected,'Archive retains source identities, expiry, controlled movements and disposition links')
-      const technician = await reader.signIn('max@example.test')
+      const technician = await reader.reinvite('max@example.test', readerOwner)
       assert.deepEqual((await reader.api(`work/${workOrder}`, technician)).reservations, beforeRestore, 'Archive preserves active bin allocations and their movement sequence fence')
       await reader.api('workorder.issue', technician, { workOrder, part: result.part, receiptLine: result.receiptLine, quantity: '3', identity: 'after-reservation-restore' })
       const fulfilled = (await reader.api(`work/${workOrder}`, technician)).reservations.find(row => row.state !== 'released')
