@@ -202,7 +202,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "faf29ca7d64d5f1c679a4e0dda7e43ca223a0cb307e377038e500771ca5faf27",
+      "sha256": "aad0230ab8f868825e4ba012f6e8e3eeda185a9899a8b47f45b7c29cd2483191",
       "executable": false
     },
     "composition.lock.json": {
@@ -1602,7 +1602,7 @@
       "executable": false
     },
     "src/gasket/actor.ts": {
-      "sha256": "834085c0d95b64be64569f92f524b80c52d1afd50ef840fa48bc6b64d47670ab",
+      "sha256": "91e6bdb820ce0d599446004624d9c631f4a81aaa6cd6bc2c93ebb27dc3d27510",
       "executable": false
     },
     "src/gasket/agent-door/business.ts": {
@@ -5186,7 +5186,7 @@
       "executable": false
     },
     "tests/gasket/flows.mjs": {
-      "sha256": "d7ca610f6a25e0ef6f8d46e57995843919efcd355c02602ea3ba62ec42627915",
+      "sha256": "201d6e5866b4707d9543ef90442436411b19e7eabaccc3cdb967752faadbf2d8",
       "executable": false
     },
     "tests/gasket/form-save-gate.mjs": {
@@ -5202,7 +5202,7 @@
       "executable": false
     },
     "tests/gasket/harness.mjs": {
-      "sha256": "7815da54070e1ecbc4bc63ff2de384d8680173d296850f543fe0d62c6059a804",
+      "sha256": "d83ceb03d9f822894f5454e8ff7cd80983b8b27d2b0f71c69e7434f0cec72243",
       "executable": false
     },
     "tests/gasket/initialize-agent-owner.mjs": {

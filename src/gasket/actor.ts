@@ -52,6 +52,11 @@ export async function siteZone(env: Bindings): Promise<string> {
   return (await one<{ timezone: string }>(env, 'SELECT timezone FROM gk_site WHERE singleton = 1'))?.timezone ?? 'UTC'
 }
 
+/** rer's own operator account (`rer signin --as operator`): a member at a reserved address that never receives mail, signed in by email link. */
+export const RER_OPERATOR_EMAIL = 'operator@rer.invalid'
+const rerOperator = (session: { kind: string; operator: { email: string; role: string } }) =>
+  session.kind === 'native' && session.operator.role === 'member' && session.operator.email.toLowerCase() === RER_OPERATOR_EMAIL
+
 export async function currentActor(env: Bindings, request: Request): Promise<Actor | null> {
   if (request.headers.has('authorization')) return serviceActor(env, request)
   const session = await operatorAuth(env).getSession(request)
@@ -59,8 +64,10 @@ export async function currentActor(env: Bindings, request: Request): Promise<Act
   const email = session.operator.email.toLowerCase()
   const owner = session.operator.role === 'owner'
   let member = await one<{ id: string; name: string; role: Role; status: string }>(env, 'SELECT id, name, role, status FROM gk_members WHERE operator_id = ?', session.operator.id)
-  if (!member && owner) {
-    await env.DB.batch([stmt(env, "INSERT INTO gk_members (id, operator_id, email, name, role, created_at) VALUES (?, ?, ?, ?, 'owner', ?) ON CONFLICT DO NOTHING", newId(), session.operator.id, email, session.operator.displayName || email, now())])
+  // The owner, and rer's operator account, join on first sign-in; the operator only as an agent, which reads and can only prepare proposals.
+  const joins = owner ? 'owner' : rerOperator(session) ? 'agent' : null
+  if (!member && joins) {
+    await env.DB.batch([stmt(env, "INSERT INTO gk_members (id, operator_id, email, name, role, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING", newId(), session.operator.id, email, session.operator.displayName || email, joins, now())])
     member = await one(env, 'SELECT id, name, role, status FROM gk_members WHERE operator_id = ?', session.operator.id)
   }
   if (!member) throw new GasketError('not_a_member', 403)

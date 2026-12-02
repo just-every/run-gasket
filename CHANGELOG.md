@@ -1,5 +1,9 @@
 # Gasket changelog
 
+## Unreleased
+
+rer's operator account (operator@rer.invalid, signed in by `rer signin --as operator`) joins as an Agent on its first sign-in instead of being refused "not a member": it reads the register and work, and can only prepare proposals. No other account without a Gasket role gets in. No migrations.
+
 ## 0.1.4 — 2026-12-01
 
 Local schedule checks keep Wrangler's D1 migration output and identify workerd startup failures.

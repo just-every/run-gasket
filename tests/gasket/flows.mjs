@@ -169,6 +169,15 @@ try {
       assert.equal((await h.api('me', cookie[key])).role, role)
     }
     await h.api('access.give', cookie.owner, { name: 'Again', email: 'max@example.test', role: 'lead' }, 409)
+    // rer's operator (the member account `rer signin --as operator` adds to sign-in) joins as an agent on first
+    // sign-in: it reads the register and is refused a write. Any other member without a Gasket role stays out.
+    const db = await h.database()
+    for (const [id, email] of [['rer-operator', 'operator@rer.invalid'], ['no-role', 'norole@example.test']]) await db.prepare("INSERT INTO oa_operators (id, email, display_name, role, status, created_at) VALUES (?, ?, ?, 'member', 'active', ?)").bind(id, email, email, Date.now()).run()
+    const operator = await h.signIn('operator@rer.invalid')
+    assert.equal((await h.api('me', operator)).role, 'agent')
+    assert.equal((await h.raw('/app/assets', { cookie: operator })).status, 200)
+    assert.equal((await h.submit('asset.create', operator, { tag: 'OP-1', name: 'Operator write', location: 'Nowhere' }, '/app/assets')).searchParams.get('error'), 'forbidden')
+    assert.equal((await h.raw('/api/gasket/me', { cookie: await h.signIn('norole@example.test') })).status, 403)
     // Roles are checked in every handler: the JSON door and the form door both refuse.
     await h.api('site.configure', cookie.max, { name: 'Taken over', timezone: zone }, 403)
     await h.api('access.give', cookie.lead, { name: 'X', email: 'x@example.test', role: 'lead' }, 403)
