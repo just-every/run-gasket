@@ -267,13 +267,13 @@ export async function connectorJourney() {
     activeInstall=destination;await start()
     cookie.owner=await h.signIn(h.vars.OWNER_EMAIL)
     assert.equal((await h.raw('/setup',{cookie:cookie.owner,form:new URLSearchParams({confirm:'yes'})})).status,303)
-    for(const who of Object.keys(cookie).filter(who=>who!=='owner'))cookie[who]=await h.reinvite(cookie.owner,`${who}@example.test`)
     const afterRestore=await state(), expectedRestore=structuredClone(beforeRestore)
     for(const sub of expectedRestore.subscriptions)sub.paused=true
     for(const preview of expectedRestore.preview)preview.paused=true
     assert.notEqual(afterRestore.inputFingerprint,beforeRestore.inputFingerprint,'restored pause state changes the source fingerprint')
     expectedRestore.inputFingerprint=afterRestore.inputFingerprint
     assert.deepEqual(afterRestore,expectedRestore,'source IDs, pending delivery and all attempt evidence survive inactive restore')
+    for(const who of Object.keys(cookie).filter(who=>who!=='owner'))cookie[who]=await h.reinvite(cookie.owner,`${who}@example.test`)
     const sentBeforeReconnect=received.length
     await run(now()+125_000)
     assert.equal(received.length,sentBeforeReconnect,'restored connectors stay inactive until intentional reconnection')

@@ -4856,7 +4856,7 @@
       "executable": false
     },
     "tests/gasket/automation.mjs": {
-      "sha256": "613aa9a3ae2837168c041864a9ae01f3b16c080ee724e95e8b83e443c485ef2c",
+      "sha256": "41dcc931907edd1b9692254e5449e6894946d3cb549130bddb0c7c894008fe37",
       "executable": false
     },
     "tests/gasket/clock.mjs": {
