@@ -122,11 +122,11 @@ export async function inspectReceipt(env: Bindings, actor: Actor, input: Input) 
     let stockValue = kind === 'release' ? value : 0
     if (!quarantine && line.part_id) {
       statements.push(guard(env, 'source_stock_unavailable', `${sourceAvailable()} >= ?`, line.id, quantity))
-      const stock = await one(env, `SELECT COALESCE(SUM(quantity_milli),0) AS quantity,COALESCE(SUM(value_cents),0) AS value,COALESCE(MAX(seq),0) AS seen FROM gk_stock_moves WHERE part_id=?`, line.part_id)
+      const stock = await one(env, `SELECT COALESCE(SUM(quantity_milli),0) AS quantity,COALESCE(SUM(value_cents),0) AS value,COALESCE(MAX(seq),0) AS seen FROM gk_stock_moves WHERE part_id=? AND storeroom='main'`, line.part_id)
       insist(stock.quantity >= quantity, 'insufficient_stock', 409)
       stockValue = -portion(stock.value, quantity, stock.quantity)
-      statements.push(guard(env, 'stale', '(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=?)=?', line.part_id, stock.seen),
-        guard(env, 'insufficient_stock', `(SELECT COALESCE(SUM(quantity_milli),0) FROM gk_stock_moves WHERE part_id=?)-(SELECT ${RESERVED} FROM gk_parts p WHERE p.id=?)>=?`, line.part_id, line.part_id, quantity))
+      statements.push(guard(env, 'stale', "(SELECT COALESCE(MAX(seq),0) FROM gk_stock_moves WHERE part_id=? AND storeroom='main')=?", line.part_id, stock.seen),
+        guard(env, 'insufficient_stock', `(SELECT COALESCE(SUM(quantity_milli),0) FROM gk_stock_moves WHERE part_id=? AND storeroom='main')-(SELECT ${RESERVED} FROM gk_parts p WHERE p.id=?)>=?`, line.part_id, line.part_id, quantity))
     }
     const at = now()
     statements.push(stmt(env, `INSERT INTO gk_receipt_events(id,receipt_line_id,kind,source,quantity_milli,usable_delta,quarantine_delta,usable_value_cents,quarantine_value_cents,quarantine_freight_cents,quarantine_tax_cents,reason,actor,at,inspection_identity,returned_on) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
