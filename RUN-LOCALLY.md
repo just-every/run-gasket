@@ -256,22 +256,10 @@ refuses other paths in the checkout, `..` segments, unsafe symlinks and any
 path served by the app. Archive restore requires an empty destination and `--yes`
 confirms the restore.
 
-To back up and restore this installation locally, run these in order from the same checkout:
-
-```sh
-rer dev --stop
-rer export --output exports/x.rer
-rer reset --yes
-rer import --input exports/x.rer --yes
-rer setup --owner-email you@example.com
-rer dev
-```
-
-Stop the running app so no operation can write during the backup. Export saves
-its domain data before reset removes the local installation. Reset makes the
-destination empty, as import requires. Import restores the saved domain data;
-setup then establishes the owner and private local configuration excluded from
-the archive. Start development to use the restored installation.
+Follow [Backup and restore](docs/backup-and-restore.md) to export with writers
+stopped, import into an isolated empty checkout, and check what the restore
+retains. After an accidental deletion, preserve a separate archive of the
+current state and reconcile later work before replacing or resetting a copy.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 

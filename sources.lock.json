@@ -228,7 +228,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "d483a5349cdb811eb12bf5cd527eac7a276a5962e5aa11982ec64c0ecd14c1b9",
+      "sha256": "db07fdec18d075e8c9f23ee651d4191349da8dc3f1bf0d9cb801c3de39348ba5",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -1092,7 +1092,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "c820551e30a5b378d1c322c15f1099df0dd3c2e9874c35e8f41e56bfda04918f",
+      "sha256": "5becb1b25a1b857d5b5188e127eb082582d983342965c16084928d4798cf6154",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -5109,6 +5109,10 @@
     },
     "tests/runtime.mjs": {
       "sha256": "83d0d814187eaa18e9bbe74222b95548430a3ac64725e3672a002c1eb3984815",
+      "executable": false
+    },
+    "tests/site/backup-and-restore.test.mjs": {
+      "sha256": "a3dbbc3628eff451768668ae67a7cff146bb02d4ce25a9d0d7c380f0df9676fc",
       "executable": false
     },
     "tests/site/site.test.mjs": {
