@@ -4856,7 +4856,7 @@
       "executable": false
     },
     "tests/gasket/automation.mjs": {
-      "sha256": "a8726f0d389850683a5be291fdbb241c568e92b7f5daf598131e193480d43c51",
+      "sha256": "613aa9a3ae2837168c041864a9ae01f3b16c080ee724e95e8b83e443c485ef2c",
       "executable": false
     },
     "tests/gasket/clock.mjs": {
@@ -4888,7 +4888,7 @@
       "executable": false
     },
     "tests/gasket/harness.mjs": {
-      "sha256": "5e8b0e5eff6791709f5f50a33f3a4418510d7f5b09013dcb095b17e5c962e660",
+      "sha256": "c2d1c75a988f47f0a14b5c8bba39cc8b186aa01be94ef8b73f9a57d7a6d4e822",
       "executable": false
     },
     "tests/gasket/initialize-agent-owner.mjs": {
@@ -4988,7 +4988,7 @@
       "executable": false
     },
     "tests/gasket/receiving.mjs": {
-      "sha256": "992f712b235debf896b4e735efdd90b1682a22995478093582b3839c6977b6a4",
+      "sha256": "0c59262c4e057b3a0cc9c175787bff13040e1d1a174286411f1bd3f6d81b1978",
       "executable": false
     },
     "tests/gasket/record-erasure.mjs": {
@@ -4996,11 +4996,11 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "50608229c02f03cbedf68f68dae213e2d3abee22350fbade948cdaa45198cf3f",
+      "sha256": "8761144f3bdddd173f4604999043b7945376208dfce89737a32572ed593cb6dd",
       "executable": false
     },
     "tests/gasket/replenishment-archive.mjs": {
-      "sha256": "59d31b1a9db71e20a6010ef4f16fc462f0a81323b343422b46f58440a9359539",
+      "sha256": "6ff02d68ef4dc026ca5ae078b07a982e5a35c9c27e2d4649836052039c4b4d23",
       "executable": false
     },
     "tests/gasket/replenishment-browser.mjs": {
@@ -5108,7 +5108,7 @@
       "executable": false
     },
     "tests/gasket/work-returns.mjs": {
-      "sha256": "2a2e4e07c493fae10d08936e61fd1ccdfad3ebbef6dcf6659443447eeff81d60",
+      "sha256": "6f181449dc7215383939782485cda3eb1355e7645f63664fdfec4409e9056f04",
       "executable": false
     },
     "tests/gasket/workspace-conditional-saves.mjs": {

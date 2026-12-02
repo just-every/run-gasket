@@ -194,7 +194,8 @@ export async function workReturnsJourney() {
     restored=await installation()
     await restored.rer('import','--input',archive,'--yes')
     restoredHarness=await harness({vars:h.vars,installation:restored})
-    const restoredCookie=await restoredHarness.signIn('return-lead@example.test')
+    const restoredOwner=await restoredHarness.signIn(h.vars.OWNER_EMAIL)
+    const restoredCookie=await restoredHarness.reinvite(restoredOwner,'return-lead@example.test')
     assert.deepEqual(await restoredHarness.api(`parts/${roundedPart}`,restoredCookie),rounded,'Archive retains exact fractional disposition values')
     assert.deepEqual(await restoredHarness.api(`parts/${part}`,restoredCookie),final,'PART-003 archive restores all usable stock, quarantine, original valuation and reasons')
     assert.deepEqual((await restoredHarness.api(`work/${work}`,restoredCookie)).parts,detail.parts)
@@ -202,7 +203,7 @@ export async function workReturnsJourney() {
     // offsets rather than presenting the returned quantity as available stock.
     const canonical=(await restoredHarness.api('part.create',restoredCookie,{number:'RETURN-6205-CANON',name:'Canonical drive bearing',unit:'each'})).id
     await restoredHarness.api('part.receive',restoredCookie,{part:canonical,quantity:'1',unitPrice:'5'})
-    const agent=await restoredHarness.signIn('return-agent@example.test')
+    const agent=await restoredHarness.reinvite(restoredOwner,'return-agent@example.test')
     const proposal=await restoredHarness.api('proposal.prepare',agent,{kind:'merge',payload:{source:part,canonical,reason:'Confirmed same stocking unit and bearing'},reasoning:'Consolidate supplier numbers, retain held damaged bearings'})
     const retained=(await restoredHarness.api('proposals',restoredCookie)).find(row=>row.id===proposal.id)
     assert.deepEqual(retained.basis.combined,{quantity:'1',unit:'each',valueCents:500})
@@ -211,7 +212,6 @@ export async function workReturnsJourney() {
     await restoredHarness.api('proposal.decide',restoredCookie,{proposal:proposal.id,hash:proposal.hash,decision:'approve'})
     const merged=await restoredHarness.api(`parts/${part}`,restoredCookie)
     assert.deepEqual([merged.onHand,merged.valueCents,merged.quarantinedQuantity,merged.quarantinedValueCents],['1',500,'2',2000],'PART-003 identity merge preserves quarantine and original value without releasing it')
-    const restoredOwner=await restoredHarness.signIn('owner@example.test')
     await restoredHarness.api('part.quarantine.dispose',restoredOwner,{...disposition,returnId:merged.quarantines.find(row=>row.remaining!=='0').id,identity:'synthetic-gasket-after-merge',quantity:'0.25'})
     const afterMerge=await restoredHarness.api(`parts/${canonical}`,restoredCookie)
     assert.deepEqual([afterMerge.onHand,afterMerge.valueCents,afterMerge.quarantinedQuantity,afterMerge.quarantinedValueCents],['1.25',750,'1.75',1750],'Disposition after a canonical merge credits the canonical stock exactly once')

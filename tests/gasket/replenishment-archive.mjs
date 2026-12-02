@@ -29,8 +29,9 @@ export async function replenishmentArchive(h,cookie) {
     await empty.rer('import','--input',archive,'--yes')
     const restored=await harness({vars:h.vars,installation:empty})
     try {
-      const signed={owner:await restored.signIn(h.vars.OWNER_EMAIL),lead:await restored.signIn('lead@example.test')}
+      const signed={owner:await restored.signIn(h.vars.OWNER_EMAIL)}
       assert.equal((await restored.raw('/setup',{cookie:signed.owner,form:new URLSearchParams({confirm:'yes'})})).status,303)
+      signed.lead=await restored.reinvite(signed.owner,'lead@example.test')
       const expected = structuredClone(before)
       for (const rule of expected.ledger.rules) { rule.paused=1; rule.reason='Restored inactive; review before resuming.' }
       assert.deepEqual(await read(restored,signed),expected,'PART-005 records survive with restored automation paused')

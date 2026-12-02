@@ -265,8 +265,9 @@ export async function connectorJourney() {
     const destination=await makeInstallation();restoredInstalls.push(destination)
     await destination.rer('import','--input',archive,'--yes')
     activeInstall=destination;await start()
-    for(const who of Object.keys(cookie))cookie[who]=await h.signIn(`${who}@example.test`)
+    cookie.owner=await h.signIn(h.vars.OWNER_EMAIL)
     assert.equal((await h.raw('/setup',{cookie:cookie.owner,form:new URLSearchParams({confirm:'yes'})})).status,303)
+    for(const who of Object.keys(cookie).filter(who=>who!=='owner'))cookie[who]=await h.reinvite(cookie.owner,`${who}@example.test`)
     const afterRestore=await state(), expectedRestore=structuredClone(beforeRestore)
     for(const sub of expectedRestore.subscriptions)sub.paused=true
     for(const preview of expectedRestore.preview)preview.paused=true

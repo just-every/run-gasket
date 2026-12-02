@@ -173,7 +173,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
     try {
       await restored.rer('import','--input',archive,'--yes')
       reader=await harness({vars:h.vars,installation:restored})
-      const lead=await reader.signIn('lead@example.test')
+      const owner=await reader.signIn(h.vars.OWNER_EMAIL)
+      const lead=await reader.reinvite(owner,'lead@example.test')
       assert.deepEqual(await reader.api(`parts/${result.controlled}`,lead),expected,'Archive retains source identities, expiry, controlled movements and disposition links')
     } finally {await reader?.close();await restored.remove()}
     console.log('BUY-004 partial receiving, inspection and returns passed')

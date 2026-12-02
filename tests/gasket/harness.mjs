@@ -77,7 +77,20 @@ export async function harness({ vars, bindings = {}, installation, clockOffset =
     return cookie
   }
 
-  return { origin, scratch: worker.scratch, vars, installation, clockOffset, clockInstant, raw, api, submit, signIn, owner, stop, close, scheduled: worker.scheduled, mails: worker.mails, setMailOutcome: worker.setMailOutcome, setGenerationHook: worker.setGenerationHook, setPMHook: worker.setPMHook, setProposalHook: worker.setProposalHook, setClockInstant: worker.setClockInstant, setSaveFault: worker.setSaveFault, getSaveCommits: worker.getSaveCommits }
+  /** The restored owner reissues access before a retained staff identity can sign in. */
+  async function reinvite(owner, email) {
+    const member = (await api('members', owner)).find(person => person.email === email)
+    assert.ok(member, 'restored staff identity exists')
+    const invited = await api('access.give', owner, { name: member.name, email, role: member.role })
+    assert.equal(invited.id, member.id)
+    const cookie = await signIn(email)
+    const admitted = await api('me', cookie)
+    assert.equal(admitted.id, member.id)
+    assert.equal(admitted.role, member.role)
+    return cookie
+  }
+
+  return { origin, scratch: worker.scratch, vars, installation, clockOffset, clockInstant, raw, api, submit, signIn, reinvite, owner, stop, close, scheduled: worker.scheduled, mails: worker.mails, setMailOutcome: worker.setMailOutcome, setGenerationHook: worker.setGenerationHook, setPMHook: worker.setPMHook, setProposalHook: worker.setProposalHook, setClockInstant: worker.setClockInstant, setSaveFault: worker.setSaveFault, getSaveCommits: worker.getSaveCommits }
 }
 
 export const file = (filename, content, type = 'application/octet-stream') => ({ filename, base64: Buffer.from(content).toString('base64'), type })

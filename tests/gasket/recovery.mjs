@@ -140,7 +140,7 @@ export async function recoveryJourney() {
       const restoredGrant=(await restored.api('resource-records',signed)).grants.find(g=>g.id===stewardship)
       assert.equal(restoredGrant.active,0,'restoring an archive never reactivates stewardship')
       assert.equal(restoredGrant.effective,0)
-      const restoredLead=await restored.signIn((await restored.api('members',signed)).find(m=>m.id===recoveryLead).email)
+      const restoredLead=await restored.reinvite(signed,(await restored.api('members',signed)).find(m=>m.id===recoveryLead).email)
       assert.equal((await restored.raw(`/api/gasket/conversations/${direct}`,{cookie:owner})).status,401,'a source session cannot read restored messages')
       assert.deepEqual(await restored.api(`conversations/${direct}`,signed),directOwner,'restored originals and owner unread state reconcile')
       assert.deepEqual(await restored.api(`conversations/${direct}`,restoredLead),directLead,'each participant keeps their independent read marker')
