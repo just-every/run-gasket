@@ -3,7 +3,7 @@
 ## 0.1.4 — 2026-12-01
 
 Local schedule checks keep Wrangler's D1 migration output and identify workerd startup failures.
-Install and build use rer 0.2.165, which works in a Codex workspace sandbox with network access.
+Install and build use rer 0.2.168, which works in a Codex workspace sandbox with network access.
 The agent door refuses a Business token that arrives before the first signed policy (Base f2a1828c).
 
 ## 0.1.3 — 2026-11-30
