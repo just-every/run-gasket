@@ -3,7 +3,7 @@
 ## 0.1.4 — 2026-12-01
 
 Local schedule checks keep Wrangler's D1 migration output and identify workerd startup failures.
-Install and build use rer 0.2.158, which works in a Codex workspace sandbox with network access.
+Install and build use rer 0.2.168, which works in a Codex workspace sandbox with network access.
 The agent door refuses a Business token that arrives before the first signed policy (Base f2a1828c).
 Signed-in pages, the browser title, report PDFs and staff mail show the business name rer setup saves in src/branding.json instead of "Gasket"; long names wrap at 390 px.
 
