@@ -17,7 +17,8 @@ export function cents(text: string): number | null | undefined {
   if (!value) return null
   if (!/^\d{1,3}(,\d{3})*(\.\d{1,2})?$|^\d+(\.\d{1,2})?$/.test(value)) return undefined
   const [whole, fraction = ''] = value.replace(/,/g, '').split('.')
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+  const amount = Number(whole) * 100 + Number(fraction.padEnd(2, '0'))
+  return Number.isSafeInteger(amount) ? amount : undefined
 }
 
 export interface WorkContext {
@@ -48,5 +49,41 @@ export function mapWork(get: (name: string) => string, context: WorkContext): { 
     asset: asset.id, sourceRef: id, title, kind: workKind(get('Work Type')), description: get('Description') || null, completedOn,
     completedBy: get('Completed by') ? `MaintainX: ${get('Completed by')}` : null, assignedTo: get('Assigned to') || null,
     categories: get('Categories') || null, recurrence: get('Recurrence') || get('Schedule') || null, ...costs,
+  } }
+}
+
+export const isOpenWork = (status: string) => /^(open|in[ _]progress)$/i.test(status)
+
+/** Native work uses a single assignee and a site-local due day. Refuse rows whose current obligation cannot be represented. */
+export function mapOpenWork(get: (name: string) => string, context: WorkContext & {
+  creationTime: (text: string) => number | null
+  assigneeFor: (name: string) => string | null
+}): { value: Record<string, Json> } | { refused: string } {
+  const id = get('ID'), title = get('Title'), status = get('Status')
+  const refuse = (reason: string) => ({ refused: `work order ${id} is ${status} in MaintainX: ${reason}` })
+  if (!title) return refuse('no work order title')
+  const createdAt = context.creationTime(get('Created on'))
+  const due = context.parse(get('Due Date'))
+  if (createdAt === null || !due) return refuse('a valid nonfuture Created on and Due Date are required for open work')
+  const asset = get('Asset ID') || get('Asset') ? context.assetFor(get('Asset ID'), get('Asset')) : null
+  const location = asset ? null : get('Location')
+  if (asset && 'refused' in asset) return refuse(asset.refused)
+  if (!asset && !location) return refuse('no asset or location')
+  const assignedTo = get('Assigned to')
+  const assignee = assignedTo ? context.assigneeFor(assignedTo) : null
+  if (assignedTo && !assignee) return refuse('Assigned to must resolve to exactly one active, assignable Gasket member')
+  if (get('Procedure Name') || get('Procedure Template ID')) return refuse('attached procedure must be mapped before this work can run')
+  if (get('Teams Assigned to')) return refuse('team assignments need a reviewed Gasket team mapping')
+  const kind = workKind(get('Work Type'))
+  if (kind === 'other') return refuse('Work Type has no native open-work equivalent')
+  const priority = get('Priority').toLowerCase()
+  const priorities: Record<string, string> = { '': 'normal', none: 'normal', medium: 'normal', high: 'high', low: 'low' }
+  if (!Object.hasOwn(priorities, priority)) return refuse('Priority has no native equivalent')
+  return { value: {
+    asset_id: asset?.id ?? null, location, title, description: get('Description') || null, kind, due_date: due.slice(0, 10),
+    assignee_id: assignee, team_id: null, priority: priorities[priority], estimate_minutes: null,
+    status: /^open$/i.test(status) ? 'open' : 'in_progress', created_at: createdAt,
+    created_by: get('Created by') ? (context.assigneeFor(get('Created by')) ?? `MaintainX: ${get('Created by')}`) : 'MaintainX',
+    version: 1,
   } }
 }

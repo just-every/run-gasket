@@ -1,3 +1,4 @@
+import { maintainxMigrationJourney } from './maintainx-migration.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { messagesJourney } from './messages.mjs'
 import { workPaginationJourney } from './work-pagination.mjs'
@@ -101,6 +102,7 @@ const unzip = buffer => {
 }
 
 try {
+  await check('MaintainX organization export through the agent door', maintainxMigrationJourney)
   await check('Controlled print packs and authenticated paper entry', printPacksJourney)
   await check('Retained direct messages and participant authority', messagesJourney)
   await check('Complete authorized work pages and bounded CSV', workPaginationJourney)

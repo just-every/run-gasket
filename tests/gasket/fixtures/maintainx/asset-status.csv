@@ -1,0 +1,15 @@
+ID,Status,Downtime Type,Started At,Ended At,Duration,Note,Created by,Created on,Asset ID,Asset Name
+3001,Offline,Unplanned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,"Courroie rompue, arrêt contrôlé",Noémie Martín,2026-02-02T00:48:00+02:00,8001,Prensa Nº 7 – São Bento
+3002,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8002,Filler 02
+3003,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8003,Press 03
+3004,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8004,Mixer 04
+3005,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8005,Cooling skid 05
+3006,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8006,Filler 06
+3007,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8007,Press 07
+3008,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8008,Mixer 08
+3009,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8009,Cooling skid 09
+3010,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8010,Filler 10
+3011,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8011,Press 11
+3012,Offline,Planned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,Planned stop for equipment service,Noémie Martín,2026-02-02T00:48:00+02:00,8012,Mixer 12
+3091,Online,Unplanned,2026-02-02T00:15:00+02:00,2026-02-02T00:46:00+02:00,31,"Courroie rompue, arrêt contrôlé",Noémie Martín,2026-02-02T00:48:00+02:00,8001,Prensa Nº 7 – São Bento
+3092,Offline,Unplanned,2026-02-02T00:15:00+02:00,,,"Courroie rompue, arrêt contrôlé",Noémie Martín,2026-02-02T00:48:00+02:00,8001,Prensa Nº 7 – São Bento

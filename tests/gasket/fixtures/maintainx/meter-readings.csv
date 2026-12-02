@@ -1,0 +1,122 @@
+Meter Name,Meter ID,Asset Name,Location Name,Unit of Measure (U/M),Reading,Entered On,Entered By
+Heures moteur,6001,Prensa Nº 7 – São Bento,"Building 2, bay 2",h,103.25,2026-05-03T01:30:00+02:00,Noémie Martín
+Heures moteur,6001,Prensa Nº 7 – São Bento,"Building 2, bay 2",h,101.25,2026-05-01T01:30:00+02:00,Noémie Martín
+Heures moteur,6001,Prensa Nº 7 – São Bento,"Building 2, bay 2",h,104.25,2026-05-04T01:30:00+02:00,Noémie Martín
+Heures moteur,6001,Prensa Nº 7 – São Bento,"Building 2, bay 2",h,102.25,2026-05-02T01:30:00+02:00,Noémie Martín
+Heures moteur,6001,Prensa Nº 7 – São Bento,"Building 2, bay 2",h,105.25,2026-05-05T01:30:00+02:00,Noémie Martín
+Heures moteur,6002,Filler 02,"Building 3, bay 3",h,203.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6002,Filler 02,"Building 3, bay 3",h,201.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6002,Filler 02,"Building 3, bay 3",h,204.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6002,Filler 02,"Building 3, bay 3",h,202.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6002,Filler 02,"Building 3, bay 3",h,205.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6003,Press 03,"Building 1, bay 4",h,303.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6003,Press 03,"Building 1, bay 4",h,301.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6003,Press 03,"Building 1, bay 4",h,304.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6003,Press 03,"Building 1, bay 4",h,302.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6003,Press 03,"Building 1, bay 4",h,305.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6004,Mixer 04,"Building 2, bay 5",h,403.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6004,Mixer 04,"Building 2, bay 5",h,401.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6004,Mixer 04,"Building 2, bay 5",h,404.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6004,Mixer 04,"Building 2, bay 5",h,402.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6004,Mixer 04,"Building 2, bay 5",h,405.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6005,Cooling skid 05,"Building 3, bay 6",h,503.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6005,Cooling skid 05,"Building 3, bay 6",h,501.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6005,Cooling skid 05,"Building 3, bay 6",h,504.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6005,Cooling skid 05,"Building 3, bay 6",h,502.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6005,Cooling skid 05,"Building 3, bay 6",h,505.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6006,Filler 06,"Building 1, bay 7",h,603.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6006,Filler 06,"Building 1, bay 7",h,601.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6006,Filler 06,"Building 1, bay 7",h,604.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6006,Filler 06,"Building 1, bay 7",h,602.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6006,Filler 06,"Building 1, bay 7",h,605.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6007,Press 07,"Building 2, bay 8",h,703.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6007,Press 07,"Building 2, bay 8",h,701.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6007,Press 07,"Building 2, bay 8",h,704.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6007,Press 07,"Building 2, bay 8",h,702.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6007,Press 07,"Building 2, bay 8",h,705.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6008,Mixer 08,"Building 3, bay 1",h,803.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6008,Mixer 08,"Building 3, bay 1",h,801.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6008,Mixer 08,"Building 3, bay 1",h,804.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6008,Mixer 08,"Building 3, bay 1",h,802.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6008,Mixer 08,"Building 3, bay 1",h,805.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6009,Cooling skid 09,"Building 1, bay 2",h,903.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6009,Cooling skid 09,"Building 1, bay 2",h,901.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6009,Cooling skid 09,"Building 1, bay 2",h,904.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6009,Cooling skid 09,"Building 1, bay 2",h,902.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6009,Cooling skid 09,"Building 1, bay 2",h,905.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6010,Filler 10,"Building 2, bay 3",h,1003.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6010,Filler 10,"Building 2, bay 3",h,1001.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6010,Filler 10,"Building 2, bay 3",h,1004.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6010,Filler 10,"Building 2, bay 3",h,1002.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6010,Filler 10,"Building 2, bay 3",h,1005.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6011,Press 11,"Building 3, bay 4",h,1103.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6011,Press 11,"Building 3, bay 4",h,1101.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6011,Press 11,"Building 3, bay 4",h,1104.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6011,Press 11,"Building 3, bay 4",h,1102.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6011,Press 11,"Building 3, bay 4",h,1105.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6012,Mixer 12,"Building 1, bay 5",h,1203.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6012,Mixer 12,"Building 1, bay 5",h,1201.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6012,Mixer 12,"Building 1, bay 5",h,1204.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6012,Mixer 12,"Building 1, bay 5",h,1202.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6012,Mixer 12,"Building 1, bay 5",h,1205.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6013,Cooling skid 13,"Building 2, bay 6",h,1303.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6013,Cooling skid 13,"Building 2, bay 6",h,1301.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6013,Cooling skid 13,"Building 2, bay 6",h,1304.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6013,Cooling skid 13,"Building 2, bay 6",h,1302.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6013,Cooling skid 13,"Building 2, bay 6",h,1305.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6014,Filler 14,"Building 3, bay 7",h,1403.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6014,Filler 14,"Building 3, bay 7",h,1401.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6014,Filler 14,"Building 3, bay 7",h,1404.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6014,Filler 14,"Building 3, bay 7",h,1402.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6014,Filler 14,"Building 3, bay 7",h,1405.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6015,Press 15,"Building 1, bay 8",h,1503.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6015,Press 15,"Building 1, bay 8",h,1501.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6015,Press 15,"Building 1, bay 8",h,1504.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6015,Press 15,"Building 1, bay 8",h,1502.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6015,Press 15,"Building 1, bay 8",h,1505.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6016,Mixer 16,"Building 2, bay 1",h,1603.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6016,Mixer 16,"Building 2, bay 1",h,1601.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6016,Mixer 16,"Building 2, bay 1",h,1604.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6016,Mixer 16,"Building 2, bay 1",h,1602.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6016,Mixer 16,"Building 2, bay 1",h,1605.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6017,Cooling skid 17,"Building 3, bay 2",h,1703.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6017,Cooling skid 17,"Building 3, bay 2",h,1701.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6017,Cooling skid 17,"Building 3, bay 2",h,1704.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6017,Cooling skid 17,"Building 3, bay 2",h,1702.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6017,Cooling skid 17,"Building 3, bay 2",h,1705.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6018,Filler 18,"Building 1, bay 3",h,1803.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6018,Filler 18,"Building 1, bay 3",h,1801.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6018,Filler 18,"Building 1, bay 3",h,1804.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6018,Filler 18,"Building 1, bay 3",h,1802.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6018,Filler 18,"Building 1, bay 3",h,1805.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6019,Press 19,"Building 2, bay 4",h,1903.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6019,Press 19,"Building 2, bay 4",h,1901.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6019,Press 19,"Building 2, bay 4",h,1904.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6019,Press 19,"Building 2, bay 4",h,1902.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6019,Press 19,"Building 2, bay 4",h,1905.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6020,Mixer 20,"Building 3, bay 5",h,2003.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6020,Mixer 20,"Building 3, bay 5",h,2001.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6020,Mixer 20,"Building 3, bay 5",h,2004.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6020,Mixer 20,"Building 3, bay 5",h,2002.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6020,Mixer 20,"Building 3, bay 5",h,2005.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6021,Cooling skid 21,"Building 1, bay 6",h,2103.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6021,Cooling skid 21,"Building 1, bay 6",h,2101.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6021,Cooling skid 21,"Building 1, bay 6",h,2104.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6021,Cooling skid 21,"Building 1, bay 6",h,2102.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6021,Cooling skid 21,"Building 1, bay 6",h,2105.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6022,Filler 22,"Building 2, bay 7",h,2203.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6022,Filler 22,"Building 2, bay 7",h,2201.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6022,Filler 22,"Building 2, bay 7",h,2204.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6022,Filler 22,"Building 2, bay 7",h,2202.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6022,Filler 22,"Building 2, bay 7",h,2205.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6023,Press 23,"Building 3, bay 8",h,2303.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6023,Press 23,"Building 3, bay 8",h,2301.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6023,Press 23,"Building 3, bay 8",h,2304.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6023,Press 23,"Building 3, bay 8",h,2302.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6023,Press 23,"Building 3, bay 8",h,2305.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6024,Mixer 24,"Building 1, bay 1",h,2403.25,05/03/2026 1:30 AM,Noémie Martín
+Heures moteur,6024,Mixer 24,"Building 1, bay 1",h,2401.25,05/01/2026 1:30 AM,Noémie Martín
+Heures moteur,6024,Mixer 24,"Building 1, bay 1",h,2404.25,05/04/2026 1:30 AM,Noémie Martín
+Heures moteur,6024,Mixer 24,"Building 1, bay 1",h,2402.25,05/02/2026 1:30 AM,Noémie Martín
+Heures moteur,6024,Mixer 24,"Building 1, bay 1",h,2405.25,05/05/2026 1:30 AM,Noémie Martín
+Heures moteur,6001,Prensa Nº 7 – São Bento,"Building 2, bay 2",h,1,05/06/2026 1:30 AM,Noémie Martín

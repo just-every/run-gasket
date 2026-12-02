@@ -1,0 +1,539 @@
+{
+  "maintenancePlans": [
+    {
+      "id": 4001,
+      "name": "Monthly maintenance 01",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4401,
+      "assets": [
+        {
+          "id": 4501,
+          "assetId": 108001
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4002,
+      "name": "Monthly maintenance 02",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4402,
+      "assets": [
+        {
+          "id": 4502,
+          "assetId": 108002
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4003,
+      "name": "Monthly maintenance 03",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4403,
+      "assets": [
+        {
+          "id": 4503,
+          "assetId": 108003
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4004,
+      "name": "Monthly maintenance 04",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4404,
+      "assets": [
+        {
+          "id": 4504,
+          "assetId": 108004
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4005,
+      "name": "Monthly maintenance 05",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4405,
+      "assets": [
+        {
+          "id": 4505,
+          "assetId": 108005
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4006,
+      "name": "Monthly maintenance 06",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4406,
+      "assets": [
+        {
+          "id": 4506,
+          "assetId": 108006
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4007,
+      "name": "Monthly maintenance 07",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4407,
+      "assets": [
+        {
+          "id": 4507,
+          "assetId": 108007
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4008,
+      "name": "Monthly maintenance 08",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4408,
+      "assets": [
+        {
+          "id": 4508,
+          "assetId": 108008
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4009,
+      "name": "Monthly maintenance 09",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4409,
+      "assets": [
+        {
+          "id": 4509,
+          "assetId": 108009
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4010,
+      "name": "Monthly maintenance 10",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4410,
+      "assets": [
+        {
+          "id": 4510,
+          "assetId": 108010
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4011,
+      "name": "Monthly maintenance 11",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4411,
+      "assets": [
+        {
+          "id": 4511,
+          "assetId": 108011
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4012,
+      "name": "Monthly maintenance 12",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4412,
+      "assets": [
+        {
+          "id": 4512,
+          "assetId": 108012
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": null
+    },
+    {
+      "id": 4013,
+      "name": "Monthly maintenance 13",
+      "organizationId": 42,
+      "startDate": "2026-01-02T13:00:00Z",
+      "workOrderStartDatePadding": null,
+      "workOrderStartDateOffset": {
+        "value": 2,
+        "unit": "DAY"
+      },
+      "workOrderStartDateFixedDay": null,
+      "blueprintEstimatedTime": 60,
+      "triggerType": "CALENDAR",
+      "intervalStrategy": "FIXED",
+      "recurrence": {
+        "type": "MONTHLY",
+        "interval": 1,
+        "day": 2
+      },
+      "planningHorizon": {
+        "value": 3,
+        "unit": "WEEK"
+      },
+      "workOrderBlueprintId": 4413,
+      "assets": [
+        {
+          "id": 4513,
+          "assetId": 108013
+        }
+      ],
+      "intervals": [],
+      "nextCycleOccurrence": null,
+      "nextScheduledWorkOrderDueDate": "2027-01-02T13:00:00Z",
+      "lastPlannedDueDate": "2026-12-02T13:00:00Z",
+      "nextWorkOrderGenerationAt": "2026-12-12T13:00:00Z",
+      "lastWorkOrderGeneratedAt": null,
+      "creatorId": 9001,
+      "createdAt": "2025-12-02T13:00:00Z",
+      "updatedAt": "2026-01-02T13:00:00Z",
+      "archivedAt": "2026-02-02T13:00:00Z"
+    }
+  ],
+  "nextCursor": null,
+  "nextPageUrl": null
+}

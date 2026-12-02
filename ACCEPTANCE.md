@@ -1709,7 +1709,7 @@ Core · target · **missing** · Register R-20
 
 Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001 · Rules D-3
 
-**Requirement.** All importers provide a no-write mapping/validation preview, source IDs and checksums, rejected-row reasons, duplicate matching and field-level attention items. Apply requires the reviewed fingerprint and current rights, checkpoints durably and is idempotent; undo removes only its changes and reports later dependencies. Imported attribution never grants source users active access. Every importer whose source names asset parents (MaintainX Parent) places the imported assets under them in the hierarchy (ASSET-001), refusing levels and cycles the hierarchy refuses, instead of keeping the parent as a note. Every importer whose source carries a part's unit cost moves opening stock in valued at it (PART-007); until then moved-in opening stock is unpriced.
+**Requirement.** All importers provide a no-write mapping/validation preview, source IDs and checksums, rejected-row reasons, duplicate matching and field-level attention items. Apply requires the reviewed fingerprint and current rights, checkpoints durably and is idempotent; undo removes only its changes and reports later dependencies. Imported attribution does not grant access. The owner may separately include an authenticated source roster in a reviewed move-in to enroll eligible active people without invitations or outbound delivery. Every importer whose source names asset parents (MaintainX Parent) places the imported assets under them in the hierarchy (ASSET-001), refusing levels and cycles the hierarchy refuses, instead of keeping the parent as a note. Every importer whose source carries a part's unit cost moves opening stock in valued at it (PART-007); until then moved-in opening stock is unpriced.
 
 **Acceptance.**
 1. Preview an export containing duplicates, malformed units, orphan work and an unknown user, change the source after review and attempt apply.
@@ -1717,21 +1717,21 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-INPUT-001 · Rules D-
 3. Import MaintainX assets with parents and see them placed under those parents (ASSET-001).
 
 **Evidence.** `src/gasket/movein/maintainx.ts`; `src/gasket/movein/maintainx-work.ts`; `src/gasket/movein/target.ts`; `tests/gasket/flows.mjs`
-**Gap.** Reviewed, journaled and idempotent MaintainX register/completed-history import, parent placement and dependency-blocked undo exist; complete provider/entity/file mapping, resumable complete-history extraction and full attribution coverage remain missing.
+**Gap.** Reviewed and checkpointed MaintainX import reports row and field differences. It retains original uploads, uses stable source IDs and blocks undo after dependent activity. Parent names are retained; native placement and general provider coverage remain incomplete.
 
 #### MIG-002 — MaintainX complete maintenance migration
 
 Core · target · **partial**
 
-**Requirement.** Move in MaintainX organization CSV exports for assets, locations, parts/transactions, vendors, requests, POs, meters/readings, work and time/cost transactions. Reporting date-range work exports and work-order PDF details supply completed history and procedure authorship where CSV lacks it; authorized API/file retrieval supplies original attachments and PM/procedure/user mappings. Download attachment URLs while authorized; preserve completion, source identities and recurrence without rerunning old work. Users identified only by a mobile phone number become phone-identified invitations (ADMIN-014) that keep their history, and custom asset, part and work field values map onto ASSET-009 and PLAN-001 fields.
+**Requirement.** Move in MaintainX organization CSV exports for assets, asset status, locations, parts/transactions, vendors, requests, POs, meters/readings, work and time/cost transactions. Reporting date-range work exports supply live assigned work, completion and historical costs. Asset-status exports supply historical downtime. Work-order PDF details supply procedure authorship where CSV lacks it; authorized API/file retrieval supplies original attachments and PM/procedure/user mappings. Download attachment URLs while authorized; preserve completion, source identities and recurrence without rerunning old work. Users identified only by a mobile phone number become phone-identified invitations (ADMIN-014) that keep their history, and custom asset, part and work field values map onto ASSET-009 and PLAN-001 fields.
 
 **Acceptance.**
 1. Upload real-format MaintainX CSVs plus completed-work PDF/detail and attachment inputs through move-in, including multiple date ranges, a phone-only user and custom-field columns.
 2. Reconcile open/closed work, results, users (by email or phone number), custom-field values, costs, stock, PM next dates and file digests, then replay.
 3. Any unavailable record class is an explicit blocking discrepancy, never silently dropped.
 
-**Evidence.** `src/gasket/movein/maintainx.ts`; `src/gasket/movein/maintainx-work.ts`; `tests/gasket/flows.mjs`
-**Gap.** Assets, parts, meter readings and completed work orders (as asset history across date ranges, with MaintainX ID, type, completion, people as text, categories, recurrence and parts/labor/other cost) import through the reviewed move-in; open work, procedure results and PDF details, attachments, PM/procedure/user mappings, phone-only users (ADMIN-014), custom fields (ASSET-009, PLAN-001), vendors, requests, POs, part transactions and time entries are missing.
+**Evidence.** `tests/gasket/maintainx-migration.mjs`; `tests/gasket/flows.mjs`
+**Gap.** The reviewed MaintainX door carries assets, parts and opening valuation, manual meter readings, eligible open work, completed work history, ended downtime and eligible active people without invitations. It reports unresolved rows and fields. PM/procedure execution, original attachments, unsupported roles and phone-only users, native asset hierarchy, vendors, requests, POs, part transactions, and time entries remain incomplete.
 
 #### MIG-003 — UpKeep complete maintenance migration
 

@@ -859,3 +859,11 @@ export preserves source authority and restore refuses source tokens. After the
 restored record counts are reconciled, the owner deliberately issues a new
 credential and can revoke it again. This does not establish client-side custody,
 legal retention, full metadata erasure or complete multi-site archive coverage.
+
+## MaintainX move-in
+
+With a current native owner or maintenance-lead session, send `POST /api/gasket/import.preview` with the fields in [IMPORT.md](IMPORT.md). Use multipart files or JSON objects of the form `{"filename":"assets.csv","base64":"…","type":"text/csv"}`. A roster upload requires the owner session at preview, apply, resume and undo. No provider credentials are accepted.
+
+Review `entities` (input, create, unchanged and notCarried per source entity), `rejected` (source ID, file position and reason) and `attention` (reported field differences). The `conflicts` list identifies changed source rows or mappings already in the journal. These block apply before any writes. Send the same files and the reviewed `fingerprint` to `POST /api/gasket/import.apply`. The response includes the job ID, state, checkpoint, total and reviewed reconciliation. Counts describe the reviewed plan while a job is applying.
+
+If the job is still applying, send `{"job":"…","action":"resume"}` to `POST /api/gasket/import.job` until it completes. `GET /api/gasket/imports` returns the retained receipt and blockers to undo. Reapplying an identical reviewed bundle returns the same job.

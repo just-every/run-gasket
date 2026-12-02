@@ -2,47 +2,43 @@
 
 Gasket's first move-in kit reads MaintainX's own CSV exports, by the column names MaintainX documents. It runs on Base's import kit: a dry run that writes nothing, apply bound to the reviewed dry run, a durable journal with the original files retained, re-applying that adds nothing, and an undo that removes exactly one move-in.
 
-## Export from MaintainX
+## Get the MaintainX files
 
-From **Reporting → Export Data**, export as **CSV (Excel)** with all columns:
+Export **CSV (Excel)** from **Reporting → Export Data**. Select the date ranges and columns you need. Supply the downloads directly.
 
-1. **Assets** (required). Gasket reads `ID`, `Name`, `Location`, `QR/Barcode`, `Serial Number`, `Teams Assigned to`, `Types`, `Criticality`, `Status`, `Parent`, `Description`, `Manufacturer`, `Model` and `Year`.
-2. **Parts** (optional). Gasket reads `ID`, `Name`, `Part Numbers`, `Quantity`, `Minimum Quantity` and `Location`.
-3. **Meter readings** for manual meters (optional). Gasket reads `Meter ID`, `Meter Name`, `Asset Name`, `Unit of Measure (U/M)`, `Reading`, `Entered On` and `Entered By`.
-4. **Work orders** (optional, MIG-002), from **Work Orders → Export → CSV** with all columns, one file per date range. Gasket reads `ID`, `Title`, `Status`, `Work Type`, `Description`, `Asset`, `Asset ID`, `Completed on`, `Completed by`, `Assigned to`, `Categories`, `Recurrence` (or `Schedule`), `Total Parts Cost`, `Total Time Cost` and `Additional Costs`.
+| Upload field | MaintainX source |
+| --- | --- |
+| `assets` (required) | [Assets CSV](https://help.getmaintainx.com/export-asset-data). |
+| `parts` | [Parts CSV](https://help.getmaintainx.com/export-part-data). |
+| `readings` | [Meter Reading CSV](https://help.getmaintainx.com/export-meter-reading-data), Manual meters. |
+| `work` | [Work Orders CSV](https://help.getmaintainx.com/export-work-order-data), with `ID`, `Title`, `Status`, `Created on`, `Due Date`, `Completed on`, asset/location and assignee columns. Use Reporting for a date range above the Work Orders table limit. |
+| `assetStatus` | [Asset Status CSV](https://help.getmaintainx.com/export-asset-status-data). Include creation time, start, end and downtime type. |
+| `users` (owner only) | [REST API v1](https://api.getmaintainx.com/v1/docs), saved response from `GET /users?expand=role`. Include current membership and sign-in fields. |
+| `plans` | [REST API v1](https://api.getmaintainx.com/v1/docs), saved response from `GET /maintenanceplans`. Plan rows appear in the receipt as requiring schedule mapping. |
 
-## How rows map
+For API lists, follow all pages in the authorized source extraction and combine their arrays with the final page's null `nextCursor` and `nextPageUrl`. Use one MaintainX organization per Gasket installation. Gasket reads the supplied files locally. It never requests a MaintainX key or fetches a source URL. The synthetic [rehearsal files](tests/gasket/fixtures/maintainx/) use these published columns and response envelopes.
 
-| MaintainX | Gasket | Rule |
-| --- | --- | --- |
-| Asset `QR/Barcode` (else `MX-` + `ID`) | Asset tag | A tag already used by an asset entered in Gasket, or by another row, is rejected. |
-| `Name`, `Location`, `Serial Number`, `Types` (first) | Name, location, serial, category | A row without a name or location is rejected. |
-| `Teams Assigned to` (first team) | Custodian | Listed as a gap: change it to the responsible person. |
-| `Criticality` | Criticality level | The active level whose key, label or import name (under Codes) equals it, ignoring case; blank is Normal; anything else is rejected. |
-| `Parent`, `Description`, `Manufacturer`/`Model`/`Year` | Notes | Gasket has no hierarchy; the parent is kept as a note and listed for attention. |
-| `Status` Offline | — | Listed for attention: record downtime in Gasket if it is still down. |
-| Part `Part Numbers` (first, else `MX-` + `ID`), `Name`, `Location` | Part | Unit is `each` (MaintainX has no unit column). |
-| `Quantity`, `Minimum Quantity` | Opening stock movement, minimum | Up to three decimal places; anything else is rejected. |
-| Reading `Meter ID` | Meter on the asset whose name matches `Asset Name` | The asset must be in the same move-in or already in Gasket, and the name must match exactly one asset. Units of hours, kilometres, miles, cycles or starts make a counter; anything else is a gauge. |
-| `Reading`, `Entered On`, `Entered By` | Reading, its date and time, "MaintainX: name" | `Entered On` is read month-first or day-first as chosen. A counter reading lower than an earlier one is rejected; future dates are rejected. |
+## How Gasket carries the records
 
-| Work order with `Status` Done | Asset history entry, at `Completed on` | Any other status is rejected (raise open work in Gasket). The asset is matched by `Asset ID` (a MaintainX asset in this move-in or already moved in), else by exact `Asset` name; a row with neither is rejected. History never raises work, moves a schedule or enters review. |
-| `Work Type` | Preventive, corrective or other | Preventive stays preventive; Reactive or Corrective is corrective; anything else is other. |
-| `Categories` | Failure mode code | The first category that equals an active failure mode's key, label or import name, ignoring case; otherwise the work moves in unclassified and the dry run lists it for attention. |
-| `Completed by`, `Assigned to`, `Categories`, `Recurrence` | "MaintainX: name", kept as text | Source people never get Gasket access. |
-| `Total Parts Cost`, `Total Time Cost`, `Additional Costs` | Parts, labor and other cost in whole cents | Dollars with at most two decimals (`$` and thousands commas allowed); blank is not recorded; anything else is rejected. |
+| Source | Gasket |
+| --- | --- |
+| Assets | The QR/barcode becomes the tag, or Gasket uses `MX-` plus the source ID. Name, location, serial, type and configured criticality carry into the register. Description and equipment details are kept in notes. Parent names remain in notes and appear in the receipt for hierarchy mapping. |
+| Parts | The first part number becomes the native stock code. Quantities and minimums retain up to three decimal places. Opening stock is recorded in eaches. Explicit USD unit or total cost values opening stock. Conflicting totals are refused. Alternate part numbers appear in the receipt. |
+| Manual readings | Meter ID identifies a meter. The asset name must resolve uniquely. Counter units include hours, kilometres, miles, cycles and starts. Gasket checks counter order and preserves value and historical author. |
+| Open or In Progress work | A native work order keeps its status, mapped priority and work type, source creation timestamp, due day, description and source assignment. An assignee name must match exactly one eligible Gasket assignee. The uploaded roster can establish that membership during the same move. Unknown or ambiguous assignees, unmapped team assignments and procedures that have no Gasket checklist mapping are rejected. |
+| Done work | Completed work, including completion attribution and costs, becomes asset history. The receipt identifies recurrence as text only. No schedule, stock issue or review is triggered. Other source states without a matching workflow are reported. |
+| Asset status | Completed Offline episodes with a known asset, ordered timestamps and a known downtime type become historical downtime. Ongoing outages and non-Offline status records appear in the receipt. |
+| People | An explicitly supplied owner-reviewed roster enrolls standard Full Users with an email address, ordinary MaintainX authentication and evidence of current membership and a prior visit. They arrive as active Gasket maintainers. A matching administrator can retain an existing owner account. Pending, removed, unsupported roles, SSO, phone-only and duplicate people are reported. Gasket creates no invitation, invitation token or notification. Imported historical names alone grant no access. |
 
-The first row for a MaintainX `ID` wins; a later row with the same ID is rejected as a duplicate. A work order already moved in by an earlier date range is recognised by its ID and left unchanged.
+The site time zone applies to timestamps that carry an offset. Dates without an offset use the site clock. Choose `MDY` or `DMY` for slash dates. The original cells remain in the private journal. Site-local history and reading timestamps have minute precision, and native work has a due day.
 
-## Dry run, apply and undo
+## Run and reconcile
 
-*More → Move in from MaintainX* takes the files and shows a dry run: what would be created, every rejected row with its reason, what needs attention and what is not carried. Nothing is written. **Apply** writes exactly that dry run; if the files change, the dry run must be repeated. Applying the same files again returns the same journal entry and adds nothing.
+In **More → Move in from MaintainX**, upload the files and choose **Dry run**. An agent with a current owner session can make the same requests through the [JSON API](API.md#maintainx-move-in). The dry run shows counts per entity, rejected rows with source IDs and reasons, and field-level attention. Review the receipt before apply. Take an installation restore point before applying to a site that already holds data.
 
-The journal lists every move-in. **Undo** removes everything that move-in created, only while nothing in Gasket has built on it: a work order, schedule, sighting, edit, native reading or part movement on a moved-in record blocks undo and is named, and so does work history a later move-in (another date range) added to its assets. After an undo, applying again is a new journal entry.
+Apply is bound to the reviewed fingerprint. Continue a checkpointed import until its state is `completed`. Reapply the same files to return the same job. Preview flags changed source IDs or mappings that conflict with earlier journal entries, and apply refuses those plans before writes. The journal retains the original uploads and receipt. Undo is available until someone edits or builds on the imported records. Sign-in or later access changes can prevent undo of an imported account.
 
-## Not carried
-
-Asset hierarchy, teams, vendors, depreciation, attachments, custom fields, procedures, PM schedules, open work orders, procedure answers, time entries and IoT meter summaries. Write checklists and schedules in Gasket, count the shelves after moving in, and keep MaintainX read-only until a lead has run one full preventive cycle in Gasket.
+Confirm counts through the register, parts, people, work and asset history. Original attachment bytes, typed inspection answers, independently reviewed sign-offs, work team mappings and recurring plan rules require separate migration. Preserve source access while those gaps are resolved. A receipt with rejected rows or unmapped fields is evidence of an incomplete move.
 
 ## Generic spreadsheets
 
