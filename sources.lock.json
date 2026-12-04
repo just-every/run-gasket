@@ -189,7 +189,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "5b80a9a90e763ed2467e2a68124b9e8ff6a28f2ee650c6afab66cec9dbd6b4c9",
+      "sha256": "0c439f5de1e994d88753298bd3c205442c349f9c5e77729300cff9f47a01dc78",
       "executable": false
     },
     "API.md": {
@@ -293,7 +293,7 @@
       "executable": false
     },
     "docs/people-and-agents.md": {
-      "sha256": "9419b9e1df1ef0b2e334e1f6dc246c7b8d71d58ed34be9b3e7b76edc0d2f4d13",
+      "sha256": "6632920a13243bdf17c2e69779e040190589185abbaebb0ffd60982e866f2a75",
       "executable": false
     },
     "docs/preventive-work.md": {
@@ -1465,7 +1465,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "6783a94f3e006c874cbc81e464041d2ea5895e27425547b0174f65cbb1c16b72",
+      "sha256": "c8f85dce14282ff5b0e730d70b473e33a495da66c8b0b3406500e9e80a2812af",
       "executable": false
     },
     "src/base/contract-docs.mjs": {

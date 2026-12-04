@@ -18,6 +18,20 @@ member IDs; an email claim never selects an account. Business admins become
 maintenance leads, members become maintainers, and a native promotion does not
 create Business policy-editing rights.
 
+A paired agent calls `rer business call app.access` with the paired Gasket
+installation and the smallest set of scopes its job needs. Start with the scopes
+in the tool registry. Keep the returned five-minute bearer in memory, send it
+only to the returned MCP resource, and request a fresh bearer when it expires.
+If the Business reports `seed_token_unavailable`, complete pairing with the
+owner before requesting access again. Each call still requires the sponsor's
+current native rights and the company's decision for that action. [Paired Business door](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/operate/SKILL.md#the-door)
+
+The company scheduler uses existing grants and follows holds, Pause and the
+same approval rules as a manual call. Keep the existing maintenance schedules
+and backups in the handover. Review and rehearse a release on a restored copy
+before an authorized cutover, and keep applied migrations byte-for-byte.
+[Scheduled work guidance](https://github.com/runeditrun/agent-harness/blob/d988a618fe3654f82ce77114d139969b72731bf5/skills/manage-on-schedule/SKILL.md#scheduled-authority)
+
 The current Core door reads assets, work, parts, procedures and proposals;
 creates and updates assets, creates and assigns corrective work, creates parts,
 publishes the first immutable procedure revision and prepares source-bound
