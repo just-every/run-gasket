@@ -50,12 +50,21 @@ is claimed in a Linux container, see the [process cleanup workaround](RUN-LOCALL
 [Run it locally](RUN-LOCALLY.md) also covers owners, ports, sign-in, storage and
 backups.
 
+For company setup, include `company.name` and optionally `company.timeZone`
+in the private answers file. The answers initialize the first maintenance
+site and record its creation in the audit trail. After owner claim, the
+installed homepage can publish approved `company.email`, `company.phone`
+or `company.website` as equipment reporting contacts. Confirm the owner
+at `/setup` to open Work. Set up the site manually when no company name is
+supplied. Re-running setup preserves the existing site.
+
 ## Verify changes
 
-Run `rer verify` for the full local suite. For the foundation checks, run
-`GASKET_VERIFY_SHARD=foundation rer verify`. See
-[Verify workflow](VERIFY-WORKFLOW.md) for the suite and how to run focused
-product tests.
+Stop managed dev and preview servers before running `rer verify`. Use
+`GASKET_VERIFY_SHARD=foundation rer verify` for the Worker, typecheck, sign-in,
+site and agent door checks. For a focused product journey, build with
+`rer build` and run the relevant file under `tests/gasket/`. Browser journeys
+use Chromium through Playwright.
 
 ## Adapt it to a business
 For a focused adaptation check, run `rer build`, `pnpm run typecheck` and

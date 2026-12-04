@@ -1,5 +1,15 @@
 # Gasket changelog
 
+## 0.1.6
+
+- Pin rer to 0.2.190 and refresh the shared agent door from its Base release.
+- Initialize the company’s maintenance site from setup answers and publish approved equipment reporting contacts on the installed homepage.
+- Publish the declared MCP tools at `/docs/agents` and inherit Base’s setup, adaptation and update instructions.
+
+### Contract rulings through 0.1.5
+
+The release archive retains the dated policy rulings, approved riders and associated gaps. [Read the 0.1.5 contract rulings](https://github.com/just-every/run-gasket/blob/v0.1.5/RULINGS.md).
+
 ## 0.1.5 — 2026-12-03
 
 Install and build use rer 0.2.179; src/base/deployment-health.ts is refreshed from Base a9f9e1b6.
@@ -90,7 +100,7 @@ PLAN-004 gate correction, 27 October 2026: unchanged qualification facts preserv
 7. Erasure is refused when another record audit refers to the identity or work; retained audit details are preserved.
 8. Full erasure of users with retained domain references, remaining maintenance record classes, complete dependency and copied-data reconciliation, and broader erasure coverage remain unproved. Signed, submitted, required, certificate, held and minimum-age evidence is retained. Prior recipient downloads remain outside local erasure. ADMIN-016 remains partial until ct approves these defaults and the remaining scope is proven.
 
-**REPORT-006.** Delivery and assigned preparation policy approved with riders on 26 October 2026; see RULINGS.md RL-1. Approval supplies neither provider qualification nor inbox-delivery proof.
+**REPORT-006.** Delivery and assigned preparation policy approved with riders on 26 October 2026; see [the archived RL-1 ruling](https://github.com/just-every/run-gasket/blob/v0.1.5/RULINGS.md#rl-1--delivery-and-assigned-preparation). Approval supplies neither provider qualification nor inbox-delivery proof.
 
 **ASSET-004.** Done covers every importer that exists today (MaintainX criticality and work categories); each later importer (MIG-001 through MIG-008) maps the codes its source carries this way before it ships.
 

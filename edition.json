@@ -64,8 +64,7 @@
           "src/gasket",
           "package.json",
           "packaging.json",
-          "ONBOARDING.md",
-          "VERIFY-WORKFLOW.md"
+          "ONBOARDING.md"
         ]
       }
     },

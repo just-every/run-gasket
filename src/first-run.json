@@ -1,0 +1,10 @@
+{
+  "opens": "the company maintenance workspace at /app and any public equipment reporting contacts at / after owner claim",
+  "takes": {
+    "name": { "label": "maintenance site name", "optional": true },
+    "timeZone": { "label": "maintenance site time zone", "optional": true },
+    "email": { "label": "public equipment reporting email", "optional": true },
+    "phone": { "label": "public equipment reporting phone", "optional": true },
+    "website": { "label": "public contact website when no email or phone is available", "optional": true }
+  }
+}

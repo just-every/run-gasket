@@ -1,6 +1,6 @@
 # Qualification custody
 
-Qualification families, captured copies and scoped upkeep follow RULINGS.md RL-12. Retirement is separate from erasure, and stewardship grants no erasure or private-original authority.
+Qualification families, captured copies and scoped upkeep follow [the archived RL-12 ruling](https://github.com/just-every/run-gasket/blob/v0.1.5/RULINGS.md#rl-12--qualification-erasure-and-scoped-upkeep). Retirement is separate from erasure, and stewardship grants no erasure or private-original authority.
 
 ## Retired qualification retention
 

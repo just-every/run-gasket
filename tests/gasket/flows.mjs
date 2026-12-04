@@ -1,3 +1,4 @@
+import { companySetupJourney } from './company-setup.mjs'
 import { checklistConflictJourney, offlineWorkJourney } from './offline-work.mjs'
 import { printPacksJourney } from './print-packs.mjs'
 import { fiixImportJourney } from './fiix-import.mjs'
@@ -69,6 +70,7 @@ import { now, zone } from './clock.mjs'
 // application interruption checks. Reports exercises outcomes on the unwrapped Worker.
 const requiredMigrationJourney=()=>genericMigrationJourney({requiredRows:2_000})
 const independent = new Map([
+  [companySetupJourney, 'workspace'],
   [printPacksJourney, 'inventory-1'], [messagesJourney, 'automation'], [workEmailJourney, 'automation'], [workPaginationJourney, 'inventory-2'], [apiJourney, 'reports'], [reportSchedulesJourney, 'reports'],
   [languageJourney, 'reports'],
   [dashboardsJourney, 'reports'],
@@ -136,6 +138,7 @@ try {
   await check('Intake language preferences and localized capture', languageJourney)
   await check('REPORT-007 saved maintenance dashboards', dashboardsJourney)
   await check('Private manual links retain session and revision boundaries', privateFileLinksJourney)
+  await check('GAS-01 company setup and first content', companySetupJourney)
   await check('AGENT-007 Source-linked checklist drafts and fresh review', checklistDraftsJourney)
   await check('Versioned API paging and durable write retries', apiJourney)
   await check('Isolation evidence and portable compliance pack',safetyJourney)

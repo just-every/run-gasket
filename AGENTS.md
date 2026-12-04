@@ -1,94 +1,81 @@
-# Agent instructions
+# Gasket: agent instructions
 
-Lander-Regenerate: node src/base/contract-docs.mjs write
-Lander-Regenerate: node scripts/edition-authoring/cli.mjs lock
+Gasket is a Run Edit Run seed at just-every/run-gasket with the run site run-gasket.com.
+Run commands from the seed root. Use the exact `@runeditrun/rer` version in
+`package.json` for package-mode seeds. For example, run
+`npx -y --cache .rer-home/npm @runeditrun/rer@PIN dev` with the recorded pin.
 
 ## Launch for review
 
-Launch an existing checkout for review from its root.
+Run `rer dev` for a local look. It sets up a fresh checkout on its own.
+Share the ready address and keep `RER_OPEN`, a sign-in credential, private to
+the owner. Stop with `rer dev --stop` before building or verifying.
 
-```sh
-rer dev
-```
+## Set up for a company
 
-- It installs and sets up a fresh checkout by itself and prints progress; a
-  first launch can take several minutes. Give the shell tool at least 10
-  minutes. If the tool times out, run the same `rer dev` again: it resumes.
-- Never run install, setup, reset or deploy for this, and never ask for an
-  email, port, password or answers file.
-- Give the owner the `RER_READY` address. Treat `RER_OPEN` as a local sign-in
-  credential and follow the owner’s instructions for handling it.
-- A review launch supplies its own local owner and port. If pinned tool
-  acquisition fails, follow the [runtime recovery steps](RUN-LOCALLY.md#when-runtime-downloads-fail),
-  then retry the same `rer dev`.
-- If a Linux container reports a setup failure after claiming its first owner,
-  see [setup cleanup recovery](RUN-LOCALLY.md#when-local-setup-cannot-stop-its-temporary-processes).
-- `RER_READY` is the app address. `RER_OPEN` signs in as a local operator
-  and must be kept private. Gasket suppresses local email.
-- Stop the app with `rer dev --stop`. If a start is refused, the message names
-  the cause and the next command: run that command.
+Run `rer install`, then `rer setup --answers PATH --non-interactive` with
+a private mode-0600 JSON file keyed by `rer-setup.json`. Use the company's
+approved details and owner mailbox. Keep answers, credentials and sign-in
+links out of Git and logs. Use `rer dev` to check setup and sign-in locally.
+Follow [bring-it-up](https://github.com/runeditrun/agent-harness/blob/main/skills/bring-it-up/SKILL.md)
+for handover and owner approvals.
 
-Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
-or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
-For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+## Change, deploy and prove
 
-## Run it locally
+Read `CONTRACT.md` and the seed notes below. Change the UI, rules, schema or
+infrastructure to meet the company’s requirements. Run typecheck, the affected
+journeys and `rer build`. Use the owner-approved account and settings for
+`rer deploy`. After an authorized deployment, run `rer smoke` against that
+environment and check the declared job and its cleanup. Use synthetic records
+and local mail sinks during development. The owner handles provider sign-in
+and payments.
 
-`rer dev` handles installation and setup for a local review. For an explicit
-owner installation, follow [Run it locally](RUN-LOCALLY.md). Gasket uses the
-exact `@runeditrun/rer` version in `package.json` and the installer adapter
-at `scripts/installer/local.mjs`.
+## Take an update
 
-If pinned Node or pnpm acquisition fails, use the
-[runtime download fallback](RUN-LOCALLY.md#when-runtime-downloads-fail) and
-resume the original command. Legacy `rer dev --login` uses the same automatic
-sign-in as `rer dev`. Local development sends no external email.
+Follow [take-update](https://github.com/runeditrun/agent-harness/blob/main/skills/take-update/SKILL.md)
+to merge the release tag and rehearse schema changes on restored data.
+For a rer pin move, run `node /path/to/base/foundation/pin-move.mjs --to VERSION`
+from the seed root. Review the reported migrations and run the door tests.
+Regenerate the edition source lock after the last source or documentation change.
 
-Stop managed `dev` and `preview` servers before building or verifying. Run
-`rer verify` or the focused commands in [Verify workflow](VERIFY-WORKFLOW.md).
-The typecheck uses checkout-local, gitignored `.cache/typecheck.tsbuildinfo`.
+## Agent door and data
+
+Keep the shared [agent door](https://github.com/runeditrun/base/blob/main/modules/agent-door/ADOPTING.md)
+and its declared conformance journey current with the rer pin. Enforce live
+authority, scoped grants and consent at the server. Require native human
+approval when the door declares it. Preserve audit and erasure guarantees.
+
+Keep applied migrations byte-for-byte and put schema changes in new numbered
+files. Back up before destructive work and rehearse restore in an empty
+destination. Use the product’s signed-in move-in flow to review and reconcile
+incoming records. Keep exports private and follow
+[backup-and-restore](https://github.com/runeditrun/agent-harness/blob/main/skills/backup-and-restore/SKILL.md).
+List new Markdown in `docs/site.json` as a page or GitHub-only file.
+
+<!-- The sections above are Base's, regenerated from Base's foundation/template/AGENTS.md. Everything below is this seed's own and is kept as it is. -->
 
 ## Work on Gasket
 
-Gasket already ships a maintenance domain. Read [README.md](README.md) for the
-product, [the adaptation guide](README.md#adapt-gasket-to-your-business) for
-branding, register fields and workflow rules, and [ONBOARDING.md](ONBOARDING.md)
-for its installer and import adapter.
+Lander-Regenerate: node src/base/contract-docs.mjs write
 
-After changing tracked source, stage the changes and run
-`node scripts/edition-authoring/cli.mjs lock`, then
-`node scripts/edition-authoring/cli.mjs check`. Include `sources.lock.json`.
-When changing `CONTRACT.md`, regenerate its views before locking.
+Read [README.md](README.md), [ONBOARDING.md](ONBOARDING.md) and
+[CONTRACT.md](CONTRACT.md). Keep setup fields in `rer-setup.json`. Use the
+private answers file for `OWNER_EMAIL` and approved `company` details. A
+company name and time zone initialize the primary site in `gk_site`. Setup
+reruns preserve site edits and audit history. The reporting page publishes
+only company email, phone or website approved for public use.
 
-When adding private HTTP routes or Start functions, reuse native sessions and
-enforce authorization in every server function handler, including direct
-transport calls; route guards alone are insufficient. Use server-only modules
-and dynamic imports inside `createServerFn` handlers so secrets never enter the
-client. Consult the pinned Base migration recipe and default-seed reference and
-run equivalent direct unauthenticated transport checks.
+Use [agent-surface.json](agent-surface.json) for MCP tool names, scopes and
+classes and [the agent directory](docs/agents.md) for setup and use. After
+changing the declaration, run `node scripts/agent-docs.mjs`. Preserve native
+role checks, the sponsor’s live record access, independent human approvals
+and consent for outbound effects and spend.
 
-Keep actual Queue/Cron handlers and named Worker exports in `src/server.ts`
-when adding those capabilities. The dispatcher only selects HTTP ownership; it
-does not authenticate or catch failures.
+Require native sessions and authorize each private handler, including direct
+server function transport. Keep secrets in server-only code. Preserve
+maintenance evidence and its attribution. Use the owner’s reviewed move-in
+door for company records and an empty destination for installation restore.
 
-`setup` builds, applies the installation migrations, prepares the first
-owner and stops its temporary Worker. `dev`
-serves actual Vite HMR with the same auth and data. Managed foreground servers
-remain active in their first invocation; compatible repeated invocations reuse
-the server and exit. Stop before build or verification.
-
-`deploy --dry-run` validates and builds locally without provider requests. Real
-owner-account deploy applies declared D1 migrations and checks health. Local
-validation does not establish provider acceptance or remote health.
-
-Read [the Gasket adaptation guide](ONBOARDING.md#adapt-gasket-to-a-business)
-for the maintained branding, field and workflow settings. Read the rest of
-`ONBOARDING.md` before changing the setup manifest or installer adapter. Keep `rer-setup.json` as the single setup manifest and
-preserve the shared RER command path. The owner may change any source, core
-schema, UI, framework or infrastructure. Preserve owner requirements and
-applied migration history; choose any integration method and verify the result.
-Roll useful implementations and tests into shared source where that supports
-their maintenance.
-
-Pinned reference: https://github.com/runeditrun/base/blob/79f61faef682f9d6cdb64e843cfbd3cf02887982/TANSTACK-START-MIGRATION.md
-Native-session/runtime evidence: https://github.com/runeditrun/base/tree/79f61faef682f9d6cdb64e843cfbd3cf02887982/default-seed
+Regenerate contract views after editing the contract. Stage changed sources,
+then run `node scripts/edition-authoring/cli.mjs lock` and its `check` command.
+Use `rer verify` for the integration checks and `pnpm typecheck` for the seed.

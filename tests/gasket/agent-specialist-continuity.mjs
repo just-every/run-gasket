@@ -109,6 +109,15 @@ export default async function specialistContinuity() {
     }
     console.log('PROBE SURFACE-007 setup: MCP create before company answers -> policy_unset and no maintenance effects; identical request keys retained')
     await policy(autonomousPolicy())
+    const unauthenticated = await h.raw('/mcp', {
+      headers: { 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': 'tools/list' },
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+    })
+    assert.equal(unauthenticated.status, 401)
+    assert.match(unauthenticated.headers.get('www-authenticate') ?? '', /resource_metadata="[^"]+\/\.well-known\/oauth-protected-resource\/mcp"/)
+    await unauthenticated.body?.cancel()
+    const declared = surface.tools.map(tool => tool.name).sort()
+    const checkedInDocs = await readFile(new URL('../../docs/agents.md', import.meta.url), 'utf8')
     for (const sponsor of specialists) {
       const docs = await h.raw('/docs/agents')
       assert.equal(docs.status, 200)
@@ -116,16 +125,16 @@ export default async function specialistContinuity() {
       const discovered = await mcp(sponsor, 'server/discover')
       assert.equal(discovered.status, 200); assert.ok(discovered.result.instructions.includes(surface.specialist))
       const listed = await mcp(sponsor, 'tools/list')
-      for (const job of ['gasket.assets.create', 'gasket.assets.update', 'gasket.work.create', 'gasket.procedures.publish']) {
-        assert.ok(listed.result.tools.some(tool => tool.name === job), 'the specialist discovers the jobs it executes')
-        assert.ok(documentation.includes(job), 'public documentation describes each executed job')
-      }
+      assert.equal(listed.status, 200)
+      assert.deepEqual(listed.result.tools.map(tool => tool.name).sort(), declared)
+      assert.equal(documentation, checkedInDocs)
+      assert.deepEqual([...documentation.matchAll(/^\| (gasket\.[a-z_.]+) \|/gm)].map(match => match[1]).sort(), declared)
       const resources = await mcp(sponsor, 'resources/templates/list'), prompts = await mcp(sponsor, 'prompts/list')
       assert.ok(Array.isArray(resources.result.resourceTemplates)); assert.ok(Array.isArray(prompts.result.prompts))
     }
     const inventory = (await person('/agents/api/agents')).agents
     for (const sponsor of specialists) assert.equal(inventory.find(agent => agent.id === sponsor.agent).sponsor.id, sponsor.person.id)
-    console.log('PROBE SURFACE-007 discovery: public docs and MCP discovery -> two distinct current native sponsors; declared resources and prompts inspected')
+    console.log(`PROBE SURFACE-007 discovery: signed-out tools/list -> 401 with resource metadata; signed-in tools/list -> all ${declared.length} declared tools for both current native sponsors; public docs match`)
 
     // An ordinary human job remains independent of specialist preparation.
     const techAsset = (await h.api('asset.create', lead, { tag: 'synthetic-gasket-technician', name: 'Synthetic working pump', location: 'Workshop' })).id

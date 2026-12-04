@@ -718,46 +718,36 @@
       "file": "CONTRACT.md",
       "line": 137,
       "text": "Ct approves these supported defaults with riders: only the owner creates, edits or retires qualification records and tool records, including tool identity and calibration facts. Retirement preserves attributed history and prevents retired records from satisfying new requirements. Planning reads, availability edits and resource use require the existing work assignment right and existing record access; they do not grant record-maintenance rights, unrestricted personnel access, private certificate originals, personal identifiers, private contacts, pay rates or unrelated records. Source documents retain their separate access controls.",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-3."
     },
     {
       "file": "CONTRACT.md",
       "line": 139,
       "text": "A certification or licence reference is information the owner entered, not verification by Gasket with an issuing body. Every reference display identifies it as “Owner-entered reference — not verified by Gasket with the issuing body,” with recorded dates and calculated expiry distinguished from verification. Gasket does not certify competence, physical safety, trade licensing, legal compliance or employment-law compliance. Qualified people choose applicable standards and authorize physical maintenance and equipment release.",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-3."
     },
     {
       "file": "CONTRACT.md",
       "line": 141,
       "text": "A hard block refuses planning confirmation or assignment when a required qualification or tool is missing, expired, unavailable or incompatibly booked. No override is supported. Gap: Broader qualification and tool-record role grants remain required under PLAN-004 and ADMIN-003. Gap: Authorized recorded exceptions remain part of the target and require a separately authorized approver, reason, attributable audit, explicit scope and expiry before shipping. Gap: Automatic qualification expiry and renewal reminders are unproved; existing document expiry reminders remain under ASSET-003 and external notification delivery under PM-005.",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-3."
     },
     {
       "file": "CONTRACT.md",
       "line": 143,
       "text": "Qualification data can be personal data. Corrections and retirement preserve attributed prior evidence under ADMIN-006; retirement is not erasure. Retention, legal holds, eligible erasure, anonymized retained audit and prevention of resurrection on restore remain under ADMIN-007 and ADMIN-016. Complete archive and inactive restore coverage remain under ADMIN-009 and GAS-11. Gap: Qualification-specific audit, erasure, retention and restore coverage is unproved by this policy review.",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-3."
     },
     {
       "file": "CONTRACT.md",
       "line": 145,
       "text": "SAFE-001 inherits qualification references for qualified sign-offs, prerequisites, expiry and changed-evidence reapproval; SAFE-002 inherits training and qualification links, retained certificates and complete portable compliance audit packs. ADMIN-002 inherits site-scoped access at every door before additional sites ship. ASSET-006 and ASSET-008 retain linked tool-register, calibration, booking and tool-use obligations. All unproved obligations remain named Gaps without reducing the complete target.",
-      "to": "rulings",
-      "ids": [
-        "RL-3"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-3."
     },
     {
       "file": "CONTRACT.md",
@@ -772,10 +762,8 @@
       "file": "CONTRACT.md",
       "line": 149,
       "text": "CT policy ruling, 27 October 2026, reviewed pin 2d16c035c2eff1371d08ef6fd4c5608a55c708a9: APPROVE WITH RIDERS for ordinary owner-confirmed erasure of unused retired qualification families. This resolves the pending policy decision only. PLAN-004 remains partial.",
-      "to": "rulings",
-      "ids": [
-        "RL-12"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-12."
     },
     {
       "file": "CONTRACT.md",
@@ -787,10 +775,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-12"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-12."
         }
       ]
     },
@@ -804,10 +790,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-12"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-12."
         }
       ]
     },
@@ -821,10 +805,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-12"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-12."
         }
       ]
     },
@@ -838,10 +820,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-12"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-12."
         }
       ]
     },
@@ -870,10 +850,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-12"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-12."
         }
       ]
     },
@@ -2121,10 +2099,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-9"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-9."
         }
       ]
     },
@@ -2226,10 +2202,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-102"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-102."
         }
       ]
     },
@@ -2244,10 +2218,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-4"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-4."
         }
       ]
     },
@@ -2262,10 +2234,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-5"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-5."
         }
       ]
     },
@@ -2332,10 +2302,8 @@
           "section": "Boundaries"
         },
         {
-          "to": "rulings",
-          "ids": [
-            "RL-12"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-12."
         }
       ]
     },
@@ -2380,10 +2348,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-104"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-104."
         }
       ]
     },
@@ -2408,10 +2374,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-8"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-8."
         }
       ]
     },
@@ -2560,10 +2524,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-103"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-103."
         }
       ]
     },
@@ -2872,10 +2834,8 @@
       ],
       "also": [
         {
-          "to": "rulings",
-          "ids": [
-            "RL-101"
-          ]
+          "to": "changelog",
+          "note": "Contract rulings through 0.1.5 links the archived RL-101."
         }
       ]
     },
@@ -2889,73 +2849,57 @@
       "file": "CONTRACT.md",
       "line": 556,
       "text": "CT policy ruling, 26 October 2026, reviewed pin 17cecc3ff09c32082143087c894b67313f7da7c9: APPROVE WITH RIDERS for INT-001's conservative service-credential default. This resolves the pending policy decision only. INT-001 remains partial; no clause status or original acceptance point changes.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 558,
       "text": "An active owner issues a credential only through that owner's ordinary authenticated member session with explicit issuance consent, a named client, an explicit nonempty scope selection and a fixed expiry at least one minute and at most 90 days after issuance. The service client acts on behalf of that issuing owner, identified separately by its credential; another member cannot be nominated. It is bearer authority entrusted to the owner's chosen client, not an independent human identity or a provider authorization.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 560,
       "text": "The complete current allowlist is assets:read, work:read, parts:read, asset.create, asset.update, part.create, part.receive, part.count and workorder.create. Read scopes cover their documented collections and detail doors, including asset history. Each request must satisfy both its explicit credential scope and the issuing owner's current membership, ownership, site and record rights, together with the normal operation's server rules. A write scope does not imply a read scope. Today's installation has one site; these scopes are not a promise of per-asset or multi-site credential restrictions. There are no approval, administration, destructive or outbound scopes, no workspace access and no credential issuance or revocation through a service credential. Stock writes do not authorize spend, independent review or a provider send. Agent proposal and grant boundaries remain unchanged.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 562,
       "text": "Reads and retries recheck live authority on every request; mutations also recheck it inside their database batch. Revocation and expiry refuse further use, including cached-result replay, and revocation never resurrects. Loss of required owner authority must refuse use; an ownership transfer must not rebind a credential to the successor. The conservative lifecycle requires replacement issuance after that loss rather than revival when ownership is later restored. Automatic invalidation across removal and reinstatement remains a named lifecycle Gap under INT-001 and ADMIN-003. Ending a browser session alone is not service revocation. Ownership changes, rotation and restoration must preserve existing records, audit and write-retry reconciliation.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 564,
       "text": "The owner controls issuance, private one-time delivery and client storage. The application retains a nonrecoverable verifier, not a retrievable bearer value; metadata reads omit both token and verifier. Installation-controlled encryption remains required for recoverable provider secrets under ADMIN-008. Tokens must not enter URLs, logs, audit, exports or AI context. Rotation means ordinary owner issuance of a replacement and revocation of the predecessor; no automatic renewal, scope expansion or expiry extension is authorized. Unproved rotation, client custody and redaction coverage remain Gaps under ADMIN-008 and INT-001.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 566,
       "text": "ADMIN-006 continues to own atomic, append-only attribution: service changes must identify the issuing owner and credential authority together with action, record, site and time, without bearer values. Issuance, revocation and ownership effects must remain attributable; secret-free credential metadata must distinguish service use from that owner's interactive work. Credential-specific use attribution and lifecycle-event coverage remain unproved Gaps under ADMIN-006 as inherited by INT-001; this policy ruling does not rejudge ADMIN-006's existing status.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 568,
       "text": "ADMIN-007 and ADMIN-016 continue to own retention, holds, dependency-aware eligible erasure, per-type results, anonymized retained audit and prevention of resurrection. Existing indefinite retention and no automatic erasure remain; expiry or revocation is not data erasure. Write-retry receipts retain their existing reconciliation purpose and retention obligations. ADMIN-009 and GAS-11 continue to require a complete portable archive: retain permitted metadata and history, exclude usable authentication material including bearer verifiers, validate an empty restore before publication, and restore every credential inactive. The source is not revoked merely by export. The restored owner reconnects deliberately with newly issued credentials; no old credential is reactivated. Complete multi-site reconciliation, interrupted and resumed export, and remaining erasure and credential-lifecycle coverage remain named Gaps in their existing clauses.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
       "line": 570,
       "text": "The complete INT-001 target still includes maintenance records, procedures, assignments, execution and approvals through the same server authorization as screens, with pagination, documented errors and limits, complete OpenAPI examples and idempotent write keys. The current credential restrictions do not remove authorized member API operations or make the target permanently read-only. Complete target-entity and schema coverage and write keys beyond asset.create, asset.update, part.create, part.receive, part.count and workorder.create remain INT-001 Gaps. Interrupted or failed claims require manual reconciliation and never automatically repeat effects. Delegated service ownership remains an ADMIN-003 Gap. All existing integration, provider, migration, audit, export, restore and erasure targets and named Gaps remain in their original clauses. Policy approval supplies no implementation, provider, legal, accounting or physical-safety proof.",
-      "to": "rulings",
-      "ids": [
-        "RL-2"
-      ]
+      "to": "changelog",
+      "note": "Contract rulings through 0.1.5 links the archived RL-2."
     },
     {
       "file": "CONTRACT.md",
@@ -2980,8 +2924,15 @@
       "text": "Operational primary-site online print slice only. Remaining: glove-usable control dimensions and spacing, camera and scanner support and real-phone usability qualification; native iOS and Android execution; offline capture and synchronization and cache isolation; shared-device sign-out and lost-device revocation with device proof; SMS sender qualification under Twilio A2P and APNs and FCM push delivery. Other controlled print and later-entry coverage, including meter readings, stock and labor transactions and paper safety attestations, remains unbuilt; existing server safety, ordinary completion and independent-review gates remain mandatory. Full language and locale coverage and Arabic right-to-left qualification retain ADMIN-013; requester and contractor and phone-only identities retain ADMIN-004 and ADMIN-014; operational multi-site scope retains ADMIN-002. This slice retains immutable paper provenance and refuses erasure with retained dependencies; broader erasure authority and complete estate archive qualification remain unproved. Full FIELD-008 acceptance remains unproved.",
       "to": "gap",
       "ids": [
-        "FIELD-008",
-        "FIELD-010"
+        "FIELD-008"
+      ],
+      "also": [
+        {
+          "to": "clause",
+          "ids": [
+            "FIELD-010"
+          ]
+        }
       ]
     }
   ]

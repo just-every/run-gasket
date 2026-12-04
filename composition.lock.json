@@ -329,12 +329,6 @@
         "target": "HOMEPAGE-VARIANTS.md"
       },
       {
-        "component": "base",
-        "repository": "base",
-        "source": "export/VERIFY-WORKFLOW.md",
-        "target": "VERIFY-WORKFLOW.md"
-      },
-      {
         "component": "import-kit",
         "repository": "base",
         "source": "modules/import-kit/src",

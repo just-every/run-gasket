@@ -24,14 +24,18 @@ export const notTools = [
   { clauses: ['ADMIN-011'], reason: 'screen' as const },
 ]
 export const capabilities = ['tools', 'policy', 'pause', 'audit', 'idempotency'] as const
+export const specialist = 'maintenance coordinator'
+export function gasketTools(env: Bindings) {
+  return [...recordTools(env), ...mutationTools(env), ...procedureTools(env), ...reassignmentTools(env), ...commentTools(env), ...correctiveProposalTools(env), ...proposalTools(env)]
+}
 export function gasketAgentDoor(original: Bindings) {
   const env = runtimeBindings(original)
-  return createAgentDoor({ seed: 'gasket', name: 'Gasket', specialist: 'maintenance coordinator', db: env.DB, origin: env.AUTH_ORIGIN,
-    trust: trust(env), people: gasketPeople(env), tools: [...recordTools(env), ...mutationTools(env), ...procedureTools(env), ...reassignmentTools(env), ...commentTools(env), ...correctiveProposalTools(env), ...proposalTools(env)], resources: recordResources(env), notTools, capabilities,
+  return createAgentDoor({ seed: 'gasket', name: 'Gasket', specialist, db: env.DB, origin: env.AUTH_ORIGIN,
+    trust: trust(env), people: gasketPeople(env), tools: gasketTools(env), resources: recordResources(env), notTools, capabilities,
     async localCredentials(request) {
       try {
         const actor = await serviceActor(env, request)
-        return { sponsor: { id: actor.id }, agent: { id: `gasket-service:${actor.service!.id}`, name: 'Gasket service', specialist: 'maintenance coordinator' }, scopes: actor.service!.scopes, clientId: `gasket-service:${actor.service!.id}` }
+        return { sponsor: { id: actor.id }, agent: { id: `gasket-service:${actor.service!.id}`, name: 'Gasket service', specialist }, scopes: actor.service!.scopes, clientId: `gasket-service:${actor.service!.id}` }
       } catch { return null }
     },
     async currentScopes(principal) {

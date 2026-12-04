@@ -108,10 +108,10 @@
           "summary": "Supported source formats, originals and complete cutover reconciliation."
         },
         {
-          "slug": "contract-rulings",
-          "label": "Contract rulings",
-          "file": "RULINGS.md",
-          "summary": "Dated maintenance policy rulings and retained engineering obligations."
+          "slug": "agents",
+          "label": "MCP agent door",
+          "file": "docs/agents.md",
+          "summary": "Declared maintenance tools, their scopes and the authority required to use them."
         },
         {
           "slug": "done-audit",
