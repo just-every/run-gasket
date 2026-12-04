@@ -1,3 +1,4 @@
+import { createOwnerMailProofHandler } from '@runeditrun/rer/modules/operator-auth'
 import { attributedDatabase, withAccountAuthority } from './gasket/authority-audit'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
@@ -18,6 +19,7 @@ export interface Bindings {
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string
  RER_DEPLOY_FINGERPRINT?: string
+ RER_DEPLOY_VERSION?: string
  RER_VERSION?: { id: string }
  IDENTITY_PROVIDER?: string
  AUTH_ORIGIN: string
@@ -52,6 +54,10 @@ export interface Bindings {
 
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
 export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_PROVIDER === 'none' ? undefined : env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
+const ownerMail = createOwnerMailProofHandler((env: Bindings) => ({
+ db: env.DB, config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env,
+}))
+
 export function operatorAuth(env: Bindings) {
  const auth = createOperatorAuth({ db: attributedDatabase(env.DB), config: authConfig(env), mailSender: operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
  const attributed = async <T,>(request: Request, action: string, run: () => Promise<T>) => {
@@ -80,6 +86,8 @@ async function reservedEmailChange(request: Request) {
 }
 export async function authResponse(request: Request, original: Bindings): Promise<Response | null> {
  const env = runtimeBindings(original), url = new URL(request.url)
+ const proof = await ownerMail(request, env)
+ if (proof) return proof
  if (url.pathname.startsWith('/.well-known/rer-') || url.pathname.startsWith('/auth/dependencies/')) {
   const linked = await createDependencies({ db: env.DB, INSTALLATION_KEY: env.INSTALLATION_KEY, INSTALLATION_KEY_PREVIOUS: env.INSTALLATION_KEY_PREVIOUS, origin: env.AUTH_ORIGIN, name: branding.name, provider: env.IDENTITY_PROVIDER, local: env.AUTH_LOCAL === 'true', auth: operatorAuth(env), claimOwner: token => createIdpOwnerClaimHandler({db:env.DB,authConfig:authConfig(env),clientIp:()=>request.headers.get('CF-Connecting-IP')??''})(new Request(env.AUTH_ORIGIN+'/auth/owner-claim',{method:'POST',headers:{Host:new URL(env.AUTH_ORIGIN).host,Origin:env.AUTH_ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({token})})) }).handle(request)
   if (linked) return linked

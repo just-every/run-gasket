@@ -2,7 +2,8 @@
 
 ## 0.1.6
 
-- Pin rer to 0.2.190 and refresh the shared agent door from its Base release.
+- Pin rer to 0.2.191 and refresh the shared agent door from its Base release.
+- Mount the shared owner-mail proof so rer smoke can check the configured native sender.
 - Initialize the company’s maintenance site from setup answers and publish approved equipment reporting contacts on the installed homepage.
 - Publish the declared MCP tools at `/docs/agents` and inherit Base’s setup, adaptation and update instructions.
 

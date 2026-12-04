@@ -1,7 +1,7 @@
 {
   "version": "0.1.6",
   "previousVersion": "0.1.5",
-  "publicReleaseNotes": "Gasket uses rer 0.2.190. Company setup answers initialize a named maintenance site and can publish approved equipment reporting contacts. The MCP directory documents the declared maintenance tools, and the agent instructions cover setup, adaptation and taking updates. There are no new SQL migrations.",
+  "publicReleaseNotes": "Gasket uses rer 0.2.191 and exposes the shared owner-mail proof through the native mail sender. Company setup answers initialize a named maintenance site and can publish approved equipment reporting contacts. The MCP directory documents the declared maintenance tools, and the agent instructions cover setup, adaptation and taking updates. There are no new SQL migrations.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Preserve existing migration names and bytes. Back up the installation and follow OPERATIONS.md. Use the committed setup manifest and keep company answers and sign-in links private."
