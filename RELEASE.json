@@ -1,7 +1,7 @@
 {
   "version": "0.1.6",
   "previousVersion": "0.1.5",
-  "publicReleaseNotes": "Install and build use rer 0.2.199. Explicit company setup can initialize the maintenance site. Fresh installations open with an editable Asset register walk-through template. Migration 0139 adds installation-local verification of the original owner's mailbox for sender checks.",
+  "publicReleaseNotes": "Install and build use rer 0.2.200. Explicit company setup can initialize the maintenance site. Fresh installations open with an editable Asset register walk-through template. Migration 0139 adds installation-local verification of the original owner's mailbox for sender checks.",
   "migrations": [
     "0139_owner_mail_proof.sql"
   ],

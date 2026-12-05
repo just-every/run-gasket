@@ -2,7 +2,7 @@
 
 ## 0.1.6 — 2026-12-05
 
-Install and build use rer 0.2.199. Explicit company setup can initialize the maintenance site. Fresh installations open with an editable Asset register walk-through template. Migration 0139 adds installation-local verification of the original owner's mailbox for sender checks.
+Install and build use rer 0.2.200. Explicit company setup can initialize the maintenance site. Fresh installations open with an editable Asset register walk-through template. Migration 0139 adds installation-local verification of the original owner's mailbox for sender checks.
 
 ## 0.1.5 — 2026-12-03
 
