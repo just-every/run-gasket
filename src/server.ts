@@ -2,6 +2,9 @@ import { agentDocumentation } from './gasket/agent-door/docs'
 import { gasketAgentDoor } from './gasket/agent-door'
 import { gasketBusiness } from './gasket/agent-door/business'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
+import firstRun from './first-run.json'
+import { applyCompanySite, companyContent } from './gasket/first-run'
 import { seedDemo } from './demo'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -31,7 +34,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = {
   async fetch(request, env, execution) {
     const theme = installationThemeResponse(request)
     if (theme) return theme
@@ -63,4 +66,10 @@ export default withDemo({
   async scheduled(controller, env) {
     await runScheduler(runtimeBindings(env), controller.scheduledTime, controller.cron)
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+const firstOpen = companyContent
+  ? withFirstRun<Bindings, typeof worker>(worker, { content: companyContent, apply: applyCompanySite })
+  : withFirstRun<Bindings, typeof worker>(worker, { starter: firstRun.starter })
+
+export default withDemo(firstOpen, { seed: seedDemo })

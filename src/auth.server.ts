@@ -17,6 +17,7 @@ export interface Bindings {
  /** Built browser files; hosted deploys run the Worker first (staticAssetResponse). */
  ASSETS?: Fetcher
  RER_DEPLOY_SOURCE?: string
+ RER_DEPLOY_VERSION?: string
  RER_DEPLOY_FINGERPRINT?: string
  RER_VERSION?: { id: string }
  IDENTITY_PROVIDER?: string
@@ -53,7 +54,7 @@ export interface Bindings {
 export const runtimeBindings = (env: Bindings): Bindings => env.RER_DEV_ORIGIN && env.AUTH_LOCAL === 'true' ? { ...env, AUTH_ORIGIN: env.RER_DEV_ORIGIN } : env
 export const authConfig = (env: Bindings): AuthConfig => ({ dependencies: true, origin: env.AUTH_ORIGIN, local: env.AUTH_LOCAL === 'true', OWNER_EMAIL: env.OWNER_EMAIL, SESSION_SECRET: env.SESSION_SECRET, SETUP_TOKEN: env.SETUP_TOKEN, MAIL_FROM: env.MAIL_PROVIDER === 'none' ? undefined : env.MAIL_FROM, branding: { productName: branding.name, accentColor: branding.primaryColor, signInPath: '/signin', theme: theme.href } })
 export function operatorAuth(env: Bindings) {
- const auth = createOperatorAuth({ db: attributedDatabase(env.DB), config: authConfig(env), mailSender: operatorMail(env), clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
+ const auth = createOperatorAuth({ db: attributedDatabase(env.DB), config: authConfig(env), mailSender: operatorMail(env), mailProofDeployment: env, clientIp: request => request.headers.get('CF-Connecting-IP') ?? '' })
  const attributed = async <T,>(request: Request, action: string, run: () => Promise<T>) => {
   const session = await auth.getSession(request)
   if (!session) return run()

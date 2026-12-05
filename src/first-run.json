@@ -1,0 +1,170 @@
+{
+  "opens": "the maintenance workspace at /app after owner setup",
+  "takes": {
+    "name": {
+      "label": "maintenance site name",
+      "optional": true
+    },
+    "timeZone": {
+      "label": "maintenance site time zone",
+      "optional": true
+    }
+  },
+  "starter": {
+    "whenEmpty": [
+      "gk_site",
+      "gk_assets",
+      "gk_work_orders"
+    ],
+    "bootstrap": [
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "chase",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "connectors",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "expiry",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "pm",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "replenishment",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "routes",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_automation_rules",
+        "values": {
+          "id": "vendor",
+          "revision": 1,
+          "paused": 0,
+          "reason": "",
+          "changed_by": null,
+          "changed_at": 0
+        }
+      },
+      {
+        "table": "gk_codes",
+        "values": {
+          "id": "criticality:critical",
+          "kind": "criticality",
+          "key": "critical",
+          "label": "Critical",
+          "import_names": null,
+          "position": 3,
+          "retired_at": null,
+          "revision": 1,
+          "created_at": 0
+        }
+      },
+      {
+        "table": "gk_codes",
+        "values": {
+          "id": "criticality:important",
+          "kind": "criticality",
+          "key": "important",
+          "label": "Important",
+          "import_names": null,
+          "position": 2,
+          "retired_at": null,
+          "revision": 1,
+          "created_at": 0
+        }
+      },
+      {
+        "table": "gk_codes",
+        "values": {
+          "id": "criticality:normal",
+          "kind": "criticality",
+          "key": "normal",
+          "label": "Normal",
+          "import_names": null,
+          "position": 1,
+          "retired_at": null,
+          "revision": 1,
+          "created_at": 0
+        }
+      },
+      {
+        "table": "gk_language_settings",
+        "values": {
+          "singleton": 1,
+          "locale": "en-US"
+        }
+      },
+      {
+        "table": "gk_planning_state",
+        "values": {
+          "singleton": 1,
+          "revision": 1
+        }
+      }
+    ],
+    "rows": [
+      {
+        "table": "gk_work_templates",
+        "values": {
+          "id": "starter-asset-register-walkthrough",
+          "name": "Asset register walk-through",
+          "title": "Check an asset against the register",
+          "instructions": "Compare the asset tag and recorded location with what you find. Note any differences for the register owner to review.",
+          "priority": "normal",
+          "created_by": "installer",
+          "created_at": 0,
+          "updated_at": 0
+        }
+      }
+    ]
+  }
+}

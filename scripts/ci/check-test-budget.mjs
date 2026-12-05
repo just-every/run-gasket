@@ -32,8 +32,9 @@ const suites = {
   requests: requestCases.length,
   site: siteTests,
   runtime: 1,
-  // Sign-in delivery, email changes, and the imported mail-off journey.
-  'email-link': 3,
+  'first-content': count('tests/first-content.mjs', /^  \['/gm),
+  // Sign-in delivery, email changes, mail off, and managed owner mailbox proof.
+  'email-link': 4,
   // The populated migration proof and the stock proposal journey.
   'agent-stock': 2,
   'archive-recovery': 1,

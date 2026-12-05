@@ -1,5 +1,9 @@
 # Gasket changelog
 
+## 0.1.6 — 2026-12-05
+
+Install and build use rer 0.2.199. Explicit company setup can initialize the maintenance site. Fresh installations open with an editable Asset register walk-through template. Migration 0139 adds installation-local verification of the original owner's mailbox for sender checks.
+
 ## 0.1.5 — 2026-12-03
 
 Install and build use rer 0.2.179; src/base/deployment-health.ts is refreshed from Base a9f9e1b6.

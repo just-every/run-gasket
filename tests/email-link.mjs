@@ -15,13 +15,22 @@ const post = (path, body, cookie) => worker.request(path, { method: 'POST', redi
 try {
   assert.equal((await worker.request('/health')).status, 200, 'emitted Worker is healthy')
   assert.equal((await post('/auth/bootstrap', { token: vars.SETUP_TOKEN, displayName: 'Owner' })).status, 303, 'owner claimed')
+  const db = await worker.database()
+  const proof = () => db.prepare(`SELECT m.email FROM oa_owner_mailboxes m
+    JOIN oa_local_mail_authority a USING(operator_id,operator_version)
+    JOIN oa_mail_proof_owner o ON o.id=m.operator_id AND o.version=m.operator_version AND o.email=m.email`).first('email')
+  assert.equal(await proof(), null, 'claiming the installation does not verify its mailbox')
   assert.equal((await post('/auth/magic-link', { email: owner })).status, 202, 'sign-in link mailed')
   assert.equal(worker.mails.length, 1, 'one message reached the provider')
   const token = worker.signInToken(owner)
   assert.ok(token, 'the message carries the sign-in link')
   assert.equal((await worker.request(`/auth/confirm?token=${encodeURIComponent(token)}`)).status, 200, 'confirmation page')
+  assert.equal(await proof(), null, 'previewing the link leaves it unverified')
   const confirmed = await post('/auth/confirm', { token })
   assert.equal(confirmed.status, 303)
+  assert.equal(await proof(), owner, 'native confirmation records the current owner mailbox')
+  assert.equal(await db.prepare('SELECT count(*) FROM oc_idp_grants').first('count(*)'), 0)
+  assert.equal((await post('/auth/confirm', { token })).status, 400, 'confirmation is single use')
   const cookie = confirmed.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
   const session = await worker.request('/auth/session', { headers: { cookie } })
   assert.equal(session.status, 200)
@@ -76,3 +85,4 @@ try {
 }
 
 await import('./mail-off.mjs')
+await import('./owner-mail-proof.mjs')
