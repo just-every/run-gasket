@@ -1,5 +1,9 @@
 # Gasket changelog
 
+## 0.1.7 — 2026-12-06
+
+Pins @runeditrun/rer 0.2.208 so Gasket’s own GitHub Actions workflows can deploy the Run site and demo from the commit they check out.
+
 ## 0.1.6 — 2026-12-05
 
 Install and build use rer 0.2.200. Explicit company setup can initialize the maintenance site. Fresh installations open with an editable Asset register walk-through template. Migration 0139 adds installation-local verification of the original owner's mailbox for sender checks.
