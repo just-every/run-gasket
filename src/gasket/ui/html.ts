@@ -22,6 +22,7 @@ function render(value: unknown): string {
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).map(part => part[0]).slice(0, 2).join('').toUpperCase()
 
 const ERRORS: Record<string, string> = {
+  use_change_role: 'use the existing role to re-invite this person. To change it, use Change role.',
   invalid_quiet_hours: 'enter two different quiet-hour times or leave both blank.',
   stale: 'someone changed this record first. Reload and try again.',
   contractor_qualification_expired: 'the qualification must cover the full asset access window.',

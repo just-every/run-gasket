@@ -1226,7 +1226,7 @@
       "executable": false
     },
     "public/workspace-forms.js": {
-      "sha256": "3634c3d4016d5c74063fee4914c58d16529c909529b45efe1e44b71cb354780d",
+      "sha256": "1518d9e4b61241d7c8158fb642b7a8bd349b3577c94d56912b9e82908e3baaef",
       "executable": false
     },
     "README.md": {
@@ -1914,7 +1914,7 @@
       "executable": false
     },
     "src/gasket/http.ts": {
-      "sha256": "da5d899125e3ba45005bd0bb5f29876fe380074c6d2b3f42435fecffad759095",
+      "sha256": "3f11ace4f13ea5f9994a9f58034f463dd71ec0e4838a4ef0c66a0b5f853f739e",
       "executable": false
     },
     "src/gasket/input.ts": {
@@ -2362,7 +2362,7 @@
       "executable": false
     },
     "src/gasket/site.ts": {
-      "sha256": "61ecc846f6a9aef8c86af2cd89c25a9fdabf16b742e2f3e25bf2e12ab55d373a",
+      "sha256": "c71080db60a047a8353474e0a6e3f57f8800626c3ee818680dd161c4b2a6c2d2",
       "executable": false
     },
     "src/gasket/spans.ts": {
@@ -2542,7 +2542,7 @@
       "executable": false
     },
     "src/gasket/ui/html.ts": {
-      "sha256": "6c6df20cce5578f275a57f414ac9028a3bb7b36b52fd3604f8a5d954aaa3d413",
+      "sha256": "fc5d186f0e753f1450af23c6e0cac4e4d7255b8d059be6011dc60ff3324ee972",
       "executable": false
     },
     "src/gasket/ui/icons.ts": {
@@ -2674,7 +2674,7 @@
       "executable": false
     },
     "src/gasket/ui/settings.ts": {
-      "sha256": "973bc16ee367a61e911e9d15595fb6344fe3067dec1c1d3575b1ccb202be2264",
+      "sha256": "beca5ec820c015fef48dc12be1d5e4a74ad30a53575fdefe661a72cd6c0c7c5e",
       "executable": false
     },
     "src/gasket/ui/shell.ts": {
@@ -5478,7 +5478,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "4369918716e97652f34e557aeef7eb2213c697cf849c0fea4b4b49aa6441805c",
+      "sha256": "dd97d111c399850437228f5bca97516fb479e17e6ce8d7dd92a8b98b2aa6faa0",
       "executable": false
     },
     "tests/gasket/repair-plans.mjs": {
@@ -5538,7 +5538,7 @@
       "executable": false
     },
     "tests/gasket/restored-access.mjs": {
-      "sha256": "346c3b94a0014aa48a894bf7f108d7c7ce03192407a45b8e3758cc969d026cfb",
+      "sha256": "ccba920ce4f673940a617b1c4ebc4b1cf1e4cb783073b6fb9bea263024ef5b10",
       "executable": false
     },
     "tests/gasket/rule-sources.mjs": {

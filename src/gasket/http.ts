@@ -68,6 +68,7 @@ import { ledgerCsv } from './lifecycle'
 import { reconciliationCsv } from './valuation'
 import { Input } from './input'
 import { site } from './site'
+import { showInstant } from './dates'
 import { evidenceFile, workPageRows, workCsv } from './work'
 import { signatureMark } from './signatures'
 import { commentPhoto } from './comments'
@@ -345,9 +346,18 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
         const prior = await readSave(env, actor, id)
         if (prior.action !== name) throw new GasketError('save_already_attempted', 409)
       }
-      const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string; delivery?: string } | Response | null
+      const result = await action(saveBindings(env, id), actor, input, request) as { id?: string; job?: string; delivery?: string; email?: string; handoff?: { inviteUrl: string; expiresAt: number } } | Response | null
       if (result instanceof Response) { await finishSave(env, id, 'saved'); return result }
       const destination = returnTo.replace('{id}', encodeURIComponent(result?.id ?? ''))
+      if (name === 'access.give' && result?.handoff) {
+        // The one-use credential belongs only in this owner's response. Never
+        // put it in the redirect, receipt, audit or a later page load.
+        const { inviteUrl, expiresAt } = result.handoff
+        const message = `Email delivery failed. Copy this one-use link now and share it privately with ${result.email}. It expires ${showInstant(expiresAt, actor.zone)} (${actor.zone}).`
+        await finishSave(env, id, 'saved', '/app/access')
+        if (enhanced) return json({ saved: true, receipt, inviteUrl, message })
+        return page(env, 'Invitation link', actor, h`<h1>Invitation link</h1><label class="gk-field">${message}<input readonly autocomplete="off" value="${inviteUrl}"></label><a href="/app/access">Back to people and access</a>`)
+      }
       const grantNotice = result?.delivery === 'sent' ? 'Contractor access emailed.' : result?.delivery === 'local'
         ? 'Local contractor link ready.' : result?.delivery === 'pending'
         ? 'Email delivery is unconfirmed. Create a replacement link to try again.'

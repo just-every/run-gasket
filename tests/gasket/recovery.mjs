@@ -1,4 +1,4 @@
-import { joinedMaintainer, restoredAccess } from './restored-access.mjs'
+import { joinedMaintainer, restoredAccess, mailOffAccess } from './restored-access.mjs'
 import { printPackFixture, paperPayload } from './print-packs.mjs'
 import { erasureFixture, eraseFixture } from './record-erasure.mjs'
 import { fileURLToPath } from 'node:url'
@@ -213,7 +213,6 @@ export async function recoveryJourney() {
       assert.equal((await restored.raw('/api/gasket/v1/assets', { headers: { authorization: `Bearer ${credential.token}` } })).status, 401, 'restore never reactivates a source service credential')
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
       assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
-      await restoredAccess(restored, signed, maintainer)
       assert.deepEqual(await shutdownFacts(restored,signed),retainedShutdown,'inactive restore preserves shutdown bookings, dependencies, move history and notice identity')
       assert.equal((await restored.raw('/api/gasket/offline/device',{cookie:`${signed.split('; ')[0]}; ${offlineCookies}`})).status,403)
       assert.doesNotMatch(await (await restored.raw('/app/settings/devices',{cookie:signed})).text(),/Source offline browser/)
@@ -336,7 +335,9 @@ export async function recoveryJourney() {
         assert.deepEqual(await unchanged.api(`conversations/${direct}`,stillOwner),directOwner,'restored messaging remains durable after another Worker restart')
         assert.deepEqual(await unchanged.api('work?state=open', stillOwner), before, 'nonempty refusal writes no work')
         assert.deepEqual(await unchanged.api('schedules', stillOwner), schedules, 'nonempty refusal changes no PMs')
+        await restoredAccess(unchanged, stillOwner, maintainer, asset)
       } finally { await unchanged.close() }
+      await mailOffAccess(corruptTarget, h.vars, maintainer)
     } finally { await restored.close() }
     let source = await harness({ vars: h.vars, installation: h.installation })
     try {

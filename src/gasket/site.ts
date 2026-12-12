@@ -64,15 +64,49 @@ const role = (input: Input) => {
   return value
 }
 
+// A cancelled new invitation also sets needsInvite. Only grants in the
+// append-only audit prefix counted by the last restore belong to that archive.
+export async function restoredInvitations(env: Bindings) {
+  const rows = await all<{ id: string; status: 'inactive' | 'invited' }>(env, `
+    WITH archived AS (
+      SELECT subject, action FROM gk_audit ORDER BY seq LIMIT COALESCE((
+        SELECT json_extract(t.value, '$.count')
+        FROM gk_recovery_receipts r, json_each(r.tables_json) t
+        WHERE r.kind='restore' AND json_extract(t.value, '$.name')='gk_audit'
+        ORDER BY r.rowid DESC LIMIT 1
+      ), 0)
+    )
+    SELECT m.id, o.status FROM gk_members m
+    JOIN oa_operators o ON o.id=m.operator_id AND lower(o.email)=m.email
+    JOIN oa_invitation_cancellations c ON c.operator_id=o.id
+    WHERE m.status='active' AND m.role!='owner' AND o.role='member'
+      AND o.status IN ('inactive','invited')
+      AND m.id IN (SELECT subject FROM archived WHERE action='access.give')`)
+  return new Map(rows.map(row => [row.id, row.status]))
+}
+
 /** Gives a person sign-in access with one role; sends them Base's ordinary invitation. */
 export async function giveAccess(env: Bindings, actor: Actor, input: Input, request: Request) {
   requireCapability(actor, 'site.manage')
   const email = input.text('email', { max: 200 }).toLowerCase(), name = input.text('name', { max: 120 }), chosen = role(input)
   insist(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'invalid_email')
   const member = await one(env, 'SELECT * FROM gk_members WHERE email = ?', email)
-  insist(!member || member.status === 'ended', 'already_has_access', 409)
   const auth = operatorAuth(env)
   let operator = await operatorByEmail(env, request, email)
+  if (input.has('reinvite')) insist(member?.status === 'active' && member.id === input.text('reinvite'), 'access_ended', 409)
+  if (member?.status === 'active') {
+    insist(operator?.needsInvite && operator.id === member.operator_id && operator.role === 'member'
+      && (await restoredInvitations(env)).get(member.id) === 'inactive', 'already_has_access', 409)
+    insist(member.role === chosen, 'use_change_role', 409)
+    // Keep the existing grant, identity and scope. Base alone activates on acceptance.
+    const invitation = await auth.invite(request, { email, displayName: operator.displayName, role: operator.role, returnTo: '/app' })
+    await commit(env, [], { actor: actor.id, action: 'access.reinvite', subject: member.id })
+    const handoff = 'inviteUrl' in invitation && typeof invitation.inviteUrl === 'string'
+      && 'expiresAt' in invitation && typeof invitation.expiresAt === 'number'
+      ? { inviteUrl: invitation.inviteUrl, expiresAt: invitation.expiresAt } : undefined
+    return { id: member.id, email, role: chosen, handoff }
+  }
+  insist(!operator?.needsInvite && !(member && operator?.status === 'invited'), 'access_ended', 409)
   const invited = !operator
   insist(operator?.role !== 'owner', 'owner_access_fixed', 409)
   if (!operator) await auth.invite(request, { email, displayName: name, role: 'member', returnTo: '/app' })
@@ -106,7 +140,8 @@ export async function endAccess(env: Bindings, actor: Actor, input: Input, reque
   insist(member.role !== 'owner', 'owner_access_fixed', 409)
   insist(member.status === 'active', 'access_ended', 409)
   const auth = operatorAuth(env), operator = (await auth.listOperators(request)).find(operator => operator.id === member.operator_id)
-  if (operator && operator.status !== 'inactive') {
+  if (operator?.status === 'invited') await auth.cancelInvitation(request, operator.id)
+  else if (operator?.status === 'active') {
     await auth.setOperatorStatus(request, operator.id, 'inactive')
     for (const session of await auth.listSessions(request, operator.id)) if (session.active) await auth.revokeSession(request, session.id)
   }

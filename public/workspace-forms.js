@@ -20,6 +20,22 @@ document.addEventListener('submit', async event => {
     } else {
     const result = await response.json()
     if (response.ok && result.saved === true) {
+      if (new URL(form.action).pathname === '/app/do/access.give' && result.inviteUrl) {
+        const label = document.createElement('label')
+        label.className = 'gk-field'
+        const input = document.createElement('input')
+        input.readOnly = true
+        input.autocomplete = 'off'
+        input.value = result.inviteUrl
+        label.append(result.message, input)
+        const back = document.createElement('a')
+        back.href = '/app/access'
+        back.textContent = 'Back to people and access'
+        document.querySelector('main').replaceChildren(label, back)
+        input.select()
+        window.addEventListener('pagehide', () => { input.value = '' }, { once: true })
+        return
+      }
       const destination = new URL(result.destination, location.origin)
       if (destination.origin !== location.origin || !destination.pathname.startsWith('/app')) throw new Error('Invalid save destination')
       destination.searchParams.set('notice', result.notice || 'Saved.')
