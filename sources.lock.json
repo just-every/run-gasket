@@ -154,7 +154,7 @@
   ],
   "files": {
     ".github/native-open/browser.mjs": {
-      "sha256": "59aa5a7792704c86567a81330888361e8ff1e4a24a7beb4483c15b08c17a84cd",
+      "sha256": "623e4c422501114c090ef8e886811dc14a41b362d01aea8c86cb9ad9e2590070",
       "executable": false
     },
     ".github/native-open/ci.sh": {
@@ -174,7 +174,7 @@
       "executable": false
     },
     ".github/native-open/run.mjs": {
-      "sha256": "2209a215f0ba284405d4c97de8970c28ef9242a634657b6cdbcf3de2fc5343f6",
+      "sha256": "4f1dfff4a7f9f183c42cbc945185a5318bd22b4ceef4950938d45536e45cc6b2",
       "executable": false
     },
     ".github/workflows/native-open.yml": {

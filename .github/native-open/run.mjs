@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { ledger, site } from './ledger.mjs'
-import { open } from './browser.mjs'
+import { initialize, open } from './browser.mjs'
 
 const { chromium } = createRequire(resolve('package.json'))('@playwright/test')
 const candidate = process.argv[2] === 'candidate'
@@ -43,6 +43,14 @@ async function measure(mode, browser) {
   const server = rer(mode, '--foreground')
   let started = false, state, previous
   try {
+    if (!demo) {
+      const initial = await server.ready
+      assert.ok(initial)
+      started = true
+      previous = initial.ownerOpenUrl
+      await initialize(browser, initial, candidate)
+      ledger('.wrangler/state', false)
+    }
     for (const width of [1440, 390]) {
       console.log(mode, width, 'requesting fresh native entry')
       const launch = started ? rer(mode, '--foreground') : server

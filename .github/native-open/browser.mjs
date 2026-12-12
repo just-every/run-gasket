@@ -125,3 +125,35 @@ export async function open(browser, width, ready, demo, candidate, ledger) {
   assert.deepEqual(ledger(), after)
   console.log('One native audit and step-up, unchanged on replay')
 }
+
+// The setup command claims the installation. Gasket's distinct first-run
+// confirmation needs a signed-in owner. Use a separate automatic Open and
+// submit the real form endpoint without following its redirect. Drop the
+// entire browser context before measuring either initialized viewport.
+export async function initialize(browser, ready, candidate) {
+  const entry = new URL(ready.ownerOpenUrl)
+  assert.equal(entry.hostname, '127.0.0.1')
+  assert.equal(entry.pathname, gate)
+  assert.equal(ready.openUrl, ready.ownerOpenUrl)
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 } })
+  try {
+    const page = await context.newPage()
+    const [exchange] = await Promise.all([
+      page.waitForResponse(r => r.url() === entry.origin + gate && r.request().method() === 'POST'),
+      page.goto(entry.href, { waitUntil: 'commit' }),
+    ])
+    assert.equal(exchange.status(), 204)
+    await page.waitForURL(entry.origin + (candidate ? '/setup' : '/'))
+    const session = await context.request.get(entry.origin + '/auth/session')
+    assert.equal(session.status(), 200)
+    const value = await session.json()
+    assert.equal(value.kind, 'native')
+    assert.equal(value.operator.role, 'owner')
+    const confirmed = await context.request.post(entry.origin + '/setup', {
+      headers: { origin: entry.origin }, form: { confirm: 'yes' }, maxRedirects: 0,
+    })
+    assert.equal(confirmed.status(), 303)
+    assert.equal(confirmed.headers().location, '/app')
+    console.log('First-run automatic', candidate ? '/setup' : '/', 'native owner confirmed 303, redirect not followed')
+  } finally { await context.close() }
+}
