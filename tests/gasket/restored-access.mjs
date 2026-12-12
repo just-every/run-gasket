@@ -43,10 +43,15 @@ async function ownerForm(browser, h, cookie, width, handoff = false) {
       await form.locator('[name=role]').selectOption(person.role)
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    // Chromium discards fetch bodies on navigation. Hold only the subsequent
+    // document request until the original form response is read.
     const response = page.waitForResponse(r => r.url() === h.origin + '/app/do/access.give')
-    await (useRow ? reinvite : form).locator('button[type=submit]').click()
-    const result = await response
-    const body = await result.json()
+      .then(async result => ({ result, body: await result.json() }))
+    await page.route(url => url.pathname === '/app/access', async route => {
+      await response
+      await route.continue()
+    })
+    const [{ result, body }] = await Promise.all([response, (useRow ? reinvite : form).locator('button[type=submit]').click()])
     console.log('Restored maintainer form', width, result.status(), 'saved', body.saved)
     assert.equal(result.status(), 200)
     assert.equal(body.saved, true)

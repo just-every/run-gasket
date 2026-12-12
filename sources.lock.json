@@ -5538,7 +5538,7 @@
       "executable": false
     },
     "tests/gasket/restored-access.mjs": {
-      "sha256": "ccba920ce4f673940a617b1c4ebc4b1cf1e4cb783073b6fb9bea263024ef5b10",
+      "sha256": "ed158b762c162388469b09485eee7960f9dbc0943854dd60925d1fabc82312bb",
       "executable": false
     },
     "tests/gasket/rule-sources.mjs": {
