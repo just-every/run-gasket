@@ -34,9 +34,14 @@ const smoke = () => smokeMail({
     return worker.request(url.pathname, init)
   },
 })
+async function expectUnverified() {
+  const { ran, status } = await smoke()
+  assert.equal(ran, false)
+  assert.equal(status, 'unverified')
+}
 try {
   assert.equal((await post('/auth/bootstrap', { token: vars.SETUP_TOKEN, displayName: 'Plant owner' })).status, 303)
-  await assert.rejects(smoke, /no verified company owner mailbox/)
+  await expectUnverified()
   assert.equal(submissions.length, 0)
 
   assert.equal((await post('/auth/magic-link', { email: owner })).status, 202)
@@ -53,9 +58,9 @@ try {
   const cookie = confirmed.headers.getSetCookie().map(line => line.split(';')[0]).join('; ')
   for (const email of ['replacement@example.test', owner]) {
     assert.equal((await post('/auth/email', { email }, cookie)).status, 200)
+    await expectUnverified()
+    assert.equal(submissions.length, 2)
   }
-  await assert.rejects(smoke, /no verified company owner mailbox/)
-  assert.equal(submissions.length, 2)
   console.log('Managed owner mail proof passed: native confirmation, receipt, replay refusal and mailbox invalidation')
 } finally {
   await worker.close()

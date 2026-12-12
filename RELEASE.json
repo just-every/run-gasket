@@ -1,7 +1,7 @@
 {
   "version": "0.1.8",
   "previousVersion": "0.1.7",
-  "publicReleaseNotes": "Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. This release uses rer 0.2.238.",
+  "publicReleaseNotes": "Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. Signed-in owners can create an owner key for sign-in without email. This release uses rer 0.2.241.",
   "migrations": [
     "0140_agent_installer_grants.sql",
     "0141_agent_access_revocations.sql"

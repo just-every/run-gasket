@@ -2,6 +2,7 @@ name: Verify
 
 on:
   push:
+    tags: ['v*']
     branches: ['**']
   workflow_dispatch:
 
