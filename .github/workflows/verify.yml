@@ -127,6 +127,8 @@ jobs:
             node scripts/ci/chromium-probe.mjs
           }
       - run: pnpm exec rer build
+      - run: pnpm check:deployment-spec
+      - run: pnpm exec rer check --profile first-party
       - run: |
           export STOCK_SCREENSHOTS="$RUNNER_TEMP/gasket-agent-stock"
           mkdir -p "$STOCK_SCREENSHOTS"
