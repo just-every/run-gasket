@@ -43,24 +43,29 @@ async function ownerForm(browser, h, cookie, width, handoff = false) {
       await form.locator('[name=role]').selectOption(person.role)
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    // Chromium discards fetch bodies on navigation. Hold only the subsequent
-    // document request until the original form response is read.
-    const response = page.waitForResponse(r => r.url() === h.origin + '/app/do/access.give')
-      .then(async result => ({ result, body: await result.json() }))
-    await page.route(url => url.pathname === '/app/access', async route => {
-      await response
-      await route.continue()
-    })
-    const [{ result, body }] = await Promise.all([response, (useRow ? reinvite : form).locator('button[type=submit]').click()])
-    console.log('Restored maintainer form', width, result.status(), 'saved', body.saved)
+    // The delivered form navigates immediately. Read its durable receipt,
+    // since Chromium discards the fetch body when the document is replaced.
+    const submitted = useRow ? reinvite : form
+    const save = await submitted.locator('[name=__gk_save]').inputValue()
+    const [result] = await Promise.all([
+      page.waitForResponse(r => r.url() === h.origin + '/app/do/access.give' && r.request().method() === 'POST'),
+      submitted.locator('button[type=submit]').click(),
+    ])
     assert.equal(result.status(), 200)
-    assert.equal(body.saved, true)
+    const path = '/app/save-receipts/' + save
+    const receipt = await (await h.raw(path, { cookie, headers: { accept: 'application/json' } })).json()
+    assert.deepEqual([receipt.id, receipt.action, receipt.state, receipt.destination], [save, 'access.give', 'saved', '/app/access'])
+    console.log('Restored maintainer form', width, result.status(), receipt.state, handoff ? 'owner handoff' : 'captured mail')
     if (!handoff) {
-      assert.ok(!body.inviteUrl)
-      await page.waitForURL(url => url.searchParams.has('notice'))
+      await page.waitForURL(url => url.pathname === '/app/access' && url.searchParams.has('notice'))
       assert.equal(await reinvite.count(), 0)
-      return h.signInToken(person.email)
+      const token = h.signInToken(person.email)
+      assert.ok(token && !page.url().includes(token) && !(await page.content()).includes(token))
+      return token
     }
+    const body = await result.json()
+    assert.equal(body.saved, true)
+    assert.equal(body.receipt, path)
     const input = page.locator('main input[readonly]')
     const link = new URL(await input.inputValue())
     const token = link.searchParams.get('token')
@@ -127,8 +132,17 @@ export async function restoredAccess(h, owner, staff, asset) {
     assert.equal((await h.raw('/auth/invite/cancel', { cookie: owner, body: { operatorId } })).status, 200)
     assert.equal((await operator()).needsInvite, true)
     await unusable(h, cancelled)
+    // Inspect the enhanced response itself without a navigating document.
+    const response = await h.raw('/app/do/access.give', { cookie: owner, form: new URLSearchParams(person), headers: { accept: 'application/json' } })
+    assert.equal(response.status, 200)
+    const body = await response.json()
+    const superseded = h.signInToken(person.email)
+    assert.equal(body.saved, true)
+    assert.ok(!body.inviteUrl && !JSON.stringify(body).includes(superseded))
+    assert.equal((await h.raw('/auth/invite/cancel', { cookie: owner, body: { operatorId } })).status, 200)
     fresh = await ownerForm(browser, h, owner, 390)
-    assert.equal(h.mails.length, before + 2)
+    assert.equal(h.mails.length, before + 3)
+    await unusable(h, superseded)
     await unusable(h, cancelled)
   } finally { await browser.close() }
   const cookie = await accept(h, owner, staff, fresh)
