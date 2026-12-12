@@ -2,7 +2,7 @@
 
 ## 0.1.8 (12 Dec 2026)
 
-Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. Signed-in owners can create an owner key for sign-in without email. This release uses rer 0.2.242.
+Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. Signed-in owners can create an owner key for sign-in without email. This release uses rer 0.2.243.
 
 ## 0.1.7 — 2026-12-06
 
