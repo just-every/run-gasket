@@ -1,5 +1,9 @@
 # Gasket changelog
 
+## 0.1.8 (12 Dec 2026)
+
+Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. This release uses rer 0.2.238.
+
 ## 0.1.7 — 2026-12-06
 
 Pins @runeditrun/rer 0.2.208 so Gasket’s own GitHub Actions workflows can deploy the Run site and demo from the commit they check out.

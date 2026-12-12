@@ -1,8 +1,11 @@
 {
-  "version": "0.1.7",
-  "previousVersion": "0.1.6",
-  "publicReleaseNotes": "Pins @runeditrun/rer 0.2.208 so Gasket’s own GitHub Actions workflows can deploy the Run site and demo from the commit they check out.",
-  "migrations": [],
+  "version": "0.1.8",
+  "previousVersion": "0.1.7",
+  "publicReleaseNotes": "Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. This release uses rer 0.2.238.",
+  "migrations": [
+    "0140_agent_installer_grants.sql",
+    "0141_agent_access_revocations.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Use the committed setup manifest to configure the application and mail provider. Preserve existing migration names and bytes, back up the installation, and follow OPERATIONS.md before changing traffic."
+  "agentUpdateInstructions": "Back up the installation and preserve settings, pairing and data. Apply migrations 0140 and 0141 in order before switching Workers. Keep active token revocations in place during recovery. See OPERATIONS.md."
 }

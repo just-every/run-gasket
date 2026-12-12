@@ -138,3 +138,12 @@ record counts and records the owner's explicit attestation. A failed or merely
 staged import does not become a successful restore receipt or drill. Resume
 individual PM schedules and automation rules only after this reconciliation;
 rotate connector signing keys before deliberately reconnecting receivers.
+
+## Business access during recovery
+
+Keep `agent_door_access_revocations` in the backup for this installation.
+When restoring older data, retain all unexpired denials from the current
+database. If that history is incomplete, keep Business bearer access closed
+until every previously issued token has expired. An older Worker may accept
+a revoked token. Keep the updated Worker in service through the last expiry.
+Installer grants stay local and must never be imported from another installation.
