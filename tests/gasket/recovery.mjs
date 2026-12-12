@@ -1,3 +1,4 @@
+import { joinedMaintainer, restoredAccess } from './restored-access.mjs'
 import { printPackFixture, paperPayload } from './print-packs.mjs'
 import { erasureFixture, eraseFixture } from './record-erasure.mjs'
 import { fileURLToPath } from 'node:url'
@@ -153,6 +154,7 @@ export async function recoveryJourney() {
     const offlineAudit = await offlineEvents(h, owner)
     assert.equal(offlineAudit.length, 1)
     assert.equal(JSON.parse(offlineAudit[0].detail).door, 'sync')
+    const maintainer = await joinedMaintainer(h, owner)
     await h.stop()
     const archive = join(h.installation.root, 'exports', 'recovery.rer')
     await h.installation.rer('export', '--output', archive)
@@ -211,6 +213,7 @@ export async function recoveryJourney() {
       assert.equal((await restored.raw('/api/gasket/v1/assets', { headers: { authorization: `Bearer ${credential.token}` } })).status, 401, 'restore never reactivates a source service credential')
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
       assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+      await restoredAccess(restored, signed, maintainer)
       assert.deepEqual(await shutdownFacts(restored,signed),retainedShutdown,'inactive restore preserves shutdown bookings, dependencies, move history and notice identity')
       assert.equal((await restored.raw('/api/gasket/offline/device',{cookie:`${signed.split('; ')[0]}; ${offlineCookies}`})).status,403)
       assert.doesNotMatch(await (await restored.raw('/app/settings/devices',{cookie:signed})).text(),/Source offline browser/)

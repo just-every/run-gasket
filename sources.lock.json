@@ -5354,7 +5354,7 @@
       "executable": false
     },
     "tests/gasket/harness.mjs": {
-      "sha256": "364567eb6db62cb977fda21c010dddd96ccc3c366310e36ad384c814ea0fe2a1",
+      "sha256": "f7193dcdafc462bd88b2fe3c8f6ff3ed7ece048cc85bd891808a23df115aef7f",
       "executable": false
     },
     "tests/gasket/initialize-agent-owner.mjs": {
@@ -5478,7 +5478,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "8e4a73ec606646730bc99348c501b999220b36035f894172bd994849fe5ffa52",
+      "sha256": "4369918716e97652f34e557aeef7eb2213c697cf849c0fea4b4b49aa6441805c",
       "executable": false
     },
     "tests/gasket/repair-plans.mjs": {
@@ -5535,6 +5535,10 @@
     },
     "tests/gasket/requests.mjs": {
       "sha256": "6ccf9d50bf967506b29238464225e7a286f1c53ae0320e3d190aea30f097e248",
+      "executable": false
+    },
+    "tests/gasket/restored-access.mjs": {
+      "sha256": "346c3b94a0014aa48a894bf7f108d7c7ce03192407a45b8e3758cc969d026cfb",
       "executable": false
     },
     "tests/gasket/rule-sources.mjs": {
