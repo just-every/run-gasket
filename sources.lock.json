@@ -153,6 +153,34 @@
     }
   ],
   "files": {
+    ".github/native-open/browser.mjs": {
+      "sha256": "59aa5a7792704c86567a81330888361e8ff1e4a24a7beb4483c15b08c17a84cd",
+      "executable": false
+    },
+    ".github/native-open/ci.sh": {
+      "sha256": "c1a017b031c637eb0cf30d3ccbbdbcca82a1ac931659488361aceab70ea04398",
+      "executable": false
+    },
+    ".github/native-open/ledger.mjs": {
+      "sha256": "19de43721026327394666c0252624d75fd4e82e117070535a2c2e5190aed1c91",
+      "executable": false
+    },
+    ".github/native-open/pair.mjs": {
+      "sha256": "d07424d9df9e0d9c413967b5ed19c574f3c0c5e745de28c0a85f5de5870c69f6",
+      "executable": false
+    },
+    ".github/native-open/prepare.sh": {
+      "sha256": "b01a9196cc69cfe109d7af2fca0c2d886c573237cf415714d3a20bb584e0f57a",
+      "executable": false
+    },
+    ".github/native-open/run.mjs": {
+      "sha256": "2209a215f0ba284405d4c97de8970c28ef9242a634657b6cdbcf3de2fc5343f6",
+      "executable": false
+    },
+    ".github/workflows/native-open.yml": {
+      "sha256": "c0753d2c96f8e0f81fbc11122ac187906708ba7afceb3605f775d6995cc36d44",
+      "executable": false
+    },
     ".github/workflows/rer-managed.yml": {
       "sha256": "7f5f61b7c2548b27e2fc5c3e7b10bd874bb1de2232a98531c97b09dcd4043d73",
       "executable": false
