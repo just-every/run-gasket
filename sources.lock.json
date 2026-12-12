@@ -5478,7 +5478,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "dd97d111c399850437228f5bca97516fb479e17e6ce8d7dd92a8b98b2aa6faa0",
+      "sha256": "001226cfaafde03e7ce06aea45a01ce0fe72a0f2ee37e5f885d2d4a6d043a39c",
       "executable": false
     },
     "tests/gasket/repair-plans.mjs": {

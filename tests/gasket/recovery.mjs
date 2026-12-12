@@ -23,6 +23,7 @@ export async function recoveryJourney() {
     const lead = await h.signIn('synthetic-gasket-recovery@example.test')
     await h.api('recovery', lead, undefined, 403)
     await h.api('recovery.drill', lead, { receipt: 'synthetic-gasket-1', confirm: true }, 403)
+    const maintainer = await joinedMaintainer(h, owner)
     const asset = (await h.api('asset.create', owner, { tag: 'synthetic-gasket-recovery', name: 'Recovery pump', serial: 'R-150', model: 'P-150', location: 'Plant' })).id
     await h.submit('asset.update', lead, { asset, revision: 1, tag: 'synthetic-gasket-recovery', name: 'Recovery pump', serial: 'R-150', model: 'P-175', location: 'Plant' }, `/app/assets/${asset}`)
     const bearing = (await h.api('part.create', lead, { number: 'synthetic-gasket-bearing', name: 'Recovery bearing', unit: 'each' })).id
@@ -154,7 +155,6 @@ export async function recoveryJourney() {
     const offlineAudit = await offlineEvents(h, owner)
     assert.equal(offlineAudit.length, 1)
     assert.equal(JSON.parse(offlineAudit[0].detail).door, 'sync')
-    const maintainer = await joinedMaintainer(h, owner)
     await h.stop()
     const archive = join(h.installation.root, 'exports', 'recovery.rer')
     await h.installation.rer('export', '--output', archive)
