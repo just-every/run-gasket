@@ -1,3 +1,4 @@
+import { initializeBeforeUpgrade, verifyUpgrade, verifyRestoredOwner } from './recovery-upgrade.mjs'
 import { joinedMaintainer, restoredAccess, mailOffAccess } from './restored-access.mjs'
 import { printPackFixture, paperPayload } from './print-packs.mjs'
 import { erasureFixture, eraseFixture } from './record-erasure.mjs'
@@ -13,10 +14,13 @@ import { png } from './fixtures.mjs'
 import { installation } from './installation.mjs'
 
 export async function recoveryJourney() {
-  const h = await harness(), target = await installation(), corruptTarget = await installation()
+  const original = await installation(), target = await installation(), corruptTarget = await installation()
+  let h
   try {
-    const owner = await h.owner()
-    await h.api('site.configure', owner, { name: 'Recovery estate', timezone: 'UTC' })
+    const identity = await initializeBeforeUpgrade(original)
+    const { owner, vars } = identity
+    h = await harness({ vars, installation: original })
+    const expiry = await verifyUpgrade(h, identity)
     assert.deepEqual(await h.api('recovery', owner), { backup: null, restore: null, drill: null, backupAgeMinutes: null })
     assert.equal((await h.raw('/api/gasket/recovery')).status, 401)
     await h.api('access.give', owner, { name: 'Recovery lead', email: 'synthetic-gasket-recovery@example.test', role: 'lead' })
@@ -162,6 +166,8 @@ export async function recoveryJourney() {
     assert.ok(!bytes.includes(Buffer.from(subscription.secret)), 'the one-time signing key is absent')
     assert.ok(!bytes.includes(Buffer.from(credential.token)), 'service bearer secrets are absent from exports')
     const records = bytes.toString().trim().split('\n').map(line => JSON.parse(line))
+    assert.ok(!records[0].tables.some(row => row.name === 'agent_door_installer_grants'))
+    assert.ok(records[0].tables.some(row => row.name === 'agent_door_access_revocations' && row.count === 1))
     const dashboardRows = archive => archive.flatMap(record => record.items ?? [])
       .filter(item => item.kind === 'row' && item.table === 'gk_maintenance_dashboards').map(item => item.row)
     assert.ok(records[0].tables.some(row => row.name === 'gk_maintenance_dashboards'))
@@ -213,6 +219,7 @@ export async function recoveryJourney() {
       assert.equal((await restored.raw('/api/gasket/v1/assets', { headers: { authorization: `Bearer ${credential.token}` } })).status, 401, 'restore never reactivates a source service credential')
       const signed = await restored.signIn(h.vars.OWNER_EMAIL)
       assert.equal((await restored.raw('/setup', { cookie: signed, form: new URLSearchParams({ confirm: 'yes' }) })).status, 303)
+      await verifyRestoredOwner(restored, signed, identity, expiry)
       assert.deepEqual(await shutdownFacts(restored,signed),retainedShutdown,'inactive restore preserves shutdown bookings, dependencies, move history and notice identity')
       assert.equal((await restored.raw('/api/gasket/offline/device',{cookie:`${signed.split('; ')[0]}; ${offlineCookies}`})).status,403)
       assert.doesNotMatch(await (await restored.raw('/app/settings/devices',{cookie:signed})).text(),/Source offline browser/)
@@ -433,7 +440,7 @@ export async function recoveryJourney() {
 
     } finally { await source.close() }
     console.log('Inactive recovery: corrupt refusal, clean restore, excluded sessions, preserved work, paused PMs and connectors, and nonempty refusal passed')
-  } finally { await h.close(); await target.remove(); await corruptTarget.remove() }
+  } finally { await h?.close(); await original.remove(); await target.remove(); await corruptTarget.remove() }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await recoveryJourney()
 

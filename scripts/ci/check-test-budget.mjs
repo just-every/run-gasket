@@ -38,6 +38,7 @@ const suites = {
   // The populated migration proof and the stock proposal journey.
   'agent-stock': 2,
   'archive-recovery': 1,
+  'owner-open': 1,
   // RER runs the declared scenario, the native Core proof, and its delegates.
   'agent-surface': Number(agentSurface.journey.length > 0),
   'agent-native': 1 + nativeCases,

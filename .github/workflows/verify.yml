@@ -246,9 +246,38 @@ jobs:
           export GASKET_RECOVERY_SCREENSHOTS="$RUNNER_TEMP/gasket-recovery"
           mkdir -p "$GASKET_RECOVERY_SCREENSHOTS"
           node tests/gasket/recovery.mjs
+      - name: Synthetic access views with invitation fields masked
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: access-views
+          path: ${{ runner.temp }}/gasket-recovery/access-*.png
+          retention-days: 1
+          if-no-files-found: error
+
+  owner-open:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22.20.0'
+          package-manager-cache: false
+      - run: bash scripts/ci/owner-open.sh
+      - name: Synthetic work lists and replay refusals
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: owner-open-views
+          path: ${{ runner.temp }}/gasket-open-views/*.png
+          retention-days: 1
+          if-no-files-found: error
 
   verify:
-    needs: [plan, foundation, agent-stock, requests, flows, archive-recovery]
+    needs: [plan, foundation, agent-stock, requests, flows, archive-recovery, owner-open]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1

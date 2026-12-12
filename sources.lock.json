@@ -166,7 +166,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "2da3f101aa27bd076ef9e461afe83c221625ec06e4e9582e7109775c90eaaede",
+      "sha256": "5ebbfa2cde7c259c3a2fa4bc44c3d0b6a3348dad599c2b7938ca966a8f09eac6",
       "executable": false
     },
     ".gitignore": {
@@ -198,11 +198,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "8ce41c05d837897a51f94e4cea129bf8ee7be8976e6d6f0ef8dab4378fd363a5",
+      "sha256": "daf2f371324f2c8505862e18a678c6a9ceb813959f9e5ea28910b08628344683",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d1c2b8ee8df12191a80b5bdd461d25b13166f204a87a7ed701b399817412ca80",
+      "sha256": "1e34962a849615d65df5f9a84fe19d024ca9ffec99e22689938dda930aaf645c",
       "executable": false
     },
     "composition.lock.json": {
@@ -970,7 +970,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "b612ca0b92015bc0d7c3616dbcf40ca70e1d110cdc89608251d7482c98ccef1c",
+      "sha256": "60ffad54520257f0d92a75e63652438c6df4da389f52c5bc96f118988a20f1ce",
       "executable": false
     },
     "packaging.json": {
@@ -978,7 +978,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "f7a489e99938fb372e0102bd4020f062a4c611f21a4c510df6cca68c3b7172bf",
+      "sha256": "bdf18032f7d818adf1799564d56fdde9fa70b01356d2dd200094745db075cd66",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1246,7 +1246,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c0ddd09383b6745d2afa9d30cc089019076c8d2e12a18bdaaae9a24c3c75d1e0",
+      "sha256": "59e3324d1fff00127225f0ba391a4c653ce5ed7484e6f9628790cdbf100dc465",
       "executable": false
     },
     "rer-project.json": {
@@ -1270,11 +1270,15 @@
       "executable": false
     },
     "scripts/ci/check-test-budget.mjs": {
-      "sha256": "0b315be0bbf063121831553e4a2220a1ecd4f6bcf074e66c72acbdd309669432",
+      "sha256": "ef0b517fdf7bbe3b0fe7afa8922680623b594c7a1ab97e8eeee76af4cedd81d5",
       "executable": false
     },
     "scripts/ci/chromium-probe.mjs": {
       "sha256": "b660d6603c7038f2846a37836c10061b7c7b678d041b6075c461251e12264adc",
+      "executable": false
+    },
+    "scripts/ci/owner-open.sh": {
+      "sha256": "08ef2a3b0dce164ddcb2e674f6fce4a2dfbd004b0e1c6340ebe57f13cacf31de",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
@@ -4690,7 +4694,7 @@
       "executable": false
     },
     "src/modules/operator-auth/dev-gate-script.mjs": {
-      "sha256": "2cefa49df99a8cce920ce1b585c6c6ff50c3ebd83019d4def131aea888a79e7a",
+      "sha256": "9bc63203567a420e3d3754cfc043aa0f9d7976e6acbb52ef27084980a7ddf247",
       "executable": false
     },
     "src/modules/operator-auth/dev-gate.mjs": {
@@ -5210,7 +5214,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "3d4d1c1a1392b876de3a60ab1e66eea64b6fd3c579ba1c8fbf459c1de36b2feb",
+      "sha256": "e95f69c7a29399236a512d249c404a492d99aebc7ce37c7e204ead6d70b03e3b",
       "executable": false
     },
     "tests/email-link.mjs": {
@@ -5417,6 +5421,18 @@
       "sha256": "97d7a405e57d42a73f1e5792f324b75266ce8a31b64f96948ff2d8042ebde829",
       "executable": false
     },
+    "tests/gasket/owner-open/browser.mjs": {
+      "sha256": "333bd327ff24ed4e5405adc0a50439cbc8074c843d9654af3bc874a9c2683a7f",
+      "executable": false
+    },
+    "tests/gasket/owner-open/run.mjs": {
+      "sha256": "bfffdef48092fab1bb7df82b5f208cc683c3bc570158428d362c26723875da1e",
+      "executable": false
+    },
+    "tests/gasket/owner-open/site.mjs": {
+      "sha256": "339326f4c3c31b38ad8402b38f7752208ec2971e827a32fbd9a3eb05de1f0248",
+      "executable": false
+    },
     "tests/gasket/part-catalog-browser.mjs": {
       "sha256": "565895322b113c956df89a7baa5fd092f376177ae2343b159c2a898c8e86a5ab",
       "executable": false
@@ -5477,8 +5493,12 @@
       "sha256": "108212bfe3bc8bf6b1e02ba1c6cb02c14f5cb81f34aa00aa47f5ec2e726d86b7",
       "executable": false
     },
+    "tests/gasket/recovery-upgrade.mjs": {
+      "sha256": "fa126668d854010f8f782b1f46e2ea5952f7075a18681d4965e58b7c59ccc985",
+      "executable": false
+    },
     "tests/gasket/recovery.mjs": {
-      "sha256": "001226cfaafde03e7ce06aea45a01ce0fe72a0f2ee37e5f885d2d4a6d043a39c",
+      "sha256": "ef131ba2dd6e2ea5a103eef075fd91e79d728feffdeec0ec21db59bab51ae6c7",
       "executable": false
     },
     "tests/gasket/repair-plans.mjs": {
@@ -5538,7 +5558,7 @@
       "executable": false
     },
     "tests/gasket/restored-access.mjs": {
-      "sha256": "2bb7660398dcbd4994d8f83805cf1d4910c98c5f000be53df1b620c67c88191a",
+      "sha256": "733dc8c4794ad90e5450d96e318c8934ff66b8fce3dcfa18a8d802ef495bcffd",
       "executable": false
     },
     "tests/gasket/rule-sources.mjs": {

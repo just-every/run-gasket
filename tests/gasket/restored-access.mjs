@@ -46,6 +46,8 @@ async function ownerForm(browser, h, cookie, width, handoff = false) {
     // The delivered form navigates immediately. Read its durable receipt,
     // since Chromium discards the fetch body when the document is replaced.
     const submitted = useRow ? reinvite : form
+    const pictures = process.env.GASKET_RECOVERY_SCREENSHOTS
+    if (pictures && !handoff) await page.screenshot({ path: `${pictures}/access-held-${width}.png`, fullPage: true })
     const save = await submitted.locator('[name=__gk_save]').inputValue()
     const [result] = await Promise.all([
       page.waitForResponse(r => r.url() === h.origin + '/app/do/access.give' && r.request().method() === 'POST'),
@@ -61,6 +63,7 @@ async function ownerForm(browser, h, cookie, width, handoff = false) {
       assert.equal(await reinvite.count(), 0)
       const token = h.signInToken(person.email)
       assert.ok(token && !page.url().includes(token) && !(await page.content()).includes(token))
+      if (pictures) await page.screenshot({ path: `${pictures}/access-invited-${width}.png`, fullPage: true })
       return token
     }
     const body = await result.json()
@@ -72,6 +75,8 @@ async function ownerForm(browser, h, cookie, width, handoff = false) {
     assert.ok(token && link.origin === h.origin && link.pathname === '/auth/confirm')
     assert.ok(!page.url().includes(token))
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    // Only the synthetic layout leaves the browser. Mask the entire one-use field.
+    if (pictures) await page.screenshot({ path: `${pictures}/access-handoff-${width}.png`, mask: [input] })
     assert.match(result.headers()['cache-control'], /no-store/)
     for (const path of [body.receipt, '/app/access', '/api/gasket/audit', '/auth/operators']) {
       const response = await h.raw(path, { cookie })
