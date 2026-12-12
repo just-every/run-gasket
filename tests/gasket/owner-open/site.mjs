@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 export const site = 'Ridgeway Machine Works'
-export function snapshot(state, demo) {
+export function snapshot(state, demo, expectedSite = demo ? 'Hollis Stamping & Coating, Dayton' : site) {
   const directory = join(state, 'v3/d1/miniflare-D1DatabaseObject')
   const sites = []
   for (const file of readdirSync(directory).filter(name => name.endsWith('.sqlite'))) {
@@ -21,7 +21,7 @@ export function snapshot(state, demo) {
         (SELECT count(*) FROM oa_step_up_challenges WHERE action='owner:signin-link' AND consumed_at IS NOT NULL) AS proof`).get()
       assert.equal(row.initialized, 1)
       assert.equal(row.demo, Number(demo))
-      assert.equal(row.site, demo ? 'Hollis Stamping & Coating, Dayton' : site)
+      assert.equal(row.site, expectedSite)
       sites.push({ ...row })
     } finally { db.close() }
   }

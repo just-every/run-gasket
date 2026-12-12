@@ -5422,15 +5422,23 @@
       "executable": false
     },
     "tests/gasket/owner-open/browser.mjs": {
-      "sha256": "333bd327ff24ed4e5405adc0a50439cbc8074c843d9654af3bc874a9c2683a7f",
+      "sha256": "5c22679f84aced54aa14d900e86fc94a878b8ec838e043909098b89b0760e7f6",
+      "executable": false
+    },
+    "tests/gasket/owner-open/launcher.mjs": {
+      "sha256": "eab6d21e5618b5b907848924504d82eba5c31f2928b483e4e5911babe275d91b",
+      "executable": false
+    },
+    "tests/gasket/owner-open/restored.mjs": {
+      "sha256": "3245544c7e024ad6dcd87d254a57bca0afe4a914a081be9b80b0b326242d0330",
       "executable": false
     },
     "tests/gasket/owner-open/run.mjs": {
-      "sha256": "bfffdef48092fab1bb7df82b5f208cc683c3bc570158428d362c26723875da1e",
+      "sha256": "3331a29160778b43e75e0c6474220924309ce4df4698b1110a51d12570f5ebd8",
       "executable": false
     },
     "tests/gasket/owner-open/site.mjs": {
-      "sha256": "339326f4c3c31b38ad8402b38f7752208ec2971e827a32fbd9a3eb05de1f0248",
+      "sha256": "c476f07a660773cd561e91da9f983b9907379766604439f8058b7e7a4758e3d4",
       "executable": false
     },
     "tests/gasket/part-catalog-browser.mjs": {
@@ -5498,7 +5506,7 @@
       "executable": false
     },
     "tests/gasket/recovery.mjs": {
-      "sha256": "ef131ba2dd6e2ea5a103eef075fd91e79d728feffdeec0ec21db59bab51ae6c7",
+      "sha256": "2caa61f609dfeebb7160ceec4ac56b389253bc0d3ecd9c6f88102cadac20f226",
       "executable": false
     },
     "tests/gasket/repair-plans.mjs": {

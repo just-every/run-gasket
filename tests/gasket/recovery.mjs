@@ -1,4 +1,5 @@
 import { initializeBeforeUpgrade, verifyUpgrade, verifyRestoredOwner } from './recovery-upgrade.mjs'
+import { restoredOwnerOpen } from './owner-open/restored.mjs'
 import { joinedMaintainer, restoredAccess, mailOffAccess } from './restored-access.mjs'
 import { printPackFixture, paperPayload } from './print-packs.mjs'
 import { erasureFixture, eraseFixture } from './record-erasure.mjs'
@@ -344,6 +345,10 @@ export async function recoveryJourney() {
         assert.deepEqual(await unchanged.api('schedules', stillOwner), schedules, 'nonempty refusal changes no PMs')
         await restoredAccess(unchanged, stillOwner, maintainer, asset)
       } finally { await unchanged.close() }
+      await restoredOwnerOpen(corruptTarget, {
+        email: h.vars.OWNER_EMAIL, operator: identity.operator, site: 'Recovery estate',
+        workId: accepted.id, staff: maintainer,
+      })
       await mailOffAccess(corruptTarget, h.vars, maintainer)
     } finally { await restored.close() }
     let source = await harness({ vars: h.vars, installation: h.installation })

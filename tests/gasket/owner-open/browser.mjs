@@ -95,7 +95,7 @@ export async function confirmOwner(browser, ready) {
   })
 }
 
-export async function openWork(browser, ready, mode, width, snapshot) {
+export async function openWork(browser, ready, mode, width, snapshot, inspect) {
   const demo = mode === 'demo'
   const entry = entryFor(ready, demo)
   const { origin } = entry
@@ -114,9 +114,9 @@ export async function openWork(browser, ready, mode, width, snapshot) {
   } finally { await guest.close() }
 
   const capture = async (page, view) => {
-    const path = join(process.env.GASKET_OPEN_SCREENSHOTS, `${mode}-${view}-${width}.png`)
+    const pictures = mode === 'access-restored' ? process.env.GASKET_RECOVERY_SCREENSHOTS : process.env.GASKET_OPEN_SCREENSHOTS
     assert.ok(!(await page.locator('body').innerText()).includes(new URLSearchParams(entry.hash.slice(1)).get('rer-dev')))
-    await page.screenshot({ path })
+    if (pictures) await page.screenshot({ path: join(pictures, `${mode}-${view}-${width}.png`) })
   }
   await visit(browser, entry, width, false, async (page, documents) => {
     await page.waitForURL(origin + '/app', { waitUntil: 'load' })
@@ -131,6 +131,7 @@ export async function openWork(browser, ready, mode, width, snapshot) {
     assert.deepEqual(await page.evaluate(() => [innerWidth, document.documentElement.scrollWidth]), [width, width])
     assert.equal(page.url(), origin + '/app')
     assert.deepEqual(documents.slice(1), [[origin + '/app', 200]])
+    await inspect?.(page, operator)
     await capture(page, 'work')
     console.log(mode, width, 'automatic /app 200, active native owner, work visible, no sign-in link')
   })

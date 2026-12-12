@@ -1,29 +1,12 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { existsSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { createInterface } from 'node:readline'
 import { chromium } from '@playwright/test'
 import { snapshot, site } from './site.mjs'
 import { confirmOwner, openWork } from './browser.mjs'
+import { localRer } from './launcher.mjs'
 
-// Only run in the temporary checkout prepared by the CI script. The CLI
-// event stream contains credentials. Never forward it or browser errors.
-const launcher = realpathSync('node_modules/@runeditrun/rer/global/rer.mjs')
-function rer(...args) {
-  const child = spawn(process.execPath, [launcher, ...args, '--json'], { stdio: ['ignore', 'pipe', 'ignore'] })
-  const ready = Promise.withResolvers()
-  createInterface({ input: child.stdout }).on('line', line => {
-    let event
-    try { event = JSON.parse(line) } catch { return }
-    if (event.event === 'ready') ready.resolve(event)
-  })
-  const done = new Promise(resolve => child.once('close', code => {
-    ready.resolve(null)
-    resolve(code)
-  }))
-  return { ready: ready.promise, done }
-}
+const rer = localRer(process.cwd())
 
 async function exercise(browser, mode) {
   const demo = mode === 'demo'
