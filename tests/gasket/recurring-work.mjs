@@ -45,6 +45,7 @@ async function workshop(start, leadDays, run) {
       return view(env, actor(who), id, url)
     })
     const { workPage, workOrderPage } = await load('ui/work')
+    const { exceptionsCard } = await load('ui/calendar')
     const pages = {
       '/app': workPage,
       '/app/schedules': (await load('ui/schedules')).schedulesPage,
@@ -74,7 +75,7 @@ async function workshop(start, leadDays, run) {
       await change(id, 'submit', {}, who)
     }
     await post('site.configure', { name: 'Paper Lantern Workshop', timezone: zone, leadDays }, 'host')
-    await run({ day, restart, post, read, screen, generate, catchUp, order, change, submit, approve,
+    await run({ day, restart, post, read, screen, exceptionsCard, generate, catchUp, order, change, submit, approve,
       rows: sql => all(env, sql), schedules: async () => new Map((await read('schedules')).map(row => [row.id, row])) })
   } finally {
     await local?.stop()
@@ -179,7 +180,32 @@ async function lateReview({ day, restart, post, read, screen, generate, catchUp,
   ])
 }
 
-async function earlyReview({ day, post, read, screen, generate, catchUp, order, submit, approve, schedules }) {
+// Render the saved visits twice with the paper tray labels exchanged. The two
+// deferrals have the same title and dates, so match each by its recorded reason.
+export function assertPaperHistory(exceptionsCard, visits) {
+  const trays = [{ asset_tag: 'TR-14', asset_name: 'Cobalt tray' }, { asset_tag: 'TR-52', asset_name: 'Sage tray' }]
+  const date = day => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+  for (const labels of [trays, trays.toReversed()]) {
+    const display = visits.map((visit, i) => ({ ...visit, title: 'Paper inventory', ...labels[i] }))
+    const rows = [...exceptionsCard(display).html.matchAll(/<tr\b[^>]*>\s*<td\b.*?<\/tr>/gs)]
+      .map(([row]) => row.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '))
+    assert.equal(rows.length, visits.reduce((count, visit) => count + visit.exceptions.length, 0))
+    for (const [i, visit] of visits.entries()) {
+      for (const item of visit.exceptions) {
+        const row = rows.find(text => text.includes(item.reason))
+        assert.ok(row, item.reason)
+        for (const value of [display[i].title, labels[i].asset_tag, labels[i].asset_name, date(item.occurrence), date(visit.next_due_date)]) {
+          assert.ok(row.includes(value), `${item.reason} lost ${value}`)
+        }
+        if (item.until) assert.ok(row.includes(date(item.until)))
+        const other = labels[1 - i]
+        assert.ok(!row.includes(other.asset_tag) && !row.includes(other.asset_name), `${item.reason} also names the other tray`)
+      }
+    }
+  }
+}
+
+async function earlyReview({ day, post, read, screen, exceptionsCard, generate, catchUp, order, submit, approve, schedules }) {
   const asset = (await post('asset.create', { tag: 'CAR-02', name: 'Card sorter', location: 'Dispatch' })).id
   const checklist = (await post('checklist.create', { name: 'Clear sorter', items: ['Empty the paper tray'] })).id
   const create = async (title, fields) => (await post('schedule.create',
@@ -256,7 +282,9 @@ async function earlyReview({ day, post, read, screen, generate, catchUp, order, 
   await post('schedule.exception', { exception: defer.id, decision: 'approve' }, 'dana')
   day('2027-03-16')
   const skip = await post('schedule.skip', { schedule: skipped, reason: 'Printer was packed away' })
-  assert.equal((await schedules()).get(skipped).next_due_date, '2027-03-15')
+  const history = await schedules()
+  assert.equal(history.get(skipped).next_due_date, '2027-03-15')
+  assertPaperHistory(exceptionsCard, [history.get(deferred), history.get(skipped)])
   await post('schedule.exception', { exception: skip.id, decision: 'approve' }, 'dana')
   const prior = (await generate()).find(row => row.schedule === skipped)
   assert.equal(prior.due, '2027-03-08')

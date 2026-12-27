@@ -11,6 +11,19 @@ A schedule says when a visit is due. The work order holds the assignment, result
 5. **Submit for review** puts the order in **Waiting for review**. It may show in **Done today**. A reviewer can find it under **Overdue and downtime** in the menu. After **Return for more work**, the maintainer reads the reason in **Reviews**, corrects the same order, saves and submits again.
 6. Only **Approve and close** advances the schedule for completed work. The reviewer must be an owner or supervisor who did not do the work. Check **Current schedule** on the closed order or **Next due** in **Schedules**. The next morning, compare the asset's history with **All open** and **Work calendar**. A visit still waiting to be issued has no order to plan.
 
+## Check why a date moved
+
+Open **Schedules** and match the asset tag and name, or the location for a schedule without an asset. Choose **Skips and deferrals** under the schedule title to jump to its history. The link beside **Calendar** takes you to the whole table. These links appear when there are requests.
+
+On a phone, read one block at a time. On a wider screen, read across one row.
+
+- **Request** shows the due date for that visit and the proposed change. Check the **Reason** and **Decision** together. Only an approved deferral moves the visit to the requested date. An approved skip stays in the history as a missed visit.
+- **Next due** is the date on the schedule now. A pending or rejected request cannot explain a later date. An inactive schedule can still show its saved date.
+
+For example, an approved deferral might have moved tray TR-14’s June 7 paper count to June 9. If that tray now shows June 14, use June 14 for the next count. A second tray with the same title has its own dates.
+
+Select the schedule title in the history to return to its row in **Schedules**. For an untitled schedule, use the tag or location. If an older entry has no label that distinguishes it, leave the match open instead of guessing from the title or date.
+
 ## Set up the first visit
 
 For an empty register, go to **Assets → Register an asset**. Enter an asset tag such as `LBL-07`, a name such as `Label printer` and a location such as `Paper bench`. Press **Register asset**. Use the existing asset if the tag is already registered.

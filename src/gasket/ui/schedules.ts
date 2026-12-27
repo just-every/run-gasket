@@ -16,7 +16,7 @@ import { readSchedule, scheduleList } from '../schedules'
 import { assignable, leadDays } from '../site'
 import { STATUS, amount, area, backLink, card, field, form, h, hidden, raw, select, table, tag, woNumber } from './html'
 import { schedulerView } from '../scheduler'
-import { changesCard, exceptionsCard, pending, policyFields, policyText, schedulerCard } from './calendar'
+import { changesCard, exceptionsCard, pending, policyFields, policyText, scheduleCell, schedulerCard } from './calendar'
 import { calibrationList } from '../calibration'
 import { calibrationCard } from './calibration'
 import { page } from './shell'
@@ -52,7 +52,7 @@ export async function schedulesPage(env: Bindings, actor: Actor, url: URL) {
     : row.every_days ? `every ${row.every_days} days` : ''
   const cadence = (row: any) => [calendarCadence(row), row.every_units ? `every ${amount(row.every_units, row.meter_unit)} of ${row.meter}` : '', row.trigger_when ? `${trigger(row)}${row.sustain_minutes ? ` for ${row.sustain_minutes} min` : ''}` : ''].filter(Boolean).join(row.combine === 'both' ? ' and ' : ' or ')
   const list = schedules.length ? table(['Schedule', 'Asset', 'Cadence', 'Next due', 'Default maintainer', 'Open work'], schedules.map(row => [
-    h`<span id="schedule-${row.id}">${row.title}</span><span class="gk-sub">${row.checklist}${row.active ? '' : ' · inactive'}</span>`, row.asset_id ? h`<a href="/app/assets/${row.asset_id}">${row.asset_name}</a><span class="gk-sub">${row.asset_tag}</span>` : h`${row.location}<span class="gk-sub">Location, no asset</span>`, h`${cadence(row)}${(row.every_days || row.every_months) ? h`<span class="gk-sub">${policyText(row)}</span>` : ''}`,
+    scheduleCell(row), row.asset_id ? h`<a href="/app/assets/${row.asset_id}">${row.asset_name}</a><span class="gk-sub">${row.asset_tag}</span>` : h`${row.location}<span class="gk-sub">Location, no asset</span>`, h`${cadence(row)}${(row.every_days || row.every_months) ? h`<span class="gk-sub">${policyText(row)}</span>` : ''}`,
     h`${row.next_due_date ? showDate(row.next_due_date) : ''}${row.next_due_meter ? h`<span class="gk-sub">at ${amount(row.next_due_meter, row.meter_unit)} (now ${row.meter_now === null || row.meter_now === undefined ? '—' : showNumber(row.meter_now)})</span>` : ''}`,
     row.assignee ?? '—', h`${work(row)}${pending(row, actor)}`]), 'Schedules', { wrap: [0, 1, 2, 5] })
     : h`<div class="gk-empty"><img src="/brand/assets/clipboard.svg" alt="" width="200" height="160"><h2>No schedules yet</h2><p>${manage ? 'Write a checklist, then schedule it on an asset.' : 'A maintenance lead schedules preventive work.'}</p></div>`

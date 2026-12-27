@@ -3,7 +3,7 @@
 import type { Actor } from '../actor'
 import { can } from '../actor'
 import type { SiteClosure } from '../calendar'
-import { now } from '../core'
+import { now, type Row } from '../core'
 import { showDate, showInstant } from '../dates'
 import { SCHEDULER } from '../scheduler'
 import { card, field, form, h, hidden, raw, select, table, tag } from './html'
@@ -52,12 +52,44 @@ export function schedulerCard(health: any, actor: Actor) {
     <p class="gk-hint">Automatic runs are scheduled every 15 minutes. Check <a href="/app/automation#rule-pm">Preventive work in Automation</a> for pauses, errors and catch-up runs.</p>`, { id: 'scheduler' })
 }
 
-export function exceptionsCard(schedules: any[]) {
-  const rows = schedules.flatMap(row => row.exceptions.map((item: any) => ({ row, item })))
+const scheduleTitle = (row: Row) => row.title?.trim() || 'Untitled schedule'
+const inactiveLabel = (row: Row) => row.active === 0 || row.active === false ? ' · inactive' : ''
+const calendarDay = (day: string) => h`<span class="gk-nowrap">${showDate(day)}</span>`
+
+export function scheduleCell(row: Row) {
+  const title = scheduleTitle(row)
+  const subject = row.asset_tag || row.location || row.asset_name
+  const history = row.id && row.exceptions?.length
+    ? h`<span class="gk-sub"><a href="#history-${row.id}">Skips and deferrals<span class="gk-visually-hidden"> for ${title}${subject ? ` · ${subject}` : ''}</span></a></span>` : ''
+  return h`${row.id ? h`<span id="schedule-${row.id}" tabindex="-1">${title}</span>` : title}<span class="gk-sub">${row.checklist}${inactiveLabel(row)}</span>${history}`
+}
+
+function scheduleTarget(row: Row) {
+  const tag = row.asset_tag?.trim(), name = row.asset_name?.trim(), location = row.location?.trim()
+  if (!tag) return location ? `Location · ${location}` : name
+  // The page keeps hyphenated tags together. Allow long ones to wrap within a phone cell.
+  const parts = tag.match(/.{1,12}/gsu).map((part: string) => h`${part}<wbr>`)
+  return h`${parts}${name ? ` · ${name}` : ''}`
+}
+
+// Keep the current schedule with every request, even when two visits share a title and day.
+function exceptionSchedule(row: Row, first: boolean) {
+  const target = scheduleTarget(row)
+  const label = h`${scheduleTitle(row)}${inactiveLabel(row)}${target ? h`<span class="gk-sub gk-asset-field">${target}</span>` : ''}`
+  return h`${row.id ? h`<a href="#schedule-${row.id}"${first ? h` id="history-${row.id}"` : ''}>${label}</a>` : label}
+    ${row.next_due_date ? h`<span class="gk-sub">Next due ${calendarDay(row.next_due_date)}</span>` : ''}`
+}
+
+export function exceptionsCard(schedules: Row[]) {
+  const rows = schedules.flatMap(row => (row.exceptions ?? []).map((item: Row, index: number) => [
+    exceptionSchedule(row, index === 0),
+    h`Due ${calendarDay(item.occurrence)}<span class="gk-sub">${item.kind === 'skip' ? 'Skip' : h`Defer to ${calendarDay(item.until)}`}</span>`,
+    h`${item.reason}<span class="gk-sub">${item.requested_by_name ?? '—'}</span>`,
+    item.decision ? h`${tag(item.decision === 'approved' ? 'Approved' : 'Rejected')}${item.single_approver ? h` ${tag('Single-approver')}` : ''}<span class="gk-sub">${item.decided_by_name ?? '—'}${item.note ? `: ${item.note}` : ''}</span>` : tag(h`<span class="gk-approval">Waiting for approval</span>`),
+  ]))
   if (!rows.length) return ''
-  return card('Skips and deferrals', table(['Schedule', 'Occurrence', 'Asked', 'Decision'], rows.map(({ row, item }) => [row.title,
-    h`${item.kind === 'skip' ? 'Skip' : `Defer to ${showDate(item.until)}`}<span class="gk-sub">Due ${showDate(item.occurrence)}</span>`, h`${item.reason}<span class="gk-sub">${item.requested_by_name ?? '—'}</span>`,
-    item.decision ? h`${tag(item.decision === 'approved' ? 'Approved' : 'Rejected')}${item.single_approver ? h` ${tag('Single-approver')}` : ''}<span class="gk-sub">${item.decided_by_name ?? '—'}${item.note ? `: ${item.note}` : ''}</span>` : tag('Waiting for approval')]), 'Skips and deferrals', { wrap: [0, 2, 3] }), { id: 'exceptions' })
+  return card('Skips and deferrals', h`<p>Only approved requests change a visit. Next due shows the schedule’s current date.</p>
+    ${table(['Schedule', 'Request', 'Reason', 'Decision'], rows, 'Skips and deferrals', { wrap: [0, 1, 2, 3] })}`, { id: 'exceptions' })
 }
 
 export function changesCard(schedules: any[], closures: SiteClosure[], actor: Actor) {
@@ -74,5 +106,6 @@ export function changesCard(schedules: any[], closures: SiteClosure[], actor: Ac
     ${hidden('schedule', row.id)}${hidden('revision', row.revision)}<div class="gk-grid">${row.every_months
     ? field('Every (months)', 'everyMonths', { type: 'number', value: row.every_months, attrs: 'min="1" max="120"' })
     : field('Every (days)', 'everyDays', { type: 'number', value: row.every_days, attrs: 'min="1" max="3660"' })}${policyFields(row)}</div>`, 'Save change', { secondary: true })) : []
-  return card('Calendar', h`${closures.length ? closed : h`<p class="gk-muted">No holidays or shutdowns.</p>`}${add}${defer}${edits}<p class="gk-hint">Due dates are calendar days at the site; a due date on a closed or excluded day moves to the next allowed day. Issued work keeps its due date and checklist revision when a schedule changes.</p>`, { id: 'calendar' })
+  const history = schedules.some(row => row.exceptions?.length) ? h`<a href="#exceptions">Skips and deferrals</a>` : ''
+  return card('Calendar', h`${closures.length ? closed : h`<p class="gk-muted">No holidays or shutdowns.</p>`}${add}${defer}${edits}<p class="gk-hint">Due dates are calendar days at the site; a due date on a closed or excluded day moves to the next allowed day. Issued work keeps its due date and checklist revision when a schedule changes.</p>`, { id: 'calendar', extra: history })
 }
