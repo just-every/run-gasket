@@ -46,6 +46,7 @@ export async function assetHistory(env: Bindings, actor: Actor, id: string) {
       'asset.lifecycle': `Lifecycle record revision ${detail.revision} saved`, 'asset.agreement': `Service agreement recorded: ${detail.provider ?? ''} ${detail.startsOn ?? ''} to ${detail.endsOn ?? ''}`,
       'asset.sighting': `Sighting: ${detail.outcome}${detail.seen ? ` at ${detail.seen}` : ''}`,
       'asset.state': `${detail.corrects ? `Reclassified ${String(detail.was).replace(/_/g, ' ')} as` : 'Declared'} ${String(detail.state).replace(/_/g, ' ')} from ${showLocal(detail.effectiveOn)}: ${detail.reason}`, 'workorder.generate': 'Work order created from its schedule',
+      'workorder.schedule': 'Work order issued by the scheduler', 'workorder.reopen': `Work order reopened: ${detail.reason ?? ''}`,
       'workorder.create': 'Work order created', 'workorder.assign': 'Work order assigned', 'workorder.plan': `Overdue decision: ${detail.plan === 'keep' ? 'kept with the assignee' : detail.plan === 'as_is' ? 'kept as is' : 'reassigned'}`, 'workorder.cancel': `Work order cancelled: ${detail.reason ?? ''}`,
       'workorder.submit': 'Submitted for review', 'workorder.approve': 'Reviewed and closed', 'workorder.return': `Returned for more work: ${detail.reason ?? ''}`,
       'workorder.evidence': `Evidence attached: ${detail.filename ?? ''}${detail.item !== undefined ? ` for step ${detail.item + 1}` : ''}`,

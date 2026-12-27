@@ -9,8 +9,8 @@
 import { runJob } from './automation-jobs'
 import type { Bindings } from '../auth.server'
 import { enqueueWorkEmail } from './work-email'
-import { requireCapability, type Actor } from './actor'
-import { closures, nextAllowed, policyFields, policyOf, stepCalendar } from './calendar'
+import { can, requireCapability, type Actor } from './actor'
+import { CLOSED_OCCURRENCE, closures, nextAllowed, nextCalendar, policyFields, policyOf } from './calendar'
 import { CURRENT_REVISION } from './checklists'
 import { NEXT_NUMBER, all, commit, guard, insist, newId, now, one, stmt, type Row } from './core'
 import { assigneeFits } from './crew'
@@ -96,8 +96,86 @@ export async function createSchedule(env: Bindings, actor: Actor, input: Input, 
   return { id }
 }
 
-export const DUE_SCHEDULES = `SELECT s.* FROM gk_schedules s LEFT JOIN gk_assets a ON a.id = s.asset_id
-    WHERE s.active = 1 AND a.retired_at IS NULL AND NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled'))`
+// Work keeps its identity at issue. Only an approved schedule deferral
+// connects that identity to a new calendar date. Follow chains backwards.
+async function deferrals(env: Bindings, id: string) {
+  const rows = await all(env, `SELECT e.occurrence, e.until,
+      (SELECT w.status FROM gk_work_orders w WHERE w.occurrence = e.schedule_id || '@' || e.occurrence
+        ORDER BY w.number DESC LIMIT 1) AS status
+    FROM gk_schedule_exceptions e WHERE e.schedule_id = ? AND e.kind = 'defer' AND e.decision = 'approved'
+    ORDER BY e.occurrence DESC`, id)
+  const destination = new Map<string, string>()
+  for (const row of rows) {
+    row.until = destination.get(row.until) ?? row.until
+    destination.set(row.occurrence, row.until)
+  }
+  return rows
+}
+
+const forVisit = (schedule: Row, move: Row) => move.until === schedule.next_due_date && move.occurrence >= schedule.nominal_date
+
+export async function cancelledDeferral(env: Bindings, schedule: Row) {
+  if (schedule.meter_id || schedule.calibration || !schedule.nominal_date || schedule.nominal_date >= schedule.next_due_date) return false
+  return (await deferrals(env, schedule.id)).some(move => forVisit(schedule, move) && move.status === 'cancelled')
+}
+
+export async function readSchedule(env: Bindings, id: string, planningFrom?: string) {
+  const schedule = await one(env, `SELECT s.*, ${CLOSED_OCCURRENCE} AS closed_work,
+    (SELECT w.id FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled')) AS open_work
+    FROM gk_schedules s WHERE s.id = ?`, id)
+  if (!schedule?.nominal_date || schedule.meter_id || schedule.calibration) return schedule
+  // A long lead time or deferral can leave a closed or explicitly skipped
+  // visit ahead of the next interval. Only dates from the earlier anchor
+  // can collide. A request awaiting a decision settles nothing.
+  if (planningFrom) {
+    const start = planningFrom < schedule.nominal_date ? planningFrom : schedule.nominal_date
+    const prior = await all(env, `SELECT id, substr(occurrence, -10) AS due, closed_at FROM gk_work_orders
+      WHERE occurrence BETWEEN ? AND ? AND status = 'closed'
+      UNION ALL SELECT NULL, occurrence, NULL FROM gk_schedule_exceptions
+      WHERE schedule_id = ? AND kind = 'skip' AND decision = 'approved' AND occurrence >= ?`,
+    id + '@' + start, id + '@9999-12-31', id, start)
+    schedule.settled = new Set(prior.map(row => row.due))
+    if (schedule.closed_work) schedule.approved_at = prior.find(row => row.id === schedule.closed_work)?.closed_at
+  }
+  if (planningFrom || schedule.nominal_date < schedule.next_due_date) {
+    const dates = new Set<string>()
+    for (const move of await deferrals(env, id)) {
+      if (move.status === 'closed') schedule.settled?.add(move.until)
+      if (forVisit(schedule, move)) {
+        dates.add(move.occurrence)
+        if (move.status) schedule.settled?.add(move.occurrence)
+      }
+    }
+    if (dates.size) schedule.deferred = dates
+  }
+  return schedule
+}
+
+/** A rescheduled order keeps its occurrence key. An approved deferral moves
+ * both due dates. Neither lets a cancelled predecessor consume a later visit. */
+export function currentOccurrence(schedule: Row, order: Row) {
+  if (schedule.meter_id || schedule.calibration || !schedule.next_due_date) return true
+  if (schedule.closed_work) return false
+  // Orders issued before occurrence identities were recorded still have a due date.
+  if (!order.occurrence && schedule.open_work === order.id) return true
+  const issued = order.occurrence?.slice(schedule.id.length + 1) ?? order.due_date
+  return issued === schedule.next_due_date || Boolean(schedule.deferred?.has(issued))
+}
+
+const AVAILABLE = `FROM gk_schedules s LEFT JOIN gk_assets a ON a.id = s.asset_id
+    WHERE s.active = 1 AND a.retired_at IS NULL AND ${CLOSED_OCCURRENCE} IS NULL
+    AND NOT EXISTS(SELECT 1 FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled'))`
+export const DUE_SCHEDULES = `SELECT s.* ${AVAILABLE}`
+
+/** Calendar-only visits waiting for the lead's command, separate from issued work. */
+export async function calendarQueue(env: Bindings, actor: Actor, days: number) {
+  requireCapability(actor, 'work.assign')
+  return one<{ id: string; asset: string; title: string; due: string; ready: number; overdue: number }>(env, `
+    SELECT s.id, COALESCE(a.tag,s.location) AS asset, s.title, s.next_due_date AS due,
+      COUNT(*) OVER () AS ready, COUNT(*) FILTER (WHERE s.next_due_date < ?) OVER () AS overdue
+    ${AVAILABLE} AND s.meter_id IS NULL AND s.calibration = 0 AND s.next_due_date <= ?
+    ORDER BY s.next_due_date, asset, s.title, s.id LIMIT 1`, actor.today, addDays(actor.today, days))
+}
 
 /** One work order for each given schedule that is due: by date within the site's lead time (PM-001), by its counter value or its
  * trigger (PM-002), on whichever comes first or, when it says both, only once both are due. */
@@ -119,7 +197,7 @@ export async function issueDue(env: Bindings, actor: Pick<Actor, 'id' | 'today'>
     const id = newId(), dueDate = byDate ? schedule.next_due_date : actor.today, reading = fired?.id ?? (byMeter ? state!.latest?.id : null) ?? null
     // PM-001: the occurrence's stable identity; the scheduler never issues one that already had work (a cancelled one stays owed).
     const occurrence = `${schedule.id}@${byDate ? schedule.next_due_date : fired ? `reading:${fired.id}` : `meter:${schedule.next_due_meter}`}`
-    if (automatic && await one(env, 'SELECT 1 FROM gk_work_orders WHERE occurrence = ?', occurrence)) continue
+    if (automatic && (await one(env, 'SELECT 1 FROM gk_work_orders WHERE occurrence = ?', occurrence) || await cancelledDeferral(env, schedule))) continue
     statements.push(guard(env, 'stale', "NOT EXISTS(SELECT 1 FROM gk_work_orders WHERE schedule_id=? AND status NOT IN ('closed','cancelled')) AND (?=0 OR NOT EXISTS(SELECT 1 FROM gk_work_orders WHERE occurrence=?))", schedule.id, Number(automatic), occurrence))
     statements.push(guard(env, 'automation_changed', 'EXISTS(SELECT 1 FROM gk_schedules WHERE id=? AND active=1 AND revision=?)', schedule.id, schedule.revision))
     statements.push(stmt(env, `INSERT INTO gk_work_orders (id, number, asset_id, location, kind, schedule_id, title, checklist_revision_id, due_date, due_meter, trigger_reading_id, occurrence, assignee_id, team_id, trade, estimate_minutes, status, created_by, created_at)
@@ -152,33 +230,37 @@ export async function evaluateMeter(env: Bindings, actor: Actor, meterId: string
 }
 
 /** Moves a schedule on after its work order is approved (or its skip is): the calendar cadence from its nominal date (fixed) or from today (completion), each next date moved to an allowed day; meter cadence from the latest reading. */
-export async function advanceStatements(env: Bindings, scheduleId: string, today: string) {
-  const schedule = await one(env, 'SELECT s.* FROM gk_schedules s WHERE s.id = ?', scheduleId)
+export async function advanceStatements(env: Bindings, scheduleId: string, today: string, order?: Row) {
+  const schedule = await readSchedule(env, scheduleId, today)
   if (!schedule) return []
+  if (order) insist(currentOccurrence(schedule, order), 'occurrence_moved', 409)
   const meterNowValue = (await meterNow(env, schedule.meter_id)).now
-  let nominal: string | null = schedule.nominal_date, nextDate: string | null = schedule.next_due_date
-  if ((schedule.every_days || schedule.every_months) && nominal) {
-    const policy = policyOf(schedule), closed = await closures(env)
-    if (schedule.cadence === 'completion') nominal = stepCalendar(today, schedule)
-    else {
-      nominal = stepCalendar(nominal, schedule)
-      while (nextAllowed(nominal, policy, closed) <= today) nominal = stepCalendar(nominal, schedule)
-    }
-    nextDate = nextAllowed(nominal, policy, closed)
-  }
+  const next = (schedule.every_days || schedule.every_months) && schedule.nominal_date
+    ? nextCalendar(schedule, await closures(env), today) : schedule
   const nextMeter = schedule.meter_id && schedule.every_units ? addMeter(meterNowValue ?? schedule.next_due_meter ?? '0', schedule.every_units) : null
-  return [stmt(env, 'UPDATE gk_schedules SET nominal_date = ?, next_due_date = ?, next_due_meter = ?, revision = revision + 1 WHERE id = ?', nominal, nextDate, nextMeter, schedule.id)]
+  return [
+    guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_schedules WHERE id = ? AND revision = ?)', schedule.id, schedule.revision),
+    stmt(env, 'UPDATE gk_schedules SET nominal_date = ?, next_due_date = ?, next_due_meter = ?, revision = revision + 1 WHERE id = ?', next.nominal_date, next.next_due_date, nextMeter, schedule.id),
+  ]
 }
 
 export async function scheduleList(env: Bindings, actor: Actor) {
   const rows = await all(env, `SELECT s.id, s.title, s.every_days, s.every_months, s.month_day, s.every_units, s.next_due_date, s.next_due_meter, s.active, s.revision, s.cadence, s.months, s.weekdays, s.observe_closures, s.max_defer_days, s.nominal_date, s.combine, s.trigger_when, s.trigger_value, s.reset_value, s.sustain_minutes, s.trigger_fired_on, m.kind AS meter_kind,
     s.asset_id, a.tag AS asset_tag, COALESCE(a.name, s.location) AS asset_name, s.location, c.name AS checklist, s.meter_id, m.name AS meter, m.unit AS meter_unit, mb.name AS assignee,
-    (SELECT w.id FROM gk_work_orders w WHERE w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled')) AS open_work
+    s.calibration, ${CLOSED_OCCURRENCE} AS closed_work, w.id AS open_work, w.number AS work_number, w.status AS work_status, holder.name AS work_assignee
     FROM gk_schedules s LEFT JOIN gk_assets a ON a.id = s.asset_id JOIN gk_checklists c ON c.id = s.checklist_id
+    LEFT JOIN gk_work_orders w ON w.schedule_id = s.id AND w.status NOT IN ('closed', 'cancelled')
+    LEFT JOIN gk_members holder ON holder.id = w.assignee_id
     LEFT JOIN gk_meters m ON m.id = s.meter_id LEFT JOIN gk_members mb ON mb.id = s.assignee_id ORDER BY s.active DESC, COALESCE(s.next_due_date, '9999'), COALESCE(a.tag, s.location), s.title, s.id`)
   // A missed occurrence with no open work stays overdue until a lead issues it again or skips it (PLAN-007).
   const meters = new Map<string, { now: string | null; held: number }>()
   for (const id of new Set(rows.map(row => row.meter_id).filter(Boolean))) meters.set(id, await meterNow(env, id))
   const exceptions = await all(env, 'SELECT e.*, r.name AS requested_by_name, d.name AS decided_by_name FROM gk_schedule_exceptions e LEFT JOIN gk_members r ON r.id = e.requested_by LEFT JOIN gk_members d ON d.id = e.decided_by ORDER BY e.requested_at DESC, e.id')
-  return rows.map(({ meter_id, ...row }) => ({ ...row, exceptions: exceptions.filter(item => item.schedule_id === row.id).map(({ schedule_id, ...item }) => item), meter_now: meters.get(meter_id)?.now ?? null, meter_held: meters.get(meter_id)?.held ?? 0, overdue: Boolean(row.active && row.next_due_date && row.next_due_date < actor.today && !row.open_work) }))
+  const showWork = can(actor, 'work.assign') || can(actor, 'work.review')
+  return rows.map(({ meter_id, closed_work, work_number, work_status, work_assignee, ...row }) => ({
+    ...row, ...(showWork ? { closed_work } : {}), ...(showWork && row.open_work ? { work_number, work_status, work_assignee } : {}),
+    exceptions: exceptions.filter(item => item.schedule_id === row.id).map(({ schedule_id, ...item }) => item),
+    meter_now: meters.get(meter_id)?.now ?? null, meter_held: meters.get(meter_id)?.held ?? 0,
+    overdue: Boolean(row.active && row.next_due_date && row.next_due_date < actor.today && !row.open_work && !closed_work),
+  }))
 }

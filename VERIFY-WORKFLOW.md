@@ -34,6 +34,13 @@ Use the test file or script relevant to the change. The Gasket launch and
 [runtime download fallback](RUN-LOCALLY.md#when-runtime-downloads-fail) explain
 how to select the pinned tools. Tests use isolated local Worker state.
 
+After building, run `node tests/gasket/recurring-work.mjs` for the
+[recurring shift exercise](docs/preventive-work.md#try-two-weekly-visits).
+It calls the product's actions, views and page renderers with demo members,
+restarts the local Worker on the same D1 installation and checks the saved
+orders against a calendar of expected visits. It runs only the preventive
+work catch-up rule and does not exercise sign-in or the full cron trigger.
+
 ## Generated views and source lock
 
 To change `CONTRACT.md`, regenerate the acceptance and claims views before

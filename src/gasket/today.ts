@@ -48,19 +48,20 @@ const ownAlways = (actor: Actor) => ownOnly(actor, new URL('http://gasket.invali
 
 async function plateCounts(env: Bindings, actor: Actor, mine: boolean) {
   const source = plateSource(actor, mine)
-  const counts: Record<Tab, number> = { today: 0, overdue: 0, progress: 0, done: 0 }
-  for (const row of await all(env, `WITH items AS (${source.sql}) SELECT part, COUNT(*) AS n FROM items GROUP BY part`, ...source.args)) {
-    counts.today += row.n
-    if (row.part !== 'due') counts[row.part as Tab] = row.n
-  }
-  return counts
+  // Overdue is a date condition. A job underway can belong to both filters,
+  // while Today and the rail still count the work order only once.
+  return (await one<Record<Tab, number>>(env, `WITH items AS (${source.sql})
+    SELECT COUNT(*) AS today, COUNT(*) FILTER (WHERE part='overdue') AS overdue,
+      COUNT(*) FILTER (WHERE status='in_progress') AS progress, COUNT(*) FILTER (WHERE part='done') AS done
+    FROM items`, ...source.args))!
 }
 
 export async function todayPageRows(env: Bindings, actor: Actor, url: URL) {
   const mine = ownOnly(actor, url)
   const tab = TABS.includes(url.searchParams.get('tab') as Tab) ? url.searchParams.get('tab') as Tab : 'today'
   const source = plateSource(actor, mine)
-  if (tab !== 'today') { source.sql = `SELECT * FROM (${source.sql}) WHERE part=?`; source.args.push(tab) }
+  if (tab === 'progress') source.sql = `SELECT * FROM (${source.sql}) WHERE status='in_progress'`
+  else if (tab !== 'today') { source.sql = `SELECT * FROM (${source.sql}) WHERE part=?`; source.args.push(tab) }
   source.filters = { list: 'today', mine, tab }
   return pageRows(env, actor, url, source)
 }

@@ -1,10 +1,25 @@
 # Preventive work
 
-Preventive work starts from a checklist and a schedule. Gasket turns schedules that fall due into work orders when a lead asks.
+A schedule says when a visit is due. The work order holds the assignment, results and review for that visit. Dates use the site's time zone.
+
+## Start a shift
+
+1. Open **Work**. The count of calendar schedules ready to issue is separate from the work order counts. Use the linked visit to find the earliest one. In **Schedules**, match the asset tag, schedule title and **Next due**. If **Open work** has a number, open that order. The name there is the current assignee. **Default maintainer** is for future orders.
+2. For a visit with no order, check the other due schedules too. **Create due work orders** on **Work** or **Schedules** issues all eligible work for the site. It opens **All open**, including orders issued ahead of time. Repeating the command leaves existing orders in place. Follow **Next page** if needed.
+3. Open the order. Under **Assignment**, choose **Assign to**, add a handoff note if useful and press **Assign**. The maintainer finds it under **Work → Assigned to me**.
+4. The maintainer can **Save results** partway through. Wait for confirmation. After an interruption, open that same number again and check the saved answers and checklist revision before continuing. Re-enter anything missing. An overdue order can also appear under **In progress**. **Today** counts it once.
+5. **Submit for review** puts the order in **Waiting for review**. It may show in **Done today**. A reviewer can find it under **Overdue and downtime** in the menu. After **Return for more work**, the maintainer reads the reason in **Reviews**, corrects the same order, saves and submits again.
+6. Only **Approve and close** advances the schedule for completed work. The reviewer must be an owner or supervisor who did not do the work. Check **Current schedule** on the closed order or **Next due** in **Schedules**. The next morning, compare the asset's history with **All open** and **Work calendar**. A visit still waiting to be issued has no order to plan.
+
+## Set up the first visit
+
+For an empty register, go to **Assets → Register an asset**. Enter an asset tag such as `LBL-07`, a name such as `Label printer` and a location such as `Paper bench`. Press **Register asset**. Use the existing asset if the tag is already registered.
 
 ## Write a checklist
 
-On **Schedules**, under **Checklists**, give the checklist a name and write its steps, one per line. A plain line is a check the maintainer marks **Pass**, **Needs attention** or **Fail**. Add parts after a `|` to type a step: `number °C -25..-18` (a unit, then inclusive limits; leave either side empty), `text`, `options none, light, heavy | fail on heavy`, or `photo`. `when step 1 is fail` makes a step apply only after that answer, and `meter Cabinet temperature` keeps a number as that meter's reading (same unit).
+On **Schedules**, under **Checklists**, enter a checklist name and steps, one per line. For a practice run, use `Printer clean` with `Wipe casing` and `Check tray` on separate lines. Press **Write checklist**, then return to **Schedules**.
+
+A plain line is a check the maintainer marks **Pass**, **Needs attention** or **Fail**. Add parts after a `|` to type a step. Use `number °C -25..-18` (a unit and inclusive limits, with either side optional), `text`, `options none, light, heavy | fail on heavy`, or `photo`. `when step 1 is fail` makes a step apply only after that answer, and `meter Cabinet temperature` keeps a number as that meter's reading (same unit).
 
 A step keeps its identity in a new revision when its label stays the same; to rename one, add `key` and the key shown on the checklist page.
 
@@ -14,19 +29,26 @@ A lead can also approve the checklist's **Failed-step rule**: which results (Fai
 
 ## Schedule it on an asset
 
-Under **Schedule preventive work**, choose the asset and the checklist, give the work a title (for example "Monthly compressor check") and a default maintainer, then set its cadence:
+Check for an existing schedule first. Two schedules on the same asset can each issue work. Under **Schedule preventive work**, choose the asset and checklist, give the work a title and choose a default maintainer or **Assign later**. Enter **Every (days)** or **Or every (months)**, **First due** and **Cadence**, then press **Create schedule**.
 
-- **Every (days)** with a **First due** date, for calendar work;
-- **Or by counter meter** with **Every (meter units)**, for work by run hours, miles or cycles;
-- or both: the work falls due at whichever comes first.
+- **Fixed dates** counts from the planned date. A holiday can move a visit without shifting later weeks. Late approval leaves the next distinct visit due even if it is already overdue. Several dates moved onto the same allowed day count as one visit.
+- **From completion** counts from the local day of approval. A weekly visit due May 17 and approved early on May 3 is next due May 10. Approval on May 10 then leads to May 24 because the May 17 visit was already closed.
 
-Calendar schedules keep a fixed cadence. The next due date is the previous due date plus the interval, not the day the work was done: a check due on 15 Oct every 30 days is next due on 14 Nov.
+For a counter, choose **Or by meter** and set **Counter: every (units)**. When combining a calendar and a meter, choose whether either or both must be due.
+
+### Try two weekly visits
+
+The [local exercise](../VERIFY-WORKFLOW.md#local-checks) uses a controlled clock and an empty practice site with one day of lead time. Use `LBL-07` and the checklist above. Set two schedules for March 8, 2027, every seven days. Use fixed dates for **Case clean** and completion cadence with **Runs through closures** for **Tray clean**. Add March 8 as a holiday under **Calendar**.
+
+On March 10 the case is overdue from March 9 and the tray from March 8. Issue twice and find two orders total. Save one result, open the order again the next day, finish and submit it. Return it for a clearer note, correct it and resubmit. Submit the other order too. Both dates hold until approval. With both approved March 16, **Case clean** is due March 15 and **Tray clean** March 23. Issue the outstanding case visit. On March 17 **Work calendar** should show that one overdue order and the asset history should have three orders.
 
 ## Create due work orders
 
-Gasket does this on its own every 15 minutes, issuing calendar work the site's lead time ahead of its due date (seven days unless the owner sets another on the Site page), and a reading that reaches a meter's due value or trigger raises its work at once; **Automatic scheduling** on **Schedules** shows the last run, any time it was not running, and work it issued after its due date. A work order cancelled by a person stays owed: the scheduler does not issue that occurrence again. You can also press **Create due work orders** on **Work** or **Schedules**. Gasket creates one work order for each schedule due within the next seven days, or whose meter has reached its due value, and never a second open one for the same schedule. Each is assigned to the schedule's default maintainer.
+The installation's scheduler checks every 15 minutes while running. Closing your browser does not tell you whether the scheduler stopped. Both automatic and manual issue use the site's lead time, including the last day of the window. The owner sets it on **Site** from 0 to 90 days, with 7 days as the default. A reading can also trigger work when a meter is due.
 
-Gasket does not create work in the background; it creates work when a lead presses the button, or when an approved agent proposal does.
+After an interruption, check **Schedules → Automatic scheduling** for the last run, recorded gaps and late issues. **Automation** in the menu shows paused rules and recent executions. The owner can use **Run catch-up now** under **Preventive work** for an enabled rule. Recheck **Open work** before acting on a cancelled visit.
+
+An older schedule may still point to a visit already closed. When **Already closed** appears with no open work, follow **Check calendar dates**. Verify the linked history and proposed date. To accept it, leave the settings unchanged and choose **Save change**. This keeps the original work order. If the same visit also has an open order, compare the two records first. A reviewer can return a submitted duplicate and a lead can cancel a confirmed duplicate with a reason. Resolve that open order before saving the calendar.
 
 ## Inspection routes and calibration
 
@@ -44,11 +66,15 @@ For something that needs fixing now, open the asset and use **Raise corrective w
 
 Under **Assignment**, a lead can cancel a work order with a reason, or merge a duplicate repair into the work order that carries on: the duplicate is cancelled with a link to it and keeps its own photos and records. **Changes to this work order** lists every cancellation, reschedule, reopening and merge with its reason. A cancelled work order, or a reviewed repair whose fault came back, can be reopened with a reason; a reopened repair goes back for rework and a fresh review.
 
-Cancelling preventive work does not cancel the obligation: its schedule shows **Overdue** until the work is issued again or a lead presses **Ask to skip** with a reason and an owner or supervisor approves it; then the schedule moves on to its next due date and the missed occurrence stays listed under **Skips and deferrals**.
+Cancelling a preventive order leaves the visit owed. The scheduler will not reissue that occurrence. A lead can reopen the cancelled order with a reason while the visit is still current and has no other open order. To issue a replacement when due, use **Create due work orders**. Keep working on that replacement once issued. After approval, the cancelled order stays in history.
+
+For an overdue visit without open work, a lead can **Ask to skip** with a reason. Only an approved skip advances that visit, and the missed occurrence stays listed under **Skips and deferrals**.
 
 ## Seasons, weekdays, holidays and deferrals
 
-A calendar schedule can run on fixed dates or count from completion (the day its work is approved), only in some months or on some weekdays, and moves off the site's holidays and shutdown windows unless set to run through them. Add closed days under **Calendar** on the Schedules page. A due date that lands on a day it may not fall moves to the next allowed day. A lead can ask to defer the current occurrence, up to the schedule's deferral limit; an owner or supervisor approves it before anything moves. On a site with one owner and no supervisor, the owner approves their own request by ticking the single-approver confirmation, and the decision is labelled so. Changing a schedule shows its issued work, which keeps its due date and checklist, and the next five dates before and after the change.
+Under **Calendar**, add holidays or shutdown windows with **Add closed days**. Dates move forward to the next allowed day under the schedule's months, weekdays and closure settings. Issued work keeps its due date and checklist revision when you change the calendar. The [JSON command](../API.md#recurring-work) can preview the next five dates before and after an edit.
+
+A lead can ask to defer the current visit up to the schedule's deferral limit. An independent owner or supervisor approves a deferral or skip before anything moves. An approved deferral moves the issued order too. Choose a date that has not already been closed or skipped for that schedule. On a site with one owner and no supervisor, the owner approves their own exception request by ticking the single-approver confirmation, and the decision is labelled so.
 
 Through the JSON door (`workorders.bulk`), a lead can assign, reschedule or cancel many work orders at once: a preview first lists each one's outcome and what else it touches, such as a schedule or open follow-up work, without changing anything, then each work order succeeds or fails on its own.
 

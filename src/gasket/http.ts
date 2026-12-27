@@ -398,7 +398,11 @@ async function pageResponse(env: Bindings, actor: Actor, request: Request, url: 
 /** PLAN-001: every asset's outcome of raising work from a template, in one line. */
 const raised = (result: unknown) => (result as { preview: boolean; rows: { tag: string | null; asset: string; outcome: string; number: number | null }[] }).rows
   .map(row => `${row.tag ?? row.asset}: ${row.outcome === 'created' ? `raised WO-${String(row.number).padStart(4, '0')}` : row.outcome === 'would_create' ? 'would be raised' : row.outcome.replace(/_/g, ' ')}`).join('; ') + '.'
-const created = (result: unknown) => { const count = (result as { created?: unknown[] })?.created?.length ?? 0; return count ? `Created ${count} due work order${count === 1 ? '' : 's'}.` : 'No schedules are due yet.' }
+const created = (result: unknown) => {
+  const { created, runs } = result as { created: unknown[]; runs: { workOrders: string[] }[] }
+  const count = created.length + runs.reduce((total, run) => total + run.workOrders.length, 0)
+  return count ? `Created ${count} due work order${count === 1 ? '' : 's'}.` : 'No new work orders created. Check All open and Schedules for work already issued.'
+}
 
 type Page = (env: Bindings, actor: Actor, url: URL, id: string) => Promise<Response>
 const guarded = (allowed: (actor: Actor) => boolean, render: Page): Page => async (env, actor, url, id) => {

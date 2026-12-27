@@ -16,7 +16,7 @@ export async function boardPage(env: Bindings, actor: Actor, url: URL) {
   const headings = ['Work order', 'Asset', 'Due', 'Assigned to', 'Status']
   return page(env, 'Overdue and downtime', actor, h`<h1>Overdue and downtime</h1><p class="gk-lede">As of ${showDate(b.today)}. Downtime covers ${showDate(b.since)} to today.</p>${tiles}
     <div class="gk-columns"><div class="gk-col-main">
-    ${card('Overdue work', b.overdue.length ? table(headings, orderRows(b.overdue, b.today), 'Overdue work', { wrap: [0] }) : none('Nothing is overdue.'), { id: 'overdue' })}
+    ${card('Overdue work', b.overdue.length ? table(headings, orderRows(b.overdue, b.today), 'Overdue work', { wrap: [0] }) : h`<p class="gk-muted">No overdue work orders. Check <a href="/app/schedules">Schedules</a> for visits without orders.</p>`, { id: 'overdue' })}
     ${card('Waiting for review', b.awaitingReview.length ? table(headings, orderRows(b.awaitingReview, b.today), 'Waiting for review', { wrap: [0] }) : none('Nothing is waiting for review.'), { id: 'review' })}
     ${card('Not yet assigned', b.unassigned.length ? table(headings, orderRows(b.unassigned, b.today), 'Not yet assigned', { wrap: [0] }) : none('Every open work order has someone on it.'), { id: 'unassigned' })}
     ${card('Open follow-ups', b.followUps.length ? table(headings, orderRows(b.followUps, b.today), 'Open follow-ups', { wrap: [0] }) : none('No open follow-up work.'), { id: 'follow-ups' })}

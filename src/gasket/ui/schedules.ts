@@ -9,12 +9,12 @@ import { checklistDetail, checklistList } from '../checklists'
 import { lineOf, stepSummary } from '../steps'
 import { routeList } from '../routes'
 import { all, type Row } from '../core'
-import { showDate, showInstant } from '../dates'
+import { addDays, showDate, showInstant } from '../dates'
 import { showNumber } from '../quantity'
-import { closures } from '../calendar'
-import { scheduleList } from '../schedules'
+import { closures, recoverCalendar } from '../calendar'
+import { readSchedule, scheduleList } from '../schedules'
 import { assignable, leadDays } from '../site'
-import { amount, area, backLink, card, field, form, h, hidden, raw, select, table, tag, woNumber } from './html'
+import { STATUS, amount, area, backLink, card, field, form, h, hidden, raw, select, table, tag, woNumber } from './html'
 import { schedulerView } from '../scheduler'
 import { changesCard, exceptionsCard, pending, policyFields, policyText, schedulerCard } from './calendar'
 import { calibrationList } from '../calibration'
@@ -24,19 +24,39 @@ import { page } from './shell'
 const STEP_HINT = 'One step per line. A plain line is marked pass, needs attention or fail. Add parts after |: number °C -25..-18 (unit, then inclusive limits), text, options clear, cloudy | fail on cloudy, photo, when step 1 is fail, meter Cabinet temperature (keeps the number as that meter reading).'
 
 export async function schedulesPage(env: Bindings, actor: Actor, url: URL) {
-  const [schedules, checklists, closed] = await Promise.all([scheduleList(env, actor), checklistList(env, actor), closures(env)])
+  const [schedules, checklists, closed, lead] = await Promise.all([scheduleList(env, actor), checklistList(env, actor), closures(env), leadDays(env)])
   const manage = can(actor, 'register.manage')
+  const horizon = addDays(actor.today, lead)
+  // Only a legacy calendar pointing to closed work needs the order history
+  // for its proposed correction. Use the same calculation as Save change.
+  const calendarRows = await Promise.all(schedules.map(async (row: Row) => {
+    if (!manage || !row.active || !row.closed_work || row.open_work) return row
+    const schedule = await readSchedule(env, row.id, actor.today)
+    if (!schedule || schedule.revision !== row.revision || schedule.open_work) return row
+    return { ...row, recoveryDue: recoverCalendar(schedule, closed, actor.zone).next_due_date }
+  }))
+  const work = (row: Row) => {
+    if (row.open_work) return h`<a href="/app/work/${row.open_work}">${row.work_number ? woNumber(row.work_number) : 'Open'}</a>
+      ${row.work_status ? h`<span class="gk-sub">${STATUS[row.work_status]} · ${row.work_assignee ?? 'Not assigned'}</span>` : ''}
+      ${row.closed_work ? h`<span class="gk-sub">Already closed. <a href="/app/work/${row.closed_work}">Check the earlier order</a></span>` : ''}`
+    if (row.closed_work) return h`Already closed. ${manage && row.active ? h`<a href="#calendar-${row.id}">Check calendar dates</a>` : ''}`
+    const ready = can(actor, 'work.assign') && row.active && !row.meter_kind && !row.calibration && row.next_due_date && row.next_due_date <= horizon
+    if (row.overdue) return h`${tag('Overdue')}${ready ? h`<span class="gk-sub">Ready to issue</span>` : ''}${can(actor, 'work.assign') && !row.exceptions.some((item: Row) => !item.decision)
+      ? form('schedule.skip', '/app/schedules', h`${hidden('schedule', row.id)}${field('Reason to skip this occurrence', 'reason', { hint: 'An owner or supervisor approves the skip; the missed occurrence stays on record.' })}`, 'Ask to skip', { secondary: true }) : ''}`
+    if (ready) return tag('Ready to issue')
+    return h`<span class="gk-muted">None</span>`
+  }
   const trigger = (row: any) => row.trigger_when === 'is' ? `when ${row.meter} is ${row.trigger_value.replace(/,/g, ' or ')}` : `when ${row.meter} is ${row.trigger_when} ${amount(row.trigger_value, row.meter_unit)}${row.reset_value !== row.trigger_value ? ` (re-arms at ${amount(row.reset_value, row.meter_unit)})` : ''}`
   const calendarCadence = (row: any) => row.every_months
     ? `every ${row.every_months} month${row.every_months === 1 ? '' : 's'}${row.cadence === 'fixed' ? ` on day ${row.month_day}` : ''}`
     : row.every_days ? `every ${row.every_days} days` : ''
   const cadence = (row: any) => [calendarCadence(row), row.every_units ? `every ${amount(row.every_units, row.meter_unit)} of ${row.meter}` : '', row.trigger_when ? `${trigger(row)}${row.sustain_minutes ? ` for ${row.sustain_minutes} min` : ''}` : ''].filter(Boolean).join(row.combine === 'both' ? ' and ' : ' or ')
   const list = schedules.length ? table(['Schedule', 'Asset', 'Cadence', 'Next due', 'Default maintainer', 'Open work'], schedules.map(row => [
-    h`${row.title}<span class="gk-sub">${row.checklist}${row.active ? '' : ' · inactive'}</span>`, row.asset_id ? h`<a href="/app/assets/${row.asset_id}">${row.asset_name}</a><span class="gk-sub">${row.asset_tag}</span>` : h`${row.location}<span class="gk-sub">Location, no asset</span>`, h`${cadence(row)}${(row.every_days || row.every_months) ? h`<span class="gk-sub">${policyText(row)}</span>` : ''}`,
+    h`<span id="schedule-${row.id}">${row.title}</span><span class="gk-sub">${row.checklist}${row.active ? '' : ' · inactive'}</span>`, row.asset_id ? h`<a href="/app/assets/${row.asset_id}">${row.asset_name}</a><span class="gk-sub">${row.asset_tag}</span>` : h`${row.location}<span class="gk-sub">Location, no asset</span>`, h`${cadence(row)}${(row.every_days || row.every_months) ? h`<span class="gk-sub">${policyText(row)}</span>` : ''}`,
     h`${row.next_due_date ? showDate(row.next_due_date) : ''}${row.next_due_meter ? h`<span class="gk-sub">at ${amount(row.next_due_meter, row.meter_unit)} (now ${row.meter_now === null || row.meter_now === undefined ? '—' : showNumber(row.meter_now)})</span>` : ''}`,
-    row.assignee ?? '—', h`${row.open_work ? h`<a href="/app/work/${row.open_work}">Open</a>` : row.overdue ? h`${tag('Overdue')}${can(actor, 'work.assign') && !row.exceptions.some((item: any) => !item.decision) ? form('schedule.skip', '/app/schedules', h`${hidden('schedule', row.id)}${field('Reason to skip this occurrence', 'reason', { hint: 'An owner or supervisor approves the skip; the missed occurrence stays on record.' })}`, 'Ask to skip', { secondary: true }) : ''}` : h`<span class="gk-muted">None</span>`}${pending(row, actor)}`]), 'Schedules', { wrap: [0, 1, 2, 5] })
+    row.assignee ?? '—', h`${work(row)}${pending(row, actor)}`]), 'Schedules', { wrap: [0, 1, 2, 5] })
     : h`<div class="gk-empty"><img src="/brand/assets/clipboard.svg" alt="" width="200" height="160"><h2>No schedules yet</h2><p>${manage ? 'Write a checklist, then schedule it on an asset.' : 'A maintenance lead schedules preventive work.'}</p></div>`
-  const generate = can(actor, 'work.assign') ? form('workorders.generate', '/app', '', 'Create due work orders', { secondary: true, layout: 'gk-inline' }) : ''
+  const generate = can(actor, 'work.assign') ? form('workorders.generate', '/app?state=open', '', 'Create due work orders', { secondary: true, layout: 'gk-inline' }) : ''
   let create = h``
   if (manage) {
     const assets = (await assetList(env, actor)).filter(asset => asset.status !== 'retired')
@@ -51,7 +71,7 @@ export async function schedulesPage(env: Bindings, actor: Actor, url: URL) {
       ${select('Gauge: when the reading is', 'when', [{ value: 'above', label: 'Above the threshold' }, { value: 'below', label: 'Below the threshold' }], '', { required: false, blank: 'Not a gauge' })}${field('Gauge threshold', 'threshold', { required: false, attrs: 'inputmode="decimal"' })}${field('Gauge re-arms at', 'resetAt', { required: false, attrs: 'inputmode="decimal"', hint: 'After it fires, a reading back at or past this value re-arms it. Empty: the threshold.' })}
       ${field('Condition: when it is', 'conditions', { required: false, hint: 'For a condition meter: fair, poor or "fair, poor".' })}${field('Sustained for (minutes)', 'sustainMinutes', { type: 'number', required: false, value: '0', attrs: 'min="0" max="10080"' })}
       ${select('With a calendar and a meter', 'combine', [{ value: 'first', label: 'Due on whichever comes first' }, { value: 'both', label: 'Due only when both are due' }], 'first')}
-      </div><p class="gk-hint">Choose a calendar interval, a meter, or both. Work orders are created ${await leadDays(env)} days ahead of their due date (the site's lead time), or as soon as a good reading reaches the counter value or fires the trigger.</p>`, 'Create schedule'), { id: 'schedule' })
+      </div><p class="gk-hint">Choose a calendar interval, a meter, or both. Calendar work becomes eligible ${lead === 0 ? 'on its due date' : `${lead} day${lead === 1 ? '' : 's'} before its due date`} under the site's lead time. A good reading can trigger work when a meter is due.</p>`, 'Create schedule'), { id: 'schedule' })
       : card('Schedule preventive work', h`<p class="gk-muted">${assets.length ? 'Write a checklist first.' : 'Register an asset first.'}</p>`)
   }
   const library=await complianceTemplates(env)
@@ -68,7 +88,7 @@ export async function schedulesPage(env: Bindings, actor: Actor, url: URL) {
       <div class="gk-grid">${field('Repeat every (days)', 'everyDays', { type: 'number', required: false, attrs: 'min="1" max="3660"', hint: 'Empty: issue it by hand.' })}${field('First due', 'firstDue', { type: 'date', required: false, value: actor.today })}${select('Default maintainer', 'assignee', people.map(person => ({ value: person.id, label: person.name })), '', { required: false, blank: 'Leave for a lead' })}${field('Required tool', 'tool', { required: false, hint: 'Listed on every stop; the person doing it records which one they used.' })}</div>`, 'Write route', { secondary: true }) : ''}
     ${can(actor, 'work.assign') && routes.length ? form('route.issue', '/app/schedules', h`${select('Route', 'route', routes.map(route => ({ value: route.id, label: route.name })), '', { blank: 'Choose a route' })}${field('Due', 'due', { type: 'date' })}${select('Assign to', 'assignee', people.map(person => ({ value: person.id, label: person.name })), '', { required: false, blank: 'Leave for a lead' })}`, 'Issue route', { secondary: true }) : ''}`, { id: 'routes' })
   const calibrations = calibrationCard(await calibrationList(env, actor), actor, { assets, checklists, people })
-  return page(env, 'Schedules', actor, h`<div class="gk-head"><div><h1>Schedules</h1><p class="gk-lede">Preventive work by calendar or meter, and the checklists it follows.</p></div>${generate}</div>${list}${await strategiesCard(env,actor,url,schedules)}<p><a href="/app/programs">Nested preventive programs</a></p><div class="gk-columns"><div class="gk-col-main">${create}${exceptionsCard(schedules)}${changesCard(schedules, closed, actor)}</div><div class="gk-col-side">${can(actor, 'board.read') ? schedulerCard(await schedulerView(env, actor), actor) : ''}${libraryCard}${checklistCard}${routeCard}${calibrations}</div></div>`, { url })
+  return page(env, 'Schedules', actor, h`<div class="gk-head"><div><h1>Schedules</h1><p class="gk-lede">Preventive work by calendar or meter, and the checklists it follows.${can(actor, 'work.assign') ? ' Creating due work orders covers the whole site.' : ''}</p></div>${generate}</div>${list}${await strategiesCard(env,actor,url,schedules)}<p><a href="/app/programs">Nested preventive programs</a></p><div class="gk-columns"><div class="gk-col-main">${create}${exceptionsCard(schedules)}${changesCard(calendarRows, closed, actor)}</div><div class="gk-col-side">${can(actor, 'board.read') ? schedulerCard(await schedulerView(env, actor), actor) : ''}${libraryCard}${checklistCard}${routeCard}${calibrations}</div></div>`, { url })
 }
 
 export async function checklistPage(env: Bindings, actor: Actor, id: string, url: URL) {

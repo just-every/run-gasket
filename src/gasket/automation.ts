@@ -5,7 +5,7 @@ import { can, requireCapability, type Actor } from './actor'
 import { all, commit, guard, insist, now, one, stmt } from './core'
 import type { Input } from './input'
 import { AUTOMATION_RULES, automationLedger, automationRules, interruptedPM, type AutomationRule } from './automation-jobs'
-import { issueDue } from './schedules'
+import { cancelledDeferral, issueDue } from './schedules'
 import { addDays } from './dates'
 import { meterState } from './meters'
 import { leadDays } from './site'
@@ -55,7 +55,8 @@ export async function automationHealth(env: Bindings, actor: Actor) {
   const coverage = await Promise.all(schedules.map(async row => {
     const proposed = row.open_work ? { created: [], held: [] } : await issueDue(env, actor, [row], 'workorder.schedule', { automatic: true, preview: true })
     const state = row.meter_id ? await meterState(env, row.meter_id) : null
-    const cancelled = row.last_status === 'cancelled' && row.next_due_date && row.last_occurrence === `${row.id}@${row.next_due_date}`
+    const cancelled = row.last_status === 'cancelled' && row.next_due_date &&
+      (row.last_occurrence === `${row.id}@${row.next_due_date}` || await cancelledDeferral(env, row))
     const status = !row.active || rules.find(rule => rule.id === 'pm')?.paused ? 'paused' : row.open_work ? 'work_issued' : proposed.created.length ? 'due' : cancelled ? 'cancelled_occurrence_owed' : proposed.held.length ? 'reading_held' : state && !state.latest ? 'no_good_reading' : 'not_due'
     return { ...row, calendarDue: Boolean(row.next_due_date && row.next_due_date <= horizon), due: Boolean(proposed.created.length), status }
   }))

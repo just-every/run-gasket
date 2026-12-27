@@ -22,6 +22,7 @@ import { daysBetween, localNow, showClock, showDate, showDay, showInstant, showL
 import { partList } from '../parts'
 import { usd } from '../bad-actors'
 import { assignable, site } from '../site'
+import { calendarQueue, currentOccurrence, readSchedule } from '../schedules'
 import { TABS, pendingProposals, recentActivity, workToday, todayPageRows, type Tab } from '../today'
 import { woDigits } from '../quantity'
 import { workList, workPageRows, workOrderDetail } from '../work'
@@ -57,7 +58,7 @@ const late = (due: string, today: string) => { const days = daysBetween(due, tod
 /** The status chip: red-orange overdue, ultramarine in progress, hi-vis yellow pending, green done. */
 function chip(row: { status: string; due_date: string }, today: string): Html {
   const make = (tone: string, icon: Html, text: string) => h`<span class="gk-chip gk-chip-${tone}">${icon}${text}</span>`
-  if (isOpen(row.status) && row.due_date < today) return make('late', ICON.clock, late(row.due_date, today))
+  if (isOpen(row.status) && row.due_date < today) return h`${make('late', ICON.clock, late(row.due_date, today))}${row.status !== 'open' ? h`<span class="gk-sub">${STATUS[row.status]}</span>` : ''}`
   if (row.status === 'in_progress') return make('progress', ICON.progress, STATUS.in_progress)
   if (row.status === 'returned') return make('pending', ICON.clock, STATUS.returned)
   if (row.status === 'open') return make('pending', ICON.clock, row.due_date === today ? 'Due today' : STATUS.open)
@@ -93,7 +94,7 @@ const outcome = (decision: NonNullable<Exception['decision']>, busy: Exception['
  * decision. Or the calm state.
  */
 function exceptionPanel(actor: Actor, exception: Awaited<ReturnType<typeof workToday>>['exception'], own: boolean) {
-  if (!exception) return h`<aside class="gk-panel gk-panel-calm" aria-labelledby="panel-h"><p class="gk-panel-eyebrow">Needs a decision</p><h2 id="panel-h">${own ? 'Nothing overdue is assigned to you' : 'Nothing is overdue'}</h2><p class="gk-muted">Work that passes its due date waits here, with who holds it and who could take it.</p></aside>`
+  if (!exception) return h`<aside class="gk-panel gk-panel-calm" aria-labelledby="panel-h"><p class="gk-panel-eyebrow">Needs a decision</p><h2 id="panel-h">${own ? 'Nothing overdue is assigned to you' : 'No overdue work orders'}</h2><p class="gk-muted">Work that passes its due date waits here, with who holds it and who could take it.</p></aside>`
   const { order, busy, plans, decision } = exception
   const holder = order.assignee ? order.assignee.split(' ')[0] : null
   const chosen = plans[0]?.value
@@ -125,6 +126,11 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const result = filtered ? await workPageRows(env, actor, selection) : await todayPageRows(env, actor, selection)
   const rows = result.rows, shown = rows
   const assigner = can(actor, 'work.assign')
+  const queue = assigner && place && !mine && state !== 'closed' && !url.searchParams.has('team')
+    ? await calendarQueue(env, actor, place.lead_days) : null
+  const ready = queue ? h`<p class="gk-next">${ICON.calendar}<span>
+    <b>${queue.ready} calendar ${queue.ready === 1 ? 'schedule' : 'schedules'} ready to issue</b>${queue.overdue ? ` · ${queue.overdue} overdue` : ''}
+    <span class="gk-sub"><a href="/app/schedules#schedule-${queue.id}">${queue.asset} · ${queue.title}</a> due ${showDate(queue.due)}. No open order yet.</span></span></p>` : ''
   const here = (params: string) => `/app${params ? `?${params}` : ''}`
 
   const tabs = h`<nav class="gk-count-tabs" aria-label="Today's work">${TABS.map((key, index) => h`${index === 1 ? raw('<span class="gk-tab-rule" aria-hidden="true"></span>') : ''}<a href="${here(key === 'today' ? '' : `tab=${key}`)}" class="gk-count-tab gk-count-${key}"${!filtered && key === tab ? raw(' aria-current="page"') : ''}>${TAB_LABEL[key]} <b class="gk-num">${today.counts[key]}</b></a>`)}</nav>`
@@ -133,12 +139,14 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
   const agent = pending.count && pending.latest && (can(actor, 'proposal.decide') || can(actor, 'proposal.prepare')) ? h`<p class="gk-agent">${ICON.proposals}<span class="gk-agent-text"><b>${pending.latest.prepared_by}:</b> ${pending.latest.reasoning.split(/(?<=\.)\s/)[0]}</span><span class="gk-approval"><i class="gk-dot" aria-hidden="true"></i>${pending.count} proposal${pending.count === 1 ? '' : 's'} waiting for a decision</span><a class="gk-agent-link" href="/app/proposals">Review</a></p>` : ''
 
   const emptyText: Record<Tab, [string, string]> = {
-    today: ['Nothing on today\'s plate', assigner ? 'Work orders appear here when a schedule falls due or when you raise corrective work on an asset.' : 'Work assigned to you for today appears here.'],
-    overdue: ['Nothing is overdue', 'Work that passes its due date shows here until it is done.'],
+    today: ['No work orders for today', assigner ? 'Check Schedules for visits still to issue. All open includes work issued ahead of time.' : 'Work assigned to you for today appears here.'],
+    overdue: queue?.overdue ? ['Overdue visits still need work orders', 'This tab counts issued orders. Check Schedules before you create all due work orders.']
+      : ['No overdue work orders', 'Work that passes its due date shows here until it is done.'],
     progress: ['Nothing in progress', 'Work moves here once someone records a result, reading, part or finding on it.'],
     done: ['Nothing done yet today', 'Work submitted for review or closed today shows here.'],
   }
-  const [title, text] = filtered ? [state === 'closed' ? 'No closed work orders yet' : mine ? 'Nothing is assigned to you' : 'No open work orders', 'Work orders appear here when a schedule falls due or when you raise corrective work on an asset.'] : emptyText[tab]
+  const [title, text] = filtered ? [state === 'closed' ? 'No closed work orders yet' : mine ? 'Nothing is assigned to you' : 'No open work orders',
+    queue ? 'Check Schedules before you create all due work orders.' : 'Work appears here once it has been issued and matches this list.'] : emptyText[tab]
   const empty = h`<div class="gk-empty gk-empty-flat"><img src="/brand/assets/clipboard.svg" alt="" width="160" height="128"><h2>${title}</h2><p>${text}</p>${assigner && !filtered && tab === 'today' ? h`<p><a class="gk-button gk-secondary" href="/app/schedules">Go to schedules</a></p>` : ''}</div>`
 
   const continuation = new URLSearchParams(selection.searchParams)
@@ -156,12 +164,12 @@ export async function workPage(env: Bindings, actor: Actor, url: URL) {
       ${activity.length ? h`<ol>${activity.map(row => h`<li><time class="gk-num">${showTime(row.at, actor.zone)}</time>${actionIcon(row.action)}<p><b>${row.actor_name ?? '—'}</b> ${ACTIONS[row.action] ?? 'Changed a record'}${records.get(row.subject) ? h` · ${records.get(row.subject)}` : ''}</p></li>`)}</ol>` : h`<p class="gk-muted">Nothing has changed yet.</p>`}</section>`
   }
 
-  const generate = assigner ? form('workorders.generate', '/app', '', 'Create due work orders', { secondary: true, layout: 'gk-inline' }) : ''
+  const generate = assigner ? form('workorders.generate', '/app?state=open', '', 'Create due work orders', { secondary: true, layout: 'gk-inline' }) : ''
   const clock = localNow(actor.zone)
   const body = h`<div class="gk-work">
     <header class="gk-work-head"><div class="gk-work-title"><h1>${heading}</h1><p>${place?.name ?? ''}${place ? ', ' : ''}${showDay(actor.today)}</p></div><div class="gk-work-tools">${filters}${generate}${can(actor, 'work.do') ? h`<a class="gk-button gk-secondary" href="/offline-work.html">Offline jobs</a>` : ''}</div>
       <p class="gk-site-clock"><strong class="gk-num">${showClock(clock.slice(11))}</strong><span>${showDay(actor.today)} · ${zoneName(actor.zone)}</span><span>${ZONE_LABELS[actor.zone] ?? actor.zone} site clock</span></p></header>
-    <div class="gk-work-main">${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? 'Work orders' : TAB_LABEL[tab]}">${rows.length ? workTable(shown, actor.today, today.exception?.order.id ?? null) : empty}${more}${next}</section></div>
+    <div class="gk-work-main">${ready}${tabs}${agent}<section class="gk-work-card" aria-label="${filtered ? 'Work orders' : TAB_LABEL[tab]}">${rows.length ? workTable(shown, actor.today, today.exception?.order.id ?? null) : empty}${more}${next}</section></div>
     ${exceptionPanel(actor, today.exception, today.own)}${log}</div>`
   return page(env, heading, actor, body, { url })
 }
@@ -316,7 +324,18 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   // PLAN-007: what was cancelled, rescheduled, reopened or merged, and why; cancelled or reviewed repairs can be reopened.
   const verb: Record<string, string> = { 'workorder.cancel': 'Cancelled', 'workorder.reschedule': 'Rescheduled', 'workorder.reopen': 'Reopened', 'workorder.merge': 'Merged as a duplicate', 'workorder.merged': 'Took in a duplicate' }
   const equivalent = await nestedOne(env, 'SELECT n.*,w.number AS higher_number FROM gk_nested_satisfaction n JOIN gk_work_orders w ON w.id=n.higher_work WHERE n.lower_work=?', w.id)
+  const schedule = w.schedule_id ? await readSchedule(env, w.schedule_id) : null
+  const moved = schedule?.open_work === w.id && !currentOccurrence(schedule, w)
   const reopenable = !equivalent && lead && !w.merged_into && (w.status === 'cancelled' || (w.status === 'closed' && w.kind === 'corrective'))
+    && (!schedule || (!schedule.open_work && currentOccurrence(schedule, w)))
+  const nextVisit = moved
+    ? h`<p class="gk-next">${ICON.calendar}<span>This order cannot advance the schedule.
+        ${schedule.closed_work && (lead || can(actor, 'work.review')) ? h`An <a href="/app/work/${schedule.closed_work}">earlier order</a> already closed this visit.` : 'This visit is no longer current.'}
+        Check the history with the lead before continuing.</span></p>`
+    : ['closed', 'cancelled'].includes(w.status) && schedule?.active && schedule.next_due_date && !schedule.meter_id && !schedule.calibration
+    ? h`<p class="gk-next">${ICON.calendar}<span>Current schedule · <a href="/app/schedules#schedule-${schedule.id}">${schedule.title}</a>
+        ${schedule.closed_work ? '· This date is already closed. Check the calendar.' : h`· Next due <b>${showDate(schedule.next_due_date)}</b>`}</span>
+        ${schedule.open_work && (lead || can(actor, 'work.review')) ? h`<a href="/app/work/${schedule.open_work}">View current work</a>` : ''}</p>` : ''
   const control = w.control.length || w.merged.length || w.merged_into || reopenable ? card('Changes to this work order', h`${w.merged_into ? h`<p>Merged into <a href="/app/work/${w.merged_into}">${woNumber(w.merged_into_number)}</a>; its records stay here.</p>` : ''}
     ${w.merged.length ? h`<p>Duplicates merged in: ${w.merged.map((row, index) => h`${index ? ', ' : ''}<a href="/app/work/${row.id}">${woNumber(row.number)}</a>`)}</p>` : ''}
     ${w.control.length ? h`<ul class="gk-findings">${w.control.map(row => h`<li>${verb[row.action] ?? 'Changed'}${row.action === 'workorder.reschedule' ? ` to ${showDate(row.to)}` : ''}${row.reason ? `: ${row.reason}` : ''}<span class="gk-sub">${row.by ?? '—'} · ${showInstant(row.at, actor.zone)}</span></li>`)}</ul>` : ''}
@@ -328,9 +347,9 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
     : h`<p class="gk-bar-note">This work order is ready for review.</p><form method="post" action="/app/do/workorder.submit" class="gk-inline">${hidden('returnTo', back)}${ids}<button type="submit">Submit for review</button></form>`
   if (reviewing) bar = h`<p class="gk-bar-note">Reviewing records what was entered. It is not a safety sign-off.</p>
     <form method="post" action="/app/do/workorder.review" class="gk-inline gk-review">${hidden('returnTo', back)}${ids}${hidden('decision', 'return')}${field('Reason to return', 'reason')}<button type="submit" class="gk-secondary">Return for more work</button></form>
-    <form method="post" action="/app/do/workorder.review" class="${w.requestSources.some(source => source.requester_id) ? 'gk-form' : 'gk-inline'}">${hidden('returnTo', back)}${ids}${hidden('decision', 'approve')}${w.requestSources.some(source => source.requester_id) ? area('Completion summary for requesters', 'requesterSummary', { required: false, hint: 'This outcome is visible to requesters whose reports are linked to this work, including future links.' }) : ''}<button type="submit">Approve and close</button></form>`
+    <form method="post" action="/app/do/workorder.review" class="${w.requestSources.some(source => source.requester_id) ? 'gk-form' : 'gk-inline'}">${hidden('returnTo', back)}${ids}${hidden('decision', 'approve')}${w.requestSources.some(source => source.requester_id) ? area('Completion summary for requesters', 'requesterSummary', { required: false, hint: 'This outcome is visible to requesters whose reports are linked to this work, including future links.' }) : ''}<button type="submit"${moved ? raw(' disabled') : ''}>Approve and close</button></form>`
 
-  const body = h`${backLink('/app', 'Work orders')}${band}
+  const body = h`${backLink('/app', 'Work orders')}${band}${nextVisit}
     ${actor.role !== 'agent' ? h`<p><a class="gk-button gk-secondary" href="/app/work/${w.id}/report.pdf">Download work PDF</a></p>` : ''}
     ${can(actor, 'work.assign') ? h`<details class="gk-details"><summary>Download several work PDFs</summary><form method="get" action="/app/work-reports.zip" class="gk-form">${field('Work order numbers', 'numbers', { value: String(w.number), hint: 'Comma-separated numbers, up to 20. For example: 1, 2, 3.' })}<button type="submit" class="gk-secondary">Download PDFs as ZIP</button></form></details>` : ''}
     <div class="gk-columns"><div class="gk-col-main">${await safetyCard(env,actor,w,back)}${origin}${(w.mine || w.collaborating) && can(actor,'work.do') && w.checklist_revision_id ? await printPackCard(env,actor,{id:w.id,version:w.version,canIssue:recording}) : ''}${requestSourcesCard(w.requestSources)}${task}${missCard}${toolsCard}${checklist}${readings}${timeEntries}${w.bom ? bomCard(w.bom, actor.zone) : ''}${parts}${await contractorRepairCard(env, actor, w, externalRepair)}${laborCard(w.labor, actor, { id: w.id, back, recording, externalRepair: Boolean(externalRepair) })}${evidence}${signatures}${workDocumentsCard(w, lead && w.asset_id && ['open', 'in_progress', 'returned'].includes(w.status) ? await all(env, 'SELECT id, title, current_revision FROM gk_documents WHERE asset_id = ? ORDER BY kind, title', w.asset_id) : null, back)}${commentsCard(w.comments, actor, { field: 'workOrder', id: w.id }, back, await mentionable(env, actor))}</div><div class="gk-col-side">${decisions}${crewCard(w, actor, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${chaseCard(w, actor, back, (await assignable(env)).map(person => ({ id: person.id, name: person.name })))}${downtime}${lead && ['open', 'in_progress', 'returned', 'submitted'].includes(w.status) ? card('Priority', form('workorder.priority', back, h`${hidden('workOrder', w.id)}${select('Priority', 'priority', PRIORITIES.map(value => ({ value, label: PRIORITY_LABELS[value] })), w.priority)}${field('Reason', 'reason')}`, 'Change priority', { secondary: true }), { id: 'priority' }) : ''}${waitingCard}${fieldsCard}${costCard(w, actor, back)}${findings}${reviews}${assign}${control}

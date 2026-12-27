@@ -2,9 +2,11 @@
 // closures, and skip and deferral requests with their independent decisions.
 import type { Actor } from '../actor'
 import { can } from '../actor'
+import type { SiteClosure } from '../calendar'
+import { now } from '../core'
 import { showDate, showInstant } from '../dates'
+import { SCHEDULER } from '../scheduler'
 import { card, field, form, h, hidden, raw, select, table, tag } from './html'
-import branding from '../../branding.json'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -39,9 +41,15 @@ export function pending(row: any, actor: Actor) {
 
 /** PM-001: when the scheduler last ran, when it did not, and what it issued late. */
 export function schedulerCard(health: any, actor: Actor) {
+  const elapsed = health.lastRun ? Math.floor((now() - health.lastRun) / 60_000) : 0
   const gaps = health.gaps.slice(0, 5).map((row: any) => h`<li>${tag('Missed runs')} Not running for ${row.minutes} minutes before ${showInstant(row.until, actor.zone)}</li>`)
   const late = health.late.slice(0, 10).map((row: any) => h`<li>${tag('Issued late')} <a href="/app/work/${row.id}">${row.title}</a>, due ${showDate(row.due_date)}, issued ${showDate(row.issued_on)}</li>`)
-  return card('Automatic scheduling', h`<p>${health.lastRun ? h`${branding.name} issues due work every 15 minutes; last run ${showInstant(health.lastRun, actor.zone)}.` : 'The scheduler has not run yet.'}</p>${gaps.length || late.length ? h`<ul class="gk-plain-list">${gaps}${late}</ul>` : h`<p class="gk-muted">No missed runs.</p>`}`, { id: 'scheduler' })
+  return card('Automatic scheduling', h`<p>${health.lastRun
+    ? h`Last automatic run ${showInstant(health.lastRun, actor.zone)} (${health.runs[0].state}).`
+    : 'No automatic run recorded yet.'}</p>
+    ${elapsed > SCHEDULER.missedAfterMinutes ? h`<p>${tag('Missed runs')} No automatic run in the last ${elapsed} minutes.</p>` : ''}
+    ${gaps.length || late.length ? h`<ul class="gk-plain-list">${gaps}${late}</ul>` : ''}
+    <p class="gk-hint">Automatic runs are scheduled every 15 minutes. Check <a href="/app/automation#rule-pm">Preventive work in Automation</a> for pauses, errors and catch-up runs.</p>`, { id: 'scheduler' })
 }
 
 export function exceptionsCard(schedules: any[]) {
@@ -52,14 +60,18 @@ export function exceptionsCard(schedules: any[]) {
     item.decision ? h`${tag(item.decision === 'approved' ? 'Approved' : 'Rejected')}${item.single_approver ? h` ${tag('Single-approver')}` : ''}<span class="gk-sub">${item.decided_by_name ?? '—'}${item.note ? `: ${item.note}` : ''}</span>` : tag('Waiting for approval')]), 'Skips and deferrals', { wrap: [0, 2, 3] }), { id: 'exceptions' })
 }
 
-export function changesCard(schedules: any[], closures: any[], actor: Actor) {
+export function changesCard(schedules: any[], closures: SiteClosure[], actor: Actor) {
   const calendar = schedules.filter(row => row.active && (row.every_days || row.every_months))
   const manage = can(actor, 'register.manage'), assign = can(actor, 'work.assign')
   const closed = table(['Closed', 'Dates'], closures.map(row => [h`${row.label}<span class="gk-sub">${row.kind === 'holiday' ? 'Holiday' : 'Shutdown'}</span>`,
     h`${showDate(row.starts_on)}${row.ends_on !== row.starts_on ? ` to ${showDate(row.ends_on)}` : ''}${manage ? form('closure.remove', '/app/schedules', hidden('closure', row.id), 'Remove', { secondary: true, layout: 'gk-inline' }) : ''}`]), 'Closures', { wrap: [0] })
   const add = manage ? form('closure.add', '/app/schedules', h`<div class="gk-grid">${select('Kind', 'kind', [{ value: 'holiday', label: 'Holiday' }, { value: 'shutdown', label: 'Shutdown window' }])}${field('Name', 'label')}${field('From', 'startsOn', { type: 'date' })}${field('To (inclusive)', 'endsOn', { type: 'date', required: false })}</div>`, 'Add closed days', { secondary: true }) : ''
-  const defer = assign && calendar.length ? form('schedule.defer', '/app/schedules', h`<div class="gk-grid">${select('Schedule', 'schedule', calendar.map(row => ({ value: row.id, label: `${row.title} (due ${showDate(row.next_due_date)})` })))}${field('Defer to', 'until', { type: 'date' })}</div>${field('Reason', 'reason', { hint: 'An owner or supervisor approves it before anything moves.' })}`, 'Ask to defer', { secondary: true }) : ''
-  const edits = manage ? calendar.map(row => form('schedule.edit', '/app/schedules', h`<h3>${row.title}</h3>${hidden('schedule', row.id)}${hidden('revision', row.revision)}<div class="gk-grid">${row.every_months
+  const deferrable = calendar.filter(row => !row.closed_work)
+  const defer = assign && deferrable.length ? form('schedule.defer', '/app/schedules', h`<div class="gk-grid">${select('Schedule', 'schedule', deferrable.map(row => ({ value: row.id, label: `${row.title} (due ${showDate(row.next_due_date)})` })))}${field('Defer to', 'until', { type: 'date' })}</div>${field('Reason', 'reason', { hint: 'An owner or supervisor approves it before anything moves.' })}`, 'Ask to defer', { secondary: true }) : ''
+  const edits = manage ? calendar.map(row => form('schedule.edit', '/app/schedules', h`<h3 id="calendar-${row.id}">${row.title}</h3>
+    ${row.recoveryDue ? h`<p><a href="/app/work/${row.closed_work}">Work due ${showDate(row.next_due_date)}</a> is already closed.
+      Keep these settings and choose <b>Save change</b> to move to ${showDate(row.recoveryDue)}.</p>` : ''}
+    ${hidden('schedule', row.id)}${hidden('revision', row.revision)}<div class="gk-grid">${row.every_months
     ? field('Every (months)', 'everyMonths', { type: 'number', value: row.every_months, attrs: 'min="1" max="120"' })
     : field('Every (days)', 'everyDays', { type: 'number', value: row.every_days, attrs: 'min="1" max="3660"' })}${policyFields(row)}</div>`, 'Save change', { secondary: true })) : []
   return card('Calendar', h`${closures.length ? closed : h`<p class="gk-muted">No holidays or shutdowns.</p>`}${add}${defer}${edits}<p class="gk-hint">Due dates are calendar days at the site; a due date on a closed or excluded day moves to the next allowed day. Issued work keeps its due date and checklist revision when a schedule changes.</p>`, { id: 'calendar' })

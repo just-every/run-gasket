@@ -14,7 +14,7 @@ import type { Input } from './input'
 import { workDependencies } from './planning'
 import { releaseWithWork } from './reservations'
 import { woDigits } from './quantity'
-import { advanceStatements } from './schedules'
+import { currentOccurrence, readSchedule } from './schedules'
 import { OPEN, workOrder } from './work'
 
 const OPEN_STATES = ['open', 'in_progress', 'returned']
@@ -119,9 +119,13 @@ export async function reopen(env: Bindings, actor: Actor, input: Input) {
   insist(!order.merged_into, 'merged', 409)
   insist(!await one(env, 'SELECT 1 FROM gk_nested_satisfaction WHERE lower_work=?', order.id), 'satisfied_by_equivalent', 409)
   const to = order.status === 'cancelled' ? 'open' : 'returned'
-  // A preventive occurrence reopens only while its schedule has no other open work (gk_work_orders_one_open).
+  // The one-open-order index also protects a concurrent reissue. Once a
+  // replacement is approved or this date skipped, the old record stays closed.
+  const schedule = order.schedule_id ? await readSchedule(env, order.schedule_id) : null
+  if (schedule) insist(currentOccurrence(schedule, order), 'occurrence_moved', 409)
   await commit(env, [
     guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_work_orders WHERE id = ? AND version = ? AND status = ?)', order.id, order.version, order.status),
+    ...(schedule ? [guard(env, 'stale', 'EXISTS(SELECT 1 FROM gk_schedules WHERE id = ? AND revision = ?)', schedule.id, schedule.revision)] : []),
     stmt(env, 'UPDATE gk_work_orders SET status = ?, version = version + 1, closed_at = NULL, closed_by = NULL WHERE id = ?', to, order.id),
     ...(to === 'returned' ? [enqueueWorkEmail(env, 'returned', order.id)] : []),
   ], { actor: actor.id, action: 'workorder.reopen', subject: order.id, detail: { from: order.status, to, reason } })

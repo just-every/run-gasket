@@ -25,6 +25,8 @@ const ERRORS: Record<string, string> = {
   use_change_role: 'use the existing role to re-invite this person. To change it, use Change role.',
   invalid_quiet_hours: 'enter two different quiet-hour times or leave both blank.',
   stale: 'someone changed this record first. Reload and try again.',
+  occurrence_moved: 'this visit is no longer due. Check Schedules for the current date and work order.',
+  occurrence_settled: 'the visit on that date was already closed or skipped. Ask to defer to a different date.',
   contractor_qualification_expired: 'the qualification must cover the full asset access window.',
   contractor_insurance_expired: 'the insurance must cover the full asset access window.',
   contractor_recipient_is_member: 'use an external supplier email address.',

@@ -4,6 +4,7 @@
 
 Gasket is free, open source maintenance management (CMMS) for US maintenance teams: an asset register, preventive schedules by calendar or meter, assigned work orders, the technician's inspection, readings, parts and downtime, a supervisor's review, and the overdue and downtime picture that follows. It runs on one Cloudflare Worker with D1, and the owner keeps every record. [CONTRACT.md](CONTRACT.md) sets out the full product it is being built toward (QR requests, automatic PMs, an offline technician app, multi-site parts and purchasing, cost and downtime reporting).
 
+- [Run a recurring job](docs/preventive-work.md) from the first asset and checklist through handoff, review and the next due date.
 - [CONTRACT.md](CONTRACT.md): the product contract, what is built today and what is next.
 - [ACCEPTANCE.md](ACCEPTANCE.md): the test that proves each clause.
 - [API.md](API.md): the JSON API people's screens and agents share.
