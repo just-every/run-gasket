@@ -2602,7 +2602,7 @@
       "executable": false
     },
     "src/gasket/ui/performance.ts": {
-      "sha256": "e9204fbb9fc23d08c8ae47ef772f5dc8f751560f327506dc04789173d2759ad5",
+      "sha256": "1405624c4269d2185f8aba4420d71335ca111334717ed3bc21b32db7e1b6432a",
       "executable": false
     },
     "src/gasket/ui/planning.ts": {
