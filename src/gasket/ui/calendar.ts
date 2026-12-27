@@ -4,7 +4,7 @@ import type { Actor } from '../actor'
 import { can } from '../actor'
 import type { SiteClosure } from '../calendar'
 import { now, type Row } from '../core'
-import { showDate, showInstant } from '../dates'
+import { showClock, showDate, showInstant } from '../dates'
 import { SCHEDULER } from '../scheduler'
 import { card, field, form, h, hidden, raw, select, table, tag } from './html'
 
@@ -54,7 +54,7 @@ export function schedulerCard(health: any, actor: Actor) {
 
 const scheduleTitle = (row: Row) => row.title?.trim() || 'Untitled schedule'
 const inactiveLabel = (row: Row) => row.active === 0 || row.active === false ? ' · inactive' : ''
-const calendarDay = (day: string) => h`<span class="gk-nowrap">${showDate(day)}</span>`
+const calendarDay = (day: string | null | undefined) => h`<span class="gk-nowrap">${showDate(day)}</span>`
 
 export function scheduleCell(row: Row) {
   const title = scheduleTitle(row)
@@ -77,18 +77,38 @@ function exceptionSchedule(row: Row, first: boolean) {
   const target = scheduleTarget(row)
   const label = h`${scheduleTitle(row)}${inactiveLabel(row)}${target ? h`<span class="gk-sub gk-asset-field">${target}</span>` : ''}`
   return h`${row.id ? h`<a href="#schedule-${row.id}"${first ? h` id="history-${row.id}"` : ''}>${label}</a>` : label}
-    ${row.next_due_date ? h`<span class="gk-sub">Next due ${calendarDay(row.next_due_date)}</span>` : ''}`
+    <span class="gk-sub"><strong>Next due ${calendarDay(row.next_due_date)}</strong></span>`
+}
+
+// Schedule rows carry epoch milliseconds, but no site zone. Label the instants
+// in UTC and keep their precision when two decisions fall in the same minute.
+function historyTime(label: 'Requested' | 'Decided', at: number | null | undefined) {
+  const instant = typeof at === 'number' ? new Date(at) : null
+  if (!instant || !Number.isFinite(instant.getTime())) return h`<span class="gk-sub">${label} —</span>`
+  const iso = instant.toISOString()
+  const [clock, period] = showClock(iso.slice(11, 16)).split(' ')
+  const seconds = instant.getTime() % 60_000 ? iso.slice(16, 23).replace(/\.000$/, '') : ''
+  return h`<span class="gk-sub">${label} <time datetime="${iso}">${calendarDay(iso.slice(0, 10))}, <span class="gk-nowrap">${clock}${seconds} ${period} UTC</span></time></span>`
+}
+
+function exceptionDecision(item: Row) {
+  if (!item.decision) return tag(h`<span class="gk-approval">Waiting for approval</span>`)
+  const status = item.decision === 'approved' ? 'Approved' : item.decision === 'rejected' ? 'Rejected' : '—'
+  return h`${tag(status)}${item.single_approver ? h` ${tag('Single-approver')}` : ''}
+    ${historyTime('Decided', item.decided_at)}
+    <span class="gk-sub">${item.decided_by_name ?? '—'}${item.note ? `: ${item.note}` : ''}</span>`
 }
 
 export function exceptionsCard(schedules: Row[]) {
   const rows = schedules.flatMap(row => (row.exceptions ?? []).map((item: Row, index: number) => [
     exceptionSchedule(row, index === 0),
-    h`Due ${calendarDay(item.occurrence)}<span class="gk-sub">${item.kind === 'skip' ? 'Skip' : h`Defer to ${calendarDay(item.until)}`}</span>`,
+    h`Due at request ${calendarDay(item.occurrence)}<span class="gk-sub">${item.kind === 'skip' ? 'Skip' : h`Defer to ${calendarDay(item.until)}`}</span>
+      ${historyTime('Requested', item.requested_at)}`,
     h`${item.reason}<span class="gk-sub">${item.requested_by_name ?? '—'}</span>`,
-    item.decision ? h`${tag(item.decision === 'approved' ? 'Approved' : 'Rejected')}${item.single_approver ? h` ${tag('Single-approver')}` : ''}<span class="gk-sub">${item.decided_by_name ?? '—'}${item.note ? `: ${item.note}` : ''}</span>` : tag(h`<span class="gk-approval">Waiting for approval</span>`),
+    exceptionDecision(item),
   ]))
   if (!rows.length) return ''
-  return card('Skips and deferrals', h`<p>Only approved requests change a visit. Next due shows the schedule’s current date.</p>
+  return card('Skips and deferrals', h`<p><strong>Next due</strong> is the current visit date on the site calendar. Only approved requests can move a visit. Compare the times under <strong>Decided</strong> (UTC).</p>
     ${table(['Schedule', 'Request', 'Reason', 'Decision'], rows, 'Skips and deferrals', { wrap: [0, 1, 2, 3] })}`, { id: 'exceptions' })
 }
 

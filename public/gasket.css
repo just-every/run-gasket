@@ -294,6 +294,31 @@ td:first-child .gk-cell > a:hover { text-decoration: underline; }
   td.gk-wrap, .gk-title { white-space: normal; }
 }
 
+/* Schedule history also sits in a narrow column when the side rail opens. */
+#exceptions { container-type: inline-size; }
+:where(#exceptions) :is(th, td) { padding-inline: 8px; }
+#exceptions th { min-width: 7.5rem; }
+#exceptions td { vertical-align: top; }
+#exceptions .gk-cell { overflow-wrap: anywhere; }
+#exceptions .gk-tag, #exceptions .gk-approval { max-width: 100%; white-space: normal; }
+#exceptions time { display: block; }
+@container (max-width: 36rem) {
+  #exceptions table, #exceptions tbody, #exceptions tr { display: block; }
+  #exceptions thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #exceptions tr { padding: 8px 0; border-bottom: 1px solid var(--gk-hairline); }
+  #exceptions tr:last-child { border-bottom: 0; }
+  #exceptions td { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 12px; height: auto; border: 0; padding: 6px 0; }
+  #exceptions td::before { content: attr(data-label); color: var(--rer-muted); font-size: 13px; }
+}
+@container (max-width: 16rem) {
+  #exceptions td { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media print {
+  #exceptions .gk-table-wrap { overflow: visible; }
+  #exceptions tr { break-inside: avoid; }
+  #exceptions .gk-card-head, #exceptions > p { break-after: avoid; }
+}
+
 /* Forms: thin quiet borders, a clear ultramarine focus ring. */
 .gk-form { margin-top: 14px; }
 .gk-card-head + .gk-form { margin-top: 0; }

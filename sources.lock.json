@@ -294,7 +294,7 @@
       "executable": false
     },
     "docs/preventive-work.md": {
-      "sha256": "453baf7ce1e9e3af14399307d22fb5426d747c122d9f7e241c19bed2b56588a4",
+      "sha256": "d2a4d9d425a790b3fbdd055cb86cdafa155633a7a5e5edfe4c9221214431df24",
       "executable": false
     },
     "docs/qualification-custody.md": {
@@ -1062,7 +1062,7 @@
       "executable": false
     },
     "public/gasket.css": {
-      "sha256": "8cc9777700f5d5fca4a5bf42fca5b466d9d454eb41c9d1cf4c6a22c084d11ccc",
+      "sha256": "cf3cd41d9defedd989f7890911e0b57a825f64c42eb47d8f45c8af05edc42e13",
       "executable": false
     },
     "public/label-scan.js": {
@@ -2462,7 +2462,7 @@
       "executable": false
     },
     "src/gasket/ui/calendar.ts": {
-      "sha256": "2f93de64062d17a1cdf2cb99cc0073cec55d292839e986e87af39b65456bf8e9",
+      "sha256": "c8efae5bef7d95bd152e106292d78a29bed454a815c43ce341cb3fe243512c5f",
       "executable": false
     },
     "src/gasket/ui/calibration.ts": {

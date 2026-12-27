@@ -1,6 +1,6 @@
 # Preventive work
 
-A schedule says when a visit is due. The work order holds the assignment, results and review for that visit. Dates use the site's time zone.
+A schedule says when a visit is due. The work order holds the assignment, results and review for that visit. Visit dates use the site's time zone.
 
 ## Start a shift
 
@@ -15,10 +15,11 @@ A schedule says when a visit is due. The work order holds the assignment, result
 
 Open **Schedules** and match the asset tag and name, or the location for a schedule without an asset. Choose **Skips and deferrals** under the schedule title to jump to its history. The link beside **Calendar** takes you to the whole table. These links appear when there are requests.
 
-On a phone, read one block at a time. On a wider screen, read across one row.
+In a narrow column, read one block at a time. On a wider screen, read across one row. Match the tag or location again on a new printout. A schedule can change position when its date changes.
 
-- **Request** shows the due date for that visit and the proposed change. Check the **Reason** and **Decision** together. Only an approved deferral moves the visit to the requested date. An approved skip stays in the history as a missed visit.
-- **Next due** is the date on the schedule now. A pending or rejected request cannot explain a later date. An inactive schedule can still show its saved date.
+- **Next due** is the date on the schedule now. An inactive schedule can still show its saved date. A dash means the date is unavailable.
+- **Due at request** shows when that visit was due. The **Reason**, **Decision** and any note concern that visit. **Defer to** is the proposed date. Only an approved deferral moves the visit to that date. An approved skip stays in the history as a missed visit.
+- **Requested** and **Decided** use UTC, which can fall on a different day from the site clock. Compare **Decided** times to find the last decision. The newest request can still be waiting. If decision times match or one is missing, the sheet cannot establish their order.
 
 For example, an approved deferral might have moved tray TR-14’s June 7 paper count to June 9. If that tray now shows June 14, use June 14 for the next count. A second tray with the same title has its own dates.
 
