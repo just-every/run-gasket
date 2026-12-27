@@ -1758,7 +1758,7 @@
       "executable": false
     },
     "src/gasket/board.ts": {
-      "sha256": "342b50d7ef28a474e3886b7e3b5b127b387d6674f2e41ca04179b05b2baf3e6d",
+      "sha256": "4c58b995dc7fe41493c68d4a041480e5fe4e2f15778258727327b926f65c9785",
       "executable": false
     },
     "src/gasket/bom.ts": {

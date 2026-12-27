@@ -22,7 +22,7 @@ export async function board(env: Bindings, actor: Actor) {
   // Downtime overlapping the last 30 days, clipped to the window; open downtime counts to now. Degraded operation (REPORT-002) is not downtime.
   const windowStart = `${since}T00:00`
   const downtime = (await all(env, `SELECT a.id AS asset_id, a.tag AS asset_tag, a.name AS asset_name, d.started_on, COALESCE(d.ended_on, ?) AS ended_on
-    FROM gk_downtime d JOIN gk_assets a ON a.id = d.asset_id WHERE COALESCE(d.ended_on, ?) >= ? AND d.degraded = 0`, clock, clock, windowStart))
+    FROM gk_downtime d JOIN gk_assets a ON a.id = d.asset_id WHERE COALESCE(d.ended_on, ?) > ? AND d.degraded = 0`, clock, clock, windowStart))
   const perAsset = new Map<string, { asset_id: string; asset_tag: string; asset_name: string; minutes: number; events: number }>()
   for (const row of downtime) {
     const start = row.started_on < windowStart ? windowStart : row.started_on
