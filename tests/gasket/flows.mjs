@@ -999,14 +999,20 @@ try {
     const early = await h.api('work', cookie.lead)
     assert.deepEqual([early.filter(row => row.title === 'Monthly fryer gas check').length, early.filter(row => row.title === 'Fryer thermostat calibration').length], [0, 1], 'five days out is beyond a three-day lead time')
     await h.api('site.configure', cookie.owner, { ...place, leadDays: 5 })
-    assert.match(await (await h.raw('/app/schedules', { cookie: cookie.lead })).text(), /created 5 days ahead of their due date/)
+    const { lead_days: leadDays } = await h.api('site', cookie.lead)
+    assert.equal(leadDays, 5)
+    const readMonthly = async () => (await h.api('schedules', cookie.lead)).find(row => row.id === monthly)
+    const pending = await readMonthly()
+    assert.deepEqual([pending.next_due_date, pending.open_work], [addDays(today, leadDays), null], 'the monthly PM is on the new lead-time boundary, still awaiting issuance')
     // Restarted twice, the second run three hours later: still one order per occurrence.
     await h.scheduled(cron, minutes(15))
+    const issued = (await readMonthly()).open_work
     await h.scheduled(cron, minutes(15))
     const work = await h.api('work', cookie.lead)
     const byTitle = title => work.filter(row => row.title === title)
     assert.deepEqual([byTitle('Monthly fryer gas check').length, byTitle('Fryer thermostat calibration').length], [1, 1], `one order each (${work.length - before} new)`)
     const order = await wo('max', byTitle('Monthly fryer gas check')[0].id)
+    assert.equal(issued, order.id, 'the first run issues the monthly order and the replay keeps it')
     assert.deepEqual([order.occurrence, order.due_date, order.created_by, order.schedule_id], [`${monthly}@${addDays(today, 5)}`, addDays(today, 5), 'scheduler', monthly])
     // The scheduler's health: its runs, the three-hour gap, and the overdue calibration issued late.
     const health = await h.api('scheduler', cookie.sam)
