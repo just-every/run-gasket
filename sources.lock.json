@@ -250,7 +250,7 @@
       "executable": false
     },
     "docs/doing-the-work.md": {
-      "sha256": "5c1d8e08fe6713756416c6f9b55c78e821a798b9b127d8dda8780c4344866792",
+      "sha256": "5481d60bcd049c4ac080f44519c225bece7f240dded1a8d304a6c7ce9eec2bb2",
       "executable": false
     },
     "docs/getting-started.md": {
@@ -2714,7 +2714,7 @@
       "executable": false
     },
     "src/gasket/ui/work.ts": {
-      "sha256": "697635d172a36fd62df08205aae61f98ad057fe1bf4900a3970c612d97b47549",
+      "sha256": "1377eae6afbfe008683ab48748267e57b3fb38e8204bff1d22ff817aa2089d1f",
       "executable": false
     },
     "src/gasket/valuation.ts": {

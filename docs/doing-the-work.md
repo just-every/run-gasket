@@ -2,6 +2,14 @@
 
 The person a work order is assigned to records the work on its page. Every change is kept with who made it and when.
 
+## Which checklist applies?
+
+In **Work**, open the order number and follow its **Issued revision**. The count shows how many applicable steps are complete. Even a blank order can use an older revision. Changes to the master checklist leave the order's instructions and saved answers intact.
+
+For future work, select **Open Checklists**. The new tab opens the **Checklists** section of **Schedules**. Choose the exact checklist name shown on the order. Compare the revision number marked **Current** with the issued number to see whether the checklist has changed.
+
+Match steps by key across revisions. Steps can move, change names or share a title. Without a shared key, the title or position alone cannot confirm a match. Return to the original tab or reopen the same order number to check the saved answers.
+
 ## Checklist results
 
 For each step, give the answer it asks for and add a note, then press **Save results**. You can save part of the list and come back.

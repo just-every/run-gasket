@@ -25,7 +25,7 @@ import { assignable, site } from '../site'
 import { calendarQueue, currentOccurrence, readSchedule } from '../schedules'
 import { TABS, pendingProposals, recentActivity, workToday, todayPageRows, type Tab } from '../today'
 import { woDigits } from '../quantity'
-import { workList, workPageRows, workOrderDetail } from '../work'
+import { workList, workPageRows, workOrderDetail, type Step } from '../work'
 import { teamList } from '../crew'
 import { kitList, substituteList } from '../reservations'
 import { chaseCard } from './chasing'
@@ -209,24 +209,44 @@ export async function workOrderPage(env: Bindings, actor: Actor, id: string, url
   // FIELD-004: each step takes the answer its kind asks for; a step that does not apply yet says why, a photo step takes its photo under evidence.
   const owed = w.items.filter(item => item.applies)
   const done = owed.filter(item => item.result || item.exception || (item.kind === 'photo' && item.photos)).length
-  const stepNote = (item: (typeof w.items)[number]) => h`<p class="gk-sub">${item.summary}</p>${item.exception ? h`<p class="gk-sub">Exception by ${item.exception.granted_by ?? '—'}: ${item.exception.reason}</p>` : ''}`
-  const answerField = (item: (typeof w.items)[number]) => item.kind === 'check'
+  const asWritten = (text: string) => h`<span class="gk-paper-authored">${text}</span>`
+  const stepLabel = (item: Step) => h`${asWritten(item.text)}${item.key ? h`<span class="gk-sub">Key ${item.key}</span>` : ''}`
+  const stepNote = (item: Step) => h`<p class="gk-sub">${item.summary}</p>${item.exception ? h`<p class="gk-sub">Exception by ${item.exception.granted_by ?? '—'}: ${item.exception.reason}</p>` : ''}`
+  const recordedBy = (item: Step) => item.result?.recorded_by ? h`<p class="gk-sub">Signed off by ${item.result.recorded_by}</p>` : ''
+  const answerField = (item: Step) => item.kind === 'check'
     ? h`<div class="gk-segmented">${['pass', 'attention', 'fail'].map(outcome => h`<label><input type="radio" name="outcome-${item.index}" value="${outcome}"${item.result?.outcome === outcome ? raw(' checked') : ''}><span>${OUTCOME[outcome]}</span></label>`)}</div>`
     : item.kind === 'number' ? field(`Reading (${item.unit})`, `value-${item.index}`, { value: item.result?.value ?? '', required: false, attrs: 'inputmode="decimal"' })
     : item.kind === 'option' ? select('Answer', `value-${item.index}`, item.options!.map(option => ({ value: option, label: option })), item.result?.value ?? '', { required: false, blank: 'Not answered' })
     : field('Answer', `value-${item.index}`, { value: item.result?.value ?? '', required: false })
-  const stepRecord = (item: (typeof w.items)[number]) => !item.applies ? h`<li class="gk-muted"><fieldset class="gk-item"><legend>${item.text}</legend><p class="gk-sub">Not needed now: ${item.summary.split('; ').pop()}</p></fieldset></li>`
-    : item.kind === 'photo' ? h`<li><fieldset class="gk-item"><legend>${item.text}</legend>${stepNote(item)}<p>${item.photos ? `${item.photos} photo${item.photos === 1 ? '' : 's'} attached` : 'Attach the photo under Inspection evidence, choosing this step.'}</p></fieldset></li>`
-    : h`<li><fieldset class="gk-item"><legend>${item.text}</legend>${stepNote(item)}${item.result?.recorded_by ? h`<p class="gk-sub">Signed off by ${item.result.recorded_by}</p>` : ''}${answerField(item)}
+  const stepRecord = (item: Step) => !item.applies ? h`<li class="gk-muted"><fieldset class="gk-item"><legend>${stepLabel(item)}</legend><p class="gk-sub">Not needed now: ${item.summary.split('; ').pop()}</p></fieldset></li>`
+    : item.kind === 'photo' ? h`<li><fieldset class="gk-item"><legend>${stepLabel(item)}</legend>${stepNote(item)}<p>${item.photos ? `${item.photos} photo${item.photos === 1 ? '' : 's'} attached` : 'Attach the photo under Inspection evidence, choosing this step.'}</p></fieldset></li>`
+    : h`<li><fieldset class="gk-item"><legend>${stepLabel(item)}</legend>${stepNote(item)}${recordedBy(item)}${answerField(item)}
         ${field('Note', `note-${item.index}`, { value: item.result?.note ?? '', required: false })}</fieldset></li>`
-  const shown = (item: (typeof w.items)[number]) => !item.applies ? h`<span class="gk-muted">Not needed</span>` : item.kind === 'photo' ? (item.photos ? tag('Photo attached') : h`<span class="gk-muted">No photo yet</span>`) : item.result ? tag(OUTCOME[item.result.outcome]) : h`<span class="gk-muted">No result yet</span>`
+  const shown = (item: Step) => !item.applies ? h`<span class="gk-muted">Not needed</span>` : item.kind === 'photo' ? (item.photos ? tag('Photo attached') : h`<span class="gk-muted">No photo yet</span>`) : item.result ? tag(OUTCOME[item.result.outcome]) : h`<span class="gk-muted">No result yet</span>`
+  const stepResult = (item: Step) => {
+    const { value, note } = item.result ?? {}
+    const answer = !value ? '' : item.kind === 'number'
+      ? h`<div><strong>Reading</strong> ${amount(value, item.unit!)}</div>`
+      : h`<div><strong>Answer</strong> ${asWritten(value)}</div>`
+    return h`${shown(item)}${answer}${note ? h`<div><strong>Note</strong> ${asWritten(note)}</div>` : ''}${recordedBy(item)}`
+  }
   // A supervisor who did none of the work may except a step, with a reason; it then blocks nothing at submission.
   const excepting = can(actor, 'work.review') && !w.mine && !w.collaborating && ['open', 'in_progress', 'returned'].includes(w.status) && w.items.some(item => item.applies && !item.exception)
   const exceptForm = excepting ? post('step.except', h`${select('Step', 'item', w.items.filter(item => item.applies && !item.exception).map(item => ({ value: String(item.index), label: `${item.index + 1}. ${item.text}` })), '', { blank: 'Choose a step' })}${area('Reason for the exception', 'reason')}`, 'Grant exception', { secondary: true }) : ''
-  const checklist = !w.items.length ? '' : card(`${w.checklist_name}, revision ${w.checklist_revision}`, h`${recording
+
+  // The order identifies the issued revision. Its schedule can now point to a different checklist.
+  const checklist = !w.items.length ? '' : card(`${w.checklist_name} · Issued revision ${w.checklist_revision}`, h`
+    <p>This order keeps its steps and saved answers when the checklist changes.</p>
+    <p class="gk-sub">For future work, choose <strong>${w.checklist_name}</strong> in Schedules → Checklists. Look for the revision marked <strong>Current</strong>. ${w.items.every(item => item.key)
+      ? 'Match steps by key if names repeat or steps move.'
+      : 'Without a shared key, a name or position alone cannot confirm a match.'}</p>
+    <p><a class="gk-button gk-secondary" href="/app/schedules#checklists" target="_blank" rel="noopener">Open Checklists (new tab)</a></p>
+    ${recording
     ? h`<form method="post" action="/app/do/workorder.results" class="gk-form">${hidden('returnTo', back)}${ids}<ol class="gk-checklist">${w.items.map(stepRecord)}</ol>
       <div class="gk-actions"><button type="submit" class="gk-secondary">Save results</button></div></form>`
-    : table(['Item', 'Result', 'Reading or answer', 'Note', 'Signed off by'], w.items.map(item => [h`${item.text}${stepNote(item)}`, shown(item), item.result?.value ? (item.kind === 'number' ? amount(item.result.value, item.unit!) : item.result.value) : '', item.result?.note ?? '', item.result?.recorded_by ?? '']), 'Checklist results', { wrap: [0, 3] })}${exceptForm}
+    : table(['Item', 'Result'], w.items.map(item => [
+      h`${item.index + 1}. ${stepLabel(item)}${stepNote(item)}`, stepResult(item),
+    ]), 'Checklist results', { wrap: [0, 1] })}${exceptForm}
     `,
   { id: 'checklist', extra: h`<span class="gk-count">${done} of ${owed.length} complete</span>` })
 
