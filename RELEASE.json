@@ -1,11 +1,8 @@
 {
-  "version": "0.1.8",
-  "previousVersion": "0.1.7",
-  "publicReleaseNotes": "Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. Signed-in owners can create an owner key for sign-in without email. With rer 0.2.245, the owner link in preview and demo opens the work list after setup. After an archive restore, owners can re-invite maintainers without changing their role or assignments. When mail is off, the owner can copy a one-use invitation link.",
-  "migrations": [
-    "0140_agent_installer_grants.sql",
-    "0141_agent_access_revocations.sql"
-  ],
+  "version": "0.1.9",
+  "previousVersion": "0.1.8",
+  "publicReleaseNotes": "A visit approved late no longer hides the next one. A weekly or monthly schedule keeps every missed date due until someone completes or skips it. Approving early, moving a visit or changing site closures no longer issues the same visit twice. The Work page says how many calendar visits still need a work order, and Schedules shows who holds the open one.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation and preserve settings, pairing and data. Apply migrations 0140 and 0141 in order before switching Workers. Keep active token revocations in place during recovery. See OPERATIONS.md."
+  "agentUpdateInstructions": "Back up the installation and preserve settings and data. Keep rer 0.2.245. No migrations. After updating, open Schedules and look for overdue visits without a work order, because dates that v0.1.8 already skipped are not added back. To go back, serve v0.1.8 again on the same data and settings. Schedules, work orders, deferrals and history stay, and no visit is issued twice. v0.1.8 again jumps past missed dates when a visit is approved late, so check overdue visits before approving there."
 }

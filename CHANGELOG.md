@@ -1,5 +1,13 @@
 # Gasket changelog
 
+## 0.1.9 (27 Dec 2026)
+
+A visit approved late no longer hides the next one. A weekly or monthly schedule keeps every missed date due until someone completes or skips it. Approving early, moving a visit or changing site closures no longer issues the same visit twice. The Work page says how many calendar visits still need a work order, and Schedules shows who holds the open one.
+
+Keep rer 0.2.245 and your settings. No migrations.
+
+To go back, serve v0.1.8 again on the same data and settings. Schedules, work orders, deferrals and history stay, and no visit is issued twice. v0.1.8 again jumps past missed dates when a visit is approved late, so check overdue visits before approving there.
+
 ## 0.1.8 (12 Dec 2026)
 
 Business can now verify the active Gasket owner before opening the app. Gasket also honors revocation of individual Business access tokens. Signed-in owners can create an owner key for sign-in without email. With rer 0.2.245, the owner link in preview and demo opens the work list after setup. After an archive restore, owners can re-invite maintainers without changing their role or assignments. When mail is off, the owner can copy a one-use invitation link.
