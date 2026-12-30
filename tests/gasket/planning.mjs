@@ -401,16 +401,17 @@ export async function qualificationPlanningJourney() {
     await change('planning.retire',{kind:'qualification',member:people.luis,name:'Race training',reason:'Unused race evidence'})
     const raceResource=(await view()).retired.find(r=>r.snapshot.name==='Race training').id
     const racingRevision=(await view()).revision
+    // Read each reply as it arrives: an unread body can be discarded while later requests run.
     const raced=await Promise.all([
       h.raw('/api/gasket/retention.hold',{cookie:owner,body:{kind:'qualification',id:raceResource,revision:0,held:true,reason:'Preserve concurrent evidence'}}),
       h.raw('/api/gasket/qualification.erase',{cookie:owner,body:{id:raceResource,revision:racingRevision,confirm:true}}),
-    ])
+    ].map(async reply=>{const response=await reply;return {status:response.status,body:await response.json()}}))
     assert.deepEqual(raced.map(r=>r.status).sort(),[200,409],'hold and erasure cannot both win')
     const racePreview=await h.api(`retention-preview?kind=qualification&id=${raceResource}`,owner)
     if(raced[0].status===200) {
       assert.equal(racePreview.erased,false);assert.equal(racePreview.eligible,false)
       assert.equal((await view()).retired.find(r=>r.id===raceResource).snapshot.reference,disposable.reference)
-      const held=await raced[0].json()
+      const held=raced[0].body
       await h.api('retention.hold',owner,{kind:'qualification',id:raceResource,revision:held.revision,held:false,reason:'Race evidence inspected and released'})
       await h.api('qualification.erase',owner,{id:raceResource,revision:(await view()).revision,confirm:true})
     } else assert.equal(racePreview.erased,true)
