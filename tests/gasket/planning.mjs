@@ -541,7 +541,60 @@ export async function calendarPlanningJourney() {
     const old=await work('Overdue booked repair',people.luis,{due:'2026-10-18'})
     await change('planning.slot',slot(old,'2026-10-19','08:00','09:00'))
     if(process.env.PLANNING_SCREENSHOTS) await browserProof(f,'calendar',repairs[0])
+    await weekThroughSettings(f)
   } finally {await h.close()}
+}
+
+// A planner opens Resource settings from a chosen week, records an absence, removes it and returns to that week.
+async function weekThroughSettings({h,owner,people}) {
+  const browser=await chromium.launch({headless:true,executablePath:process.env.PLANNING_CHROMIUM||undefined,args:['--no-sandbox','--use-mock-keychain','--password-store=basic']})
+  try {
+    const context=await browser.newContext({ignoreHTTPSErrors:true})
+    await context.addCookies(owner.split('; ').map(pair=>{const at=pair.indexOf('=');return {name:pair.slice(0,at),value:pair.slice(at+1),url:h.origin}}))
+    const page=await context.newPage()
+    const at=()=>{const url=new URL(page.url());return [url.pathname,url.searchParams.get('from'),url.searchParams.get('view'),url.searchParams.get('error')]}
+    const link=name=>page.getByRole('main').getByRole('link',{name,exact:true})
+    const windows=page.getByRole('table',{name:'Planning windows',exact:true}).locator('tbody tr')
+    const visit=async({width,week,date,choose})=>{
+      const reason=`Leave from ${date}`, settings=['/app/settings/resources',week,'week',null], calendar=['/app/planning',week,'week',null]
+      const recorded=async()=>(await h.api(`planning?from=${week}&view=week`,owner)).windows.filter(w=>w.reason===reason).map(w=>[w.member_id,w.starts,w.ends])
+      const save=async form=>{await Promise.all([page.waitForEvent('domcontentloaded'),form.getByRole('button').click()]);assert.deepEqual(at(),settings)}
+      await page.setViewportSize({width,height:1000})
+      await page.goto(h.origin+'/app/planning')
+      if(choose) {
+        await page.getByLabel('Starting day',{exact:true}).fill(week)
+        await page.getByLabel('Calendar view',{exact:true}).selectOption('week')
+        await page.getByRole('button',{name:'Show calendar',exact:true}).click()
+        assert.deepEqual(at(),calendar)
+      }
+      assert.equal(await page.locator('[data-day]').first().getAttribute('data-day'),week)
+      await link('Resource settings').click()
+      assert.deepEqual(at(),settings)
+      const form=page.locator('form[action="/app/do/planning.window"]')
+      await form.getByLabel('Person',{exact:true}).selectOption(people.maya)
+      await form.getByLabel('Window',{exact:true}).selectOption('absent')
+      await form.getByLabel('Starts',{exact:true}).fill(`${date}T10:00`)
+      await form.getByLabel('Ends',{exact:true}).fill(`${date}T12:00`)
+      await form.getByLabel('Reason',{exact:true}).fill(reason)
+      await save(form)
+      const row=windows.filter({hasText:reason})
+      assert.equal(await row.count(),1)
+      assert.deepEqual(await recorded(),[[people.maya,`${date}T10:00`,`${date}T12:00`]])
+      await row.getByLabel('Removal reason',{exact:true}).fill('Leave withdrawn')
+      await save(row.locator('form'))
+      assert.equal(await row.count(),0)
+      assert.deepEqual(await recorded(),[])
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+      await link('Work calendar').click()
+      assert.deepEqual(at(),calendar)
+      assert.equal(await page.locator('[data-day]').first().getAttribute('data-day'),week)
+    }
+    await visit({width:1440,week:'2026-11-03',date:'2026-11-05',choose:true})
+    await visit({width:390,week:'2026-11-10',date:'2026-11-12',choose:true})
+    // In Auckland it is already 21 October while UTC, and New York, still have the 20th.
+    await h.api('site.configure',owner,{name:'Harbour Works',timezone:'Pacific/Auckland'})
+    await visit({width:1440,week:tomorrow,date:'2026-10-22'})
+  } finally {await browser.close()}
 }
 
 async function browserProof(f,name,move) {
