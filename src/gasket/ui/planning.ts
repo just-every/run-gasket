@@ -14,11 +14,14 @@ const conflictText = (conflict: string) => conflict === 'outside_shutdown_window
 
 export async function planningPage(env: Bindings, actor: Actor, url: URL, settings=false) {
   if(!settings) requireCapability(actor,'work.assign')
-  const data=await resourceRecords(env,actor,url), back=settings?'/app/settings/resources':`/app/planning?from=${data.from}&view=${data.days===1?'day':'week'}`
+  const data=await resourceRecords(env,actor,url)
+  // The chosen day or week stays in both pages' links and saves. A record steward has no calendar.
+  const period=data.canPlan?`?from=${data.from}&view=${data.days===1?'day':'week'}`:''
+  const calendar=`/app/planning${period}`, resources=`/app/settings/resources${period}`, back=settings?resources:calendar
   const people=data.people.map(p=>({value:p.id,label:p.name})), orders=data.work.map(w=>({value:w.id,label:`${woNumber(w.number)} · ${w.title}`}))
   const hours=(minutes:number)=>`${Number((minutes/60).toFixed(2))} h`
   const revision=hidden('revision',data.revision)
-  const controls= h`<p>${can(actor,'work.assign')?h`<a href="/app/planning">Work calendar</a> · `:''}<a href="/app/settings/resources">Resource settings</a></p>`
+  const controls= h`<p>${data.canPlan?h`<a href="${calendar}">Work calendar</a> · `:''}<a href="${resources}">Resource settings</a></p>`
   if(settings) {
     const windowForm=form('planning.window',back,h`${revision}${select('Person','member',people)}${select('Window','kind',[{value:'available',label:'Available'},{value:'absent',label:'Absent'}])}${field('Starts','starts',{type:'datetime-local'})}${field('Ends','ends',{type:'datetime-local'})}${area('Reason','reason')}`,'Record window')
     const qualForm=can(actor,'site.manage')?form('planning.qualification',back,h`${select('Person','member',people)}${field('Qualification','name')}${field('Valid through','expires',{type:'date'})}${field('Evidence reference','reference',{hint:QUALIFICATION_PROVENANCE})}${checkbox('Remind the owner in Notices','remind')}${field('Days before expiry','remindDays',{type:'number',value:'30',hint:'Only when reminders are selected. From 0 to 365 days; expiry automation must be active.'})}`,'Record qualification'):data.ownGrants.filter(g=>g.kind==='qualification').map(g=>form('planning.qualification',back,h`${hidden('member',g.target_id)}${hidden('name',g.name)}<p>${g.person} · ${g.name}</p>${field('Valid through','expires',{type:'date'})}${field('Evidence reference','reference',{hint:QUALIFICATION_PROVENANCE})}`,'Save qualification'))
